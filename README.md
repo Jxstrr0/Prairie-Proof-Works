@@ -35,7 +35,10 @@ You can edit most things right in the GitHub app or website.
 
 Every change goes on a branch with a pull request. The **Check** run
 (types, tests, build) must be green before it merges. Merging into `main`
-puts the game live through the **Deploy** run.
+puts the game live through the **Deploy** run. When the merge changes
+`VERSION`, the **Release** run also publishes a GitHub Release
+(`v1.0.0.0` and so on), which is how longlight.games learns the new
+version.
 
 ## Running it on a computer
 

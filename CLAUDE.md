@@ -20,6 +20,10 @@ is special to this game.
   GitHub Pages from Actions). After merging, the **Deploy** run must go
   green; if it fails, the live game keeps the last good version, so fix it.
 - Run `npm run check` (types, tests, build) before pushing.
+- Every change to `VERSION` that reaches `main` publishes a GitHub Release
+  `v<VERSION>` (`.github/workflows/release.yml`), titled from the merged
+  PR's commit. The studio site reads the newest release for its version
+  line, so bump `VERSION` in any PR players should hear about.
 - Kelbo is a beginner-plus coder, mostly on his phone. Keep PRs small and
   phone-readable, explain changes in plain language, comment anything
   non-obvious. End each task with how to test it on a phone.
