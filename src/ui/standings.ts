@@ -64,7 +64,7 @@ export function mountStandings(root: HTMLElement): void {
     'beforeend',
     `<section class="card">
       <h2 class="card__heading">Season ${career.season} points</h2>
-      <p class="small pencil">${done} of ${SEASON.length} matches shot. Points by place: ${pointsLine}; the First Frost Finals count double. A skipped match scores nothing.</p>
+      <p class="small pencil">${done} of ${SEASON.length} matches shot. Points by place: ${pointsLine}; the First Frost Finals count double. A skipped match scores nothing. The top three shops are invited to the Hoarfrost Championship, which plays for trophies, not points.</p>
       ${pointsTable(career)}
     </section>
     ${

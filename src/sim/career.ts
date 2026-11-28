@@ -13,7 +13,7 @@ import { LAYOUTS, PARTS, SLOTS, STARTING_MONEY, UNLOCKS, WORKSHOP, type Tier, ty
 import { PLAYER_ID } from '../data/rivals';
 import { SECOND_SHOOTER, SHOOTERS, getMatchType, type MatchTypeId, type Shooter } from '../data/matches';
 import type { Medal } from './match';
-import { SEASON, SHOP, type SeasonMatch } from '../data/season';
+import { SEASON, SHOP, type SeasonMatch, type TrophyId } from '../data/season';
 import { getSponsor, type Sponsor } from '../data/sponsors';
 import type { Build } from './rifle';
 import { raceMatch, standings, type Placing } from './rivals';
@@ -33,6 +33,13 @@ export interface SeasonResult {
   skipped: boolean;
   /** Everyone's finish at this match, winner first (the points race). */
   placings: Placing[];
+}
+
+/** A trophy in your cabinet: which one, the season it was won, and who shot it. */
+export interface TrophyWon {
+  id: TrophyId;
+  season: number;
+  shooterId: string;
 }
 
 /** How an earlier season ended. */
@@ -65,6 +72,8 @@ export interface Career {
   pastSeasons: PastSeason[];
   /** How each shooter who has shot for you has grown: skill levels and traits (sim/growth.ts). */
   growth: Growth;
+  /** Championship trophies won, every season, oldest first. */
+  trophies: TrophyWon[];
 }
 
 /** The cheap starter parts (the first option in each slot) and the break-open layout: yours on day one. */
@@ -87,6 +96,7 @@ export function newCareer(): Career {
     results: [],
     pastSeasons: [],
     growth: {},
+    trophies: [],
   };
 }
 
@@ -247,13 +257,13 @@ function advance(career: Career, result: SeasonResult): Career {
 
 export function canEnter(career: Career): boolean {
   const m = nextMatch(career);
-  return Boolean(m) && (m?.fee ?? 0) <= career.money;
+  return Boolean(m) && (m?.fee ?? 0) <= career.money && invited(career);
 }
 
-/** Pays the entry fee for the next match. Null if there isn't the money or the season is over. */
+/** Pays the entry fee for the next match. Null if there isn't the money, you aren't invited, or the season is over. */
 export function payEntry(career: Career): Career | null {
   const m = nextMatch(career);
-  if (!m || m.fee > career.money) return null;
+  if (!m || m.fee > career.money || !invited(career)) return null;
   return { ...career, money: career.money - m.fee };
 }
 
@@ -295,30 +305,84 @@ export interface YourScore {
   total: number;
 }
 
-/** Records the next match's result (entry already paid), places everyone and pays out the purse and the sponsor. */
-export function finishMatch(career: Career, score: YourScore): Career {
+/**
+ * Records the next match's result (entry already paid), places everyone and
+ * pays out the purse and the sponsor. At the championship it also hands out
+ * trophies: pass the stages' misses so a clean ski-and-shoot stage counts.
+ */
+export function finishMatch(career: Career, score: YourScore, shooterId?: string, cleanSkiStage = false): Career {
   const m = nextMatch(career);
   if (!m) return career;
   const purse = purseFor(m, score.medal);
   const sponsorPay = sponsorPayFor(career, score.medal);
-  const placings = raceMatch(m, career.season, career.next, { builderId: PLAYER_ID, ...score });
+  const placings = raceMatch(m, career.season, career.next, { builderId: PLAYER_ID, ...score }, m.invite ? championshipField(career) : undefined);
+  const won = m.invite ? trophiesFor(placings, cleanSkiStage) : [];
+  const shooter = shooterId ?? career.shooterId ?? '';
   return advance(
-    { ...career, money: career.money + purse + sponsorPay },
+    {
+      ...career,
+      money: career.money + purse + sponsorPay,
+      trophies: [...career.trophies, ...won.map((id) => ({ id, season: career.season, shooterId: shooter }))],
+    },
     { matchId: m.id, medal: score.medal, display: score.display, fee: m.fee, purse, sponsorPay, skipped: false, placings },
   );
 }
 
-/** Sits out the next match: no fee, no purse, no points. The rivals shoot it anyway. */
+/** Sits out the next match: no fee, no purse, no points. The rivals shoot it anyway (at the championship, the ones invited). */
 export function skipMatch(career: Career): Career {
   const m = nextMatch(career);
   if (!m) return career;
-  const placings = raceMatch(m, career.season, career.next, null);
-  return advance(career, { matchId: m.id, medal: null, display: 'Skipped', fee: 0, purse: 0, sponsorPay: 0, skipped: true, placings });
+  const field = m.invite ? championshipField(career) : undefined;
+  const placings = raceMatch(m, career.season, career.next, null, field);
+  const display = m.invite && !invited(career) ? 'Not invited' : 'Skipped';
+  return advance(career, { matchId: m.id, medal: null, display, fee: 0, purse: 0, sponsorPay: 0, skipped: true, placings });
 }
 
-/** This season's points table so far. */
+/**
+ * This season's points table so far: the Grid Road Series only. The
+ * championship is by invitation and scores no points, so it's left out.
+ */
 export function seasonStandings(career: Career): ReturnType<typeof standings> {
-  return standings(career.results.map((r) => r.placings));
+  const series = career.results.filter((r) => !SEASON.find((m) => m.id === r.matchId)?.invite);
+  return standings(series.map((r) => r.placings));
+}
+
+// ---------- The championship ----------
+
+/** The championship, the season's last match (by invitation). */
+export function championship(): SeasonMatch | null {
+  return SEASON.find((m) => m.invite) ?? null;
+}
+
+/** Who's invited to the championship: the top builders in the Series points race, best first. */
+export function championshipField(career: Career): string[] {
+  const m = championship();
+  if (!m?.invite) return [];
+  return seasonStandings(career)
+    .slice(0, m.invite)
+    .map((row) => row.builderId);
+}
+
+/** Whether you may enter the next match: always, except the championship needs an invitation. */
+export function invited(career: Career): boolean {
+  const m = nextMatch(career);
+  return !m?.invite || championshipField(career).includes(PLAYER_ID);
+}
+
+/** Your trophies from a championship's finishing order: the cup for 1st, a plate for the rest of the podium, and the Cold Barrel Award for a clean ski-and-shoot stage. */
+export function trophiesFor(placings: readonly Placing[], cleanSkiStage: boolean): TrophyId[] {
+  const mine = placings.find((p) => p.builderId === PLAYER_ID);
+  if (!mine) return [];
+  const won: TrophyId[] = [];
+  if (mine.place === 1) won.push('cup');
+  else if (mine.place <= 3) won.push('plate');
+  if (cleanSkiStage) won.push('cold-barrel');
+  return won;
+}
+
+/** Trophies won in one season. */
+export function trophiesIn(career: Career, season: number): TrophyWon[] {
+  return career.trophies.filter((t) => t.season === season);
 }
 
 /** Starts the next season: same shop, money and parts, fresh calendar, no sponsor yet. Notes who won the last one. */

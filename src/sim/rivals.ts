@@ -8,7 +8,7 @@
 import { LAYOUTS, PARTS, SLOTS, getBore, partFits, type PartOption, type StatId, type Tier } from '../data';
 import { getMatchType, type MatchTypeId } from '../data/matches';
 import { MATCH_RIFLES, MATCH_WANTS, PLAYER_ID, PLAYER_SHOP, RACE, RIVALS, type Rival } from '../data/rivals';
-import type { SeasonMatch } from '../data/season';
+import { SEASON, type SeasonMatch } from '../data/season';
 import { isFinished, matchResult, playStage, startMatch, type Medal } from './match';
 import { rivalForm } from './form';
 import { createStream } from './random';
@@ -135,8 +135,9 @@ export function playRival(rival: Rival, m: SeasonMatch, season: number, matchInd
   return { builderId: rival.id, total: result.total, display: result.display, medal: result.medal };
 }
 
-/** Points for a place at this match (the finals count double). */
+/** Points for a place at this match (the finals count double; the championship, by invitation, scores none). */
 export function pointsFor(place: number, matchId: string): number {
+  if (SEASON.find((m) => m.id === matchId)?.invite) return 0;
   const base = RACE.points[place - 1] ?? 0;
   return matchId === RACE.finalsId ? base * RACE.finalsMultiplier : base;
 }
@@ -153,9 +154,13 @@ export function placeEntries(entries: readonly Entry[], m: SeasonMatch): Placing
     .sort((a, b) => a.place - b.place);
 }
 
-/** Every rival's result at a match, plus yours if you entered, placed. */
-export function raceMatch(m: SeasonMatch, season: number, matchIndex: number, you: Entry | null): Placing[] {
-  const entries = RIVALS.map((r) => playRival(r, m, season, matchIndex));
+/**
+ * Every rival's result at a match, plus yours if you entered, placed.
+ * `field` limits which rivals shoot it (the championship's invitations);
+ * leave it out and they all do.
+ */
+export function raceMatch(m: SeasonMatch, season: number, matchIndex: number, you: Entry | null, field?: readonly string[]): Placing[] {
+  const entries = RIVALS.filter((r) => !field || field.includes(r.id)).map((r) => playRival(r, m, season, matchIndex));
   if (you) entries.push({ ...you, builderId: PLAYER_ID });
   return placeEntries(entries, m);
 }

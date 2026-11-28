@@ -129,7 +129,7 @@ export const TRAITS: readonly Trait[] = [
   {
     id: 'big-match',
     name: 'Big-match nerve',
-    blurb: 'A steadier hold at the season finals.',
+    blurb: 'A steadier hold at the season finals and the championship.',
     counter: 'medals',
     count: 6,
     effect: { finalsWobble: 0.85 },
@@ -173,4 +173,4 @@ export function getTrait(id: TraitId): Trait {
 }
 
 /** The match types a shooter's skill levels are kept for (in the order the shooter card shows them). */
-export const LEVEL_TYPES: readonly MatchTypeId[] = ['benchrest', 'silhouette', 'long-range', 'speed-steel', 'lever', 'biathlon', 'mixed'];
+export const LEVEL_TYPES: readonly MatchTypeId[] = ['benchrest', 'silhouette', 'long-range', 'speed-steel', 'lever', 'biathlon', 'mixed', 'championship'];

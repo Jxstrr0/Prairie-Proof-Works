@@ -2,6 +2,10 @@
 // (approved by Kelbo). Ten summer matches from April to October, then the
 // winter biathlon in January. Fees and purses in $.
 //
+// Then the Hoarfrost Championship in February closes the season. It's by
+// invitation: only the top builders in the Series points race shoot it.
+// It doesn't count for points; it has its own trophies (TROPHIES below).
+//
 // A purse is what gold pays; silver and bronze pay a share of it.
 
 import type { MatchTypeId } from './matches';
@@ -11,14 +15,16 @@ export interface SeasonMatch {
   name: string;
   type: MatchTypeId;
   range: string;
-  /** Month (1 to 12) and day. January's biathlon closes the season. */
+  /** Month (1 to 12) and day. February's championship closes the season. */
   month: number;
   day: number;
   fee: number;
   purse: number;
+  /** By invitation: only this many of the top builders in the points race shoot it, and it scores no points. */
+  invite?: number;
 }
 
-/** The winter venue: the biathlon is shot here. It has its own 3D venue (src/three/winter-scene.ts). */
+/** The winter venue: the biathlon and the championship are shot here. It has its own 3D venue (src/three/winter-scene.ts). */
 export const WINTER_VENUE = 'Snowfence Nordic Centre';
 
 export const SEASON: readonly SeasonMatch[] = [
@@ -33,7 +39,30 @@ export const SEASON: readonly SeasonMatch[] = [
   { id: 'crosswind-classic', name: 'Crosswind Classic', type: 'long-range', range: 'Windrow Range', month: 9, day: 18, fee: 150, purse: 1000 },
   { id: 'first-frost-finals', name: 'First Frost Finals', type: 'mixed', range: 'Sightline Gun Club', month: 10, day: 16, fee: 200, purse: 1500 },
   { id: 'snowfence-biathlon', name: 'Snowfence Biathlon', type: 'biathlon', range: WINTER_VENUE, month: 1, day: 22, fee: 120, purse: 900 },
+  { id: 'hoarfrost-championship', name: 'Hoarfrost Championship', type: 'championship', range: WINTER_VENUE, month: 2, day: 26, fee: 150, purse: 2000, invite: 3 },
 ];
+
+export type TrophyId = 'cup' | 'plate' | 'cold-barrel';
+
+export interface Trophy {
+  id: TrophyId;
+  name: string;
+  /** What it's for, in a line. */
+  blurb: string;
+}
+
+/** The championship's trophies (docs/NAMES.md). */
+export const TROPHIES: readonly Trophy[] = [
+  { id: 'cup', name: 'The Hoarfrost Cup', blurb: 'Won the Hoarfrost Championship.' },
+  { id: 'plate', name: 'Finalist’s Plate', blurb: 'Shot the Hoarfrost Championship and finished on the podium behind the winner.' },
+  { id: 'cold-barrel', name: 'Cold Barrel Award', blurb: 'Not one miss on the championship’s ski-and-shoot stage.' },
+];
+
+export function getTrophy(id: TrophyId): Trophy {
+  const t = TROPHIES.find((x) => x.id === id);
+  if (!t) throw new Error(`Unknown trophy: ${id}`);
+  return t;
+}
 
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
 

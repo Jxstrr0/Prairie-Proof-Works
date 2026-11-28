@@ -5,15 +5,16 @@
 //   rings:  ring score on paper cards (higher is better)
 //   plates: steel plates knocked down (higher is better)
 //   time:   every plate must be hit; misses add penalty seconds (lower is better)
-//   points: the mixed finals. Each stage is scored its own way, then turned
-//           into points out of 100 (time against the stage's par), and added up.
+//   points: the mixed finals and the championship. Each stage is scored its
+//           own way, then turned into points out of 100 (time against the
+//           stage's par), and added up.
 //
 // Silhouette plates are plain shapes (circles, squares, diamonds), never
 // animals or people.
 
 import type { BoreId } from './types';
 
-export type MatchTypeId = 'benchrest' | 'silhouette' | 'long-range' | 'speed-steel' | 'biathlon' | 'lever' | 'mixed';
+export type MatchTypeId = 'benchrest' | 'silhouette' | 'long-range' | 'speed-steel' | 'biathlon' | 'lever' | 'mixed' | 'championship';
 export type Scoring = 'rings' | 'plates' | 'time' | 'points';
 /** How one stage is scored (a mixed match's stages each pick one). */
 export type StageScoring = 'rings' | 'plates' | 'time';
@@ -230,6 +231,30 @@ export const MATCH_TYPES: readonly MatchType[] = [
     calls: ['lull', 'rest', 'push'],
     needs: {},
     medals: [320, 295, 265],
+  },
+  {
+    id: 'championship',
+    name: 'Championship',
+    blurb: 'The season’s last word: one stage of each kind, in the cold, under the lights. A benchrest card, silhouettes, long range, a speed-steel string, then ski a loop and shoot. Points out of 100 a stage.',
+    scoring: 'points',
+    stages: [
+      { name: 'Benchrest card', shots: 5, distanceM: 100, posture: 'bench', scoring: 'rings', ringScale: 0.5, secondsBetween: 30 },
+      { name: 'Squares at 150 m', shots: 5, distanceM: 150, posture: 'standing', plateMm: 180, plateShape: 'square', scoring: 'plates', secondsBetween: 20 },
+      { name: 'Long range, 300 m', shots: 5, distanceM: 300, posture: 'prone', scoring: 'rings', secondsBetween: 40 },
+      { name: 'Speed-steel string', shots: 5, distanceM: 35, posture: 'standing', plateMm: 60, plateShape: 'circle', scoring: 'time', splitS: 1.3, missPenaltyS: 3, parS: 5 },
+      // Ski the loop, then five prone at the biathlon targets. Par is a clean stage with a light rifle.
+      { name: 'Ski and shoot', shots: 5, distanceM: 50, posture: 'prone', plateMm: 60, plateShape: 'circle', skiS: 150, scoring: 'time', splitS: 4, missPenaltyS: 25, parS: 172 },
+    ],
+    windKmh: 8,
+    gust: 0.4,
+    secondsBetween: 30,
+    splitS: 1.3,
+    missPenaltyS: 3,
+    // It's February: every stage is shot in the cold, so the weather stat counts all match long.
+    cold: true,
+    calls: ['lull', 'rest', 'push'],
+    needs: {},
+    medals: [420, 385, 335],
   },
 ];
 

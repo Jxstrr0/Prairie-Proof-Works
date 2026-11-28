@@ -10,11 +10,11 @@
 
 import { BORES, LAYOUTS, PARTS, SLOTS, WORKSHOP, type Tier } from '../data';
 import { MATCH_TYPES, SHOOTERS } from '../data/matches';
-import { SEASON } from '../data/season';
+import { SEASON, TROPHIES } from '../data/season';
 import { SPONSORS } from '../data/sponsors';
 import { LEVELS, LEVEL_TYPES, TRAITS, type CounterId, type TraitId } from '../data/growth';
 import { NO_FORM, type Form, type Growth, type ShooterRecord } from '../sim/form';
-import { newCareer, type Career, type PastSeason, type SeasonResult } from '../sim/career';
+import { newCareer, type Career, type PastSeason, type SeasonResult, type TrophyWon } from '../sim/career';
 import type { MatchState, Medal } from '../sim/match';
 import { assembleRifle, type Build } from '../sim/rifle';
 
@@ -150,6 +150,13 @@ function cleanForm(value: unknown): Form {
   return { level: Math.min(LEVELS.matches.length, count(value.level)), traits: traitList(value.traits) };
 }
 
+function cleanTrophy(value: unknown): TrophyWon | null {
+  if (!isObject(value)) return null;
+  const trophy = TROPHIES.find((t) => t.id === value.id);
+  if (!trophy) return null;
+  return { id: trophy.id, season: Math.max(1, Math.round(num(value.season, 1))), shooterId: typeof value.shooterId === 'string' ? value.shooterId : '' };
+}
+
 /** A career with every field checked; anything missing takes the new-career value. */
 export function cleanCareer(value: unknown): Career | null {
   if (!isObject(value)) return null;
@@ -171,6 +178,8 @@ export function cleanCareer(value: unknown): Career | null {
     results: Array.isArray(value.results) ? value.results.map(cleanResult).filter((r): r is SeasonResult => r !== null) : [],
     pastSeasons: Array.isArray(value.pastSeasons) ? value.pastSeasons.map(cleanPast).filter((p): p is PastSeason => p !== null) : [],
     growth: cleanGrowth(value.growth),
+    // (Saves from before 1.8 have no trophies.)
+    trophies: Array.isArray(value.trophies) ? value.trophies.map(cleanTrophy).filter((t): t is TrophyWon => t !== null) : [],
   };
 }
 

@@ -121,6 +121,7 @@ export const MATCH_WANTS: Record<MatchTypeId, Partial<Record<StatId, number>>> =
   biathlon: { handling: 2, accuracy: 1.5, weather: 2 },
   lever: { handling: 2.5, accuracy: 1.5 },
   mixed: { accuracy: 2, handling: 1.5, stiffness: 1, cooling: 0.5 },
+  championship: { accuracy: 2, handling: 1.5, weather: 1.5, stiffness: 0.5, cooling: 0.5 },
 };
 
 /**
@@ -135,4 +136,5 @@ export const MATCH_RIFLES: Record<MatchTypeId, readonly [string, BoreId][]> = {
   biathlon: [['straight-pull', 'small'], ['bolt-short', 'small']],
   lever: [['lever', 'small']],
   mixed: [['bolt-short', 'mid'], ['falling-block', 'mid']],
+  championship: [['bolt-short', 'mid'], ['falling-block', 'mid']],
 };

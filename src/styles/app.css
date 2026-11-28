@@ -1560,6 +1560,19 @@ a.button {
   padding-left: 0.5rem;
 }
 
+/* Trophies on the results card and the season review. */
+.trophies {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+}
+
+.trophies li {
+  padding: 0.4rem 0 0.4rem 0.75rem;
+  border-left: 4px solid var(--hi);
+  margin-bottom: 0.4rem;
+}
+
 .rivals {
   list-style: none;
   margin: 0;

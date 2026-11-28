@@ -14,6 +14,7 @@ const STARTERS: Record<MatchTypeId, [string, 'small' | 'mid' | 'long']> = {
   biathlon: ['straight-pull', 'small'],
   lever: ['lever', 'small'],
   mixed: ['bolt-short', 'mid'],
+  championship: ['bolt-short', 'mid'],
 };
 
 function play(id: MatchTypeId, seed: string, call: CallId = 'steady'): MatchState {
