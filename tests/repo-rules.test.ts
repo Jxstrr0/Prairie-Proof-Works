@@ -54,3 +54,21 @@ describe('the sim stays pure', () => {
     }
   });
 });
+
+describe('offline play', () => {
+  // Studio rule: a service worker only ever deletes its own caches, so the
+  // other Longlight games' offline copies stay safe.
+  const sw = readFileSync(join(root, 'src/pwa/sw-template.js'), 'utf8');
+
+  it('names its caches ppw- and deletes only those', () => {
+    expect(sw).toContain('const CACHE = `ppw-${VERSION}`');
+    expect(sw).toMatch(/startsWith\('ppw-'\) && n !== CACHE/);
+    expect(sw).not.toMatch(/localStorage\.clear|indexedDB\.deleteDatabase/);
+  });
+
+  it('has every icon the manifest names', () => {
+    const manifest = JSON.parse(readFileSync(join(root, 'public/manifest.webmanifest'), 'utf8')) as { icons: { src: string }[] };
+    expect(manifest.icons.length).toBeGreaterThan(0);
+    for (const icon of manifest.icons) expect(existsSync(join(root, 'public', icon.src)), icon.src).toBe(true);
+  });
+});

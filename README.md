@@ -28,6 +28,8 @@ You can edit most things right in the GitHub app or website.
 | Help: the tour, lessons and glossary | `src/data/help.ts` |
 | Sounds and buzzes | `src/audio/sound.ts` (each sound is a short recipe) |
 | Saves, save codes and backup files | `src/save/` (see its README) |
+| Offline play and the "new version" bar | `src/pwa/` (the service worker is built by `vite.config.ts`) |
+| The home-screen name and icons | `public/manifest.webmanifest`, `public/icons/` |
 | Workshop upgrade prices and what they do | `src/data/workshop.ts` (test hours and fees in `src/data/season.ts`) |
 
 Every change goes on a branch with a pull request. The **Check** run

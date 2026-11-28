@@ -102,6 +102,7 @@ export function mountShop(root: HTMLElement): void {
       </label>`
           : ''
       }
+      <p class="small pencil">Plays offline once it has loaded. To keep it on your home screen, use your browser’s Share or menu button, then “Add to Home Screen”.</p>
     </section>`,
   );
   wireUpgrade(root);

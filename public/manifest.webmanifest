@@ -1,0 +1,19 @@
+{
+  "name": "Prairie Proof Works",
+  "short_name": "Proof Works",
+  "description": "Build a sport rifle part by part, break it on the range, tune it, and win the season. Paper and steel targets only. A Longlight Interactive game.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#efe3c4",
+  "theme_color": "#efe3c4",
+  "lang": "en-CA",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

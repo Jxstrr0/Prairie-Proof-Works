@@ -47,8 +47,9 @@ npm packages), so no font is loaded from another site.
 
 ## Pictures and textures
 
-*None yet.* The icons, the target card and `public/favicon.svg` are drawn
-for this game in code, so they need no credit.
+*None yet.* The icons, the target card, `public/favicon.svg` and the
+home-screen icons in `public/icons/` (drawn from the favicon) are made for
+this game, so they need no credit.
 
 ## 3D models and skies
 
