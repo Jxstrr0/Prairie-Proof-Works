@@ -1,7 +1,8 @@
 # Prairie Proof Works: names
 
-**Status: draft, waiting for Kelbo's OK.** Nothing in the game uses these
-names until he says yes. Change, cut or swap anything you like.
+**Status: approved by Kelbo, 28 November 2026.** The game uses these names.
+Any new name (a person, shop, range, match or sponsor) goes on this list
+first, for his OK.
 
 Every name here is made up. The rules they follow:
 
