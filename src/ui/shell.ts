@@ -9,6 +9,7 @@ import { icon } from './icons';
 import { mountRange } from './range';
 import { mountCalendar } from './calendar';
 import { mountShop } from './shop';
+import { RELOAD_EVENT } from './state';
 import { mountStandings } from './standings';
 import { TABS, getTab, tabFromHash, type TabId } from './tabs';
 import { currentTheme, toggleTheme } from './theme';
@@ -89,9 +90,9 @@ export function mountShell(root: HTMLElement): void {
   });
 
   let shown: TabId | null = null;
-  const show = (moveFocus: boolean): void => {
+  const show = (moveFocus: boolean, force = false): void => {
     const id = tabFromHash(location.hash);
-    if (id === shown) return;
+    if (id === shown && !force) return;
     shown = id;
     screen.innerHTML = screenHtml(id);
     // Screens that are built so far add themselves under the heading.
@@ -110,5 +111,8 @@ export function mountShell(root: HTMLElement): void {
   };
 
   window.addEventListener('hashchange', () => show(true));
+  // A different game was loaded (another save slot, a save code, a build
+  // code): draw the current screen again from the new state.
+  document.addEventListener(RELOAD_EVENT, () => show(false, true));
   show(false);
 }
