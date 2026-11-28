@@ -14,6 +14,7 @@ part is named after a real maker or model.
 | `matches.ts` | The match types (stages, distances, plate sizes, wind, medal lines, who may enter), including the mixed finals, the calls, and the six shooters. |
 | `season.ts` | The Grid Road Series: each match's date, type, range, entry fee and purse, plus shop time (hours per day, shop days between matches, hours per range test at home and away, the proof fees, the machine shop's barrel remake share) and what silver and bronze pay. |
 | `rivals.ts` | The points race: the four rival shops (their builder, shooter, style, starting workshop level and rifle budget), points by place, and what each kind of match wants when a rival picks parts. The rival shooters themselves are in `matches.ts`. |
+| `growth.ts` | Shooter growth: matches needed for each skill level and what a level adds, the eight traits (what earns each and what it does), each shooter's signature trait, and how fast the rival shooters grow. |
 | `workshop.ts` | The six workshop levels: cost, what each unlocks (parts, layouts, bores) and its perk for testing (`UNLOCKS`), plus the starting money. |
 | `validate.ts` | Checks every table for mistakes. A test runs it, so a bad edit turns the Check run red. |
 

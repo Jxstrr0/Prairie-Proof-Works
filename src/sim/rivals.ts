@@ -10,6 +10,7 @@ import { getMatchType, type MatchTypeId } from '../data/matches';
 import { MATCH_RIFLES, MATCH_WANTS, PLAYER_ID, PLAYER_SHOP, RACE, RIVALS, type Rival } from '../data/rivals';
 import type { SeasonMatch } from '../data/season';
 import { isFinished, matchResult, playStage, startMatch, type Medal } from './match';
+import { rivalForm } from './form';
 import { createStream } from './random';
 import { assembleRifle, type Build } from './rifle';
 
@@ -127,7 +128,8 @@ export function playRival(rival: Rival, m: SeasonMatch, season: number, matchInd
   const seed = `s${season}-${m.id}-${rival.id}`;
   const tier = rivalTier(rival, season, matchIndex);
   const rifle = assembleRifle(rivalBuild(rival, m.type, tier, rivalBudget(rival, season, matchIndex), seed));
-  let state = startMatch(m.type, rifle, rival.shooterId, seed);
+  // Rival shooters grow a level a season, like yours (data/growth.ts).
+  let state = startMatch(m.type, rifle, rival.shooterId, seed, rivalForm(season));
   while (!isFinished(state)) state = playStage(state, 'steady');
   const result = matchResult(state, tier, 0);
   return { builderId: rival.id, total: result.total, display: result.display, medal: result.medal };

@@ -23,6 +23,8 @@ checks the first three):
 | `match.ts` | Match day: playing a match stage by stage from the rifle, the shooter, your call and the seeded wind; scoring (rings, plates or time), medals, the results card, and who may enter. |
 | `rivals.ts` | The points race: each rival builds a rifle for the match (best parts for the job, within its workshop level and budget, lighter parts if it's too heavy), shoots it through the same match sim, then everyone is placed and given points. The season table and Builder of the Year. |
 | `proof.ts` | The proof bench: each rifle's strength (mostly toughness, plus a small fixed per-build metal spread), strain at a load, bursts, the house proof stamp, grades and its report card. |
+| `form.ts` | A shooter's form for one match: their skill level at its type and their traits, what those add to skill, and each trait's effect. Rival shooters' form by season. |
+| `growth.ts` | Shooter growth: what a finished match adds to the shooter's record (a match at that type, strong-wind stages, lulls, jams and so on), level-ups, traits earned (signature traits in half the time), and what each shooter is working towards. |
 | `range.ts` | Where each shot lands (accuracy, stiffness, heat walk, wind) and barrel heat (builds per shot, halves with rest, jams past the rifle's limit). |
 
 The tuning numbers for `range.ts`, `heat-string.ts`, `proof.ts` and `match.ts` are in `src/data/tuning.ts`; the match types themselves are in `src/data/matches.ts`.

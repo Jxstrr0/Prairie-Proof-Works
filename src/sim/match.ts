@@ -14,6 +14,8 @@
 import { getMatchType, getShooter, type CallId, type MatchType, type MatchTypeId, type StageScoring, type StageSpec } from '../data/matches';
 import { TUNING } from '../data/tuning';
 import type { StatId, Tier } from '../data';
+import { LEVELS } from '../data/growth';
+import { NO_FORM, formSkill, traitEffect, type Form } from './form';
 import { coolFor, fireString, heatProfile } from './range';
 import { createStream } from './random';
 import { holeSize, scoreCard, suggestPart, type Hint } from './report';
@@ -78,6 +80,8 @@ export interface MatchState {
   heat: number;
   restsLeft: number;
   stages: StageResult[];
+  /** The shooter's levels and traits for this match (sim/form.ts). Older saves have none. */
+  form?: Form;
 }
 
 export interface Forecast {
@@ -87,8 +91,9 @@ export interface Forecast {
   word: string;
 }
 
-export function startMatch(typeId: MatchTypeId, rifle: Rifle, shooterId: string, seed: string): MatchState {
-  return { typeId, shooterId, seed, rifle, heat: 0, restsLeft: TUNING.match.restsPerMatch, stages: [] };
+/** Starts a match. `form` is the shooter's growth (levels and traits); leave it out for a shooter with none. */
+export function startMatch(typeId: MatchTypeId, rifle: Rifle, shooterId: string, seed: string, form: Form = NO_FORM): MatchState {
+  return { typeId, shooterId, seed, rifle, heat: 0, restsLeft: TUNING.match.restsPerMatch, stages: [], form };
 }
 
 export function matchType(state: MatchState): MatchType {
@@ -119,9 +124,13 @@ export function availableCalls(state: MatchState): CallId[] {
   ];
 }
 
-/** How skilled this shooter is at this match type, 0 to 1. */
-export function shooterSkill(typeId: MatchTypeId, shooterId: string): number {
-  return getShooter(shooterId).bestAt === typeId ? TUNING.match.skillBest : TUNING.match.skillBase;
+/**
+ * How skilled this shooter is at this match type, 0 to 1: their base (higher
+ * at the type they're best at), plus what their levels and traits add.
+ */
+export function shooterSkill(typeId: MatchTypeId, shooterId: string, form?: Form): number {
+  const base = getShooter(shooterId).bestAt === typeId ? TUNING.match.skillBest : TUNING.match.skillBase;
+  return Math.min(Math.max(base, LEVELS.skillCap), base + formSkill(form));
 }
 
 /** A shooter's time per shot on a timed stage, from the stage's base split. */
@@ -150,7 +159,8 @@ export function playStage(state: MatchState, call: CallId): MatchState {
 
   // Wind: each 100 m multiplies its push; a lull cuts it.
   const fc = forecast(state, index);
-  const windKmh = fc.windKmh * (usedCall === 'lull' ? m.lullWind : 1);
+  const form = state.form;
+  const windKmh = fc.windKmh * (usedCall === 'lull' ? m.lullWind * traitEffect(form, 'lullWind') : 1);
   const windHere = windKmh * (spec.distanceM / 100) * m.windPer100m;
 
   const lines: string[] = [];
@@ -170,16 +180,20 @@ export function playStage(state: MatchState, call: CallId): MatchState {
   });
 
   // The shooter's hold and wind reading.
-  const skill = shooterSkill(type.id, state.shooterId);
+  // Traits (sim/form.ts) shrink some of these: the part over 1 for heart and push.
+  const skill = shooterSkill(type.id, state.shooterId, form);
   const posture = spec.posture;
+  const coldTrait = traitEffect(form, 'cold');
   let wobble = m.wobbleMm[posture] * (1 - m.skillCut * skill);
   if (posture !== 'bench') wobble *= 1 + m.handlingWobble * (1 - unit(rifle.stats.handling));
-  if (spec.skiS && posture === 'standing') wobble *= m.heartStanding;
-  if (usedCall === 'push') wobble *= m.pushWobble;
-  const cold = type.cold ? 1 + m.coldSpread * (1 - unit(rifle.stats.weather)) : 1;
+  if (spec.skiS && posture === 'standing') wobble *= 1 + (m.heartStanding - 1) * coldTrait;
+  if (usedCall === 'push') wobble *= 1 + (m.pushWobble - 1) * traitEffect(form, 'pushWobble');
+  if (spec.plateMm) wobble *= traitEffect(form, 'plateWobble');
+  if (type.id === 'mixed') wobble *= traitEffect(form, 'finalsWobble');
+  const cold = type.cold ? 1 + m.coldSpread * (1 - unit(rifle.stats.weather)) * coldTrait : 1;
   // They hold off for the average wind, and misjudge a share of it.
   const meanDrift = windHere * TUNING.group.windMmPerKmh * rifle.bore.windDrift;
-  const misread = meanDrift * m.windReadError * (1 - skill);
+  const misread = meanDrift * m.windReadError * (1 - skill) * traitEffect(form, 'windRead');
   const hold = createStream(`${state.seed}|stage-${index}`, 'shooter');
 
   const hole = holeSize(rifle);
@@ -207,7 +221,7 @@ export function playStage(state: MatchState, call: CallId): MatchState {
   let timeS = 0;
   if (timed) {
     const ski = spec.skiS ? spec.skiS * (1 + m.skiPerKg * Math.max(0, rifle.weightKg - m.skiLightKg)) : 0;
-    timeS = ski + fired * split + misses * rules.missPenaltyS + (jammed ? m.jamClearS : 0);
+    timeS = ski + fired * split + misses * rules.missPenaltyS + (jammed ? m.jamClearS * traitEffect(form, 'jamClear') : 0);
   }
 
   // What was said on the line.
