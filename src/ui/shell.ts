@@ -9,6 +9,7 @@ import { icon } from './icons';
 import { mountRange } from './range';
 import { mountCalendar } from './calendar';
 import { mountShop } from './shop';
+import { mountStandings } from './standings';
 import { TABS, getTab, tabFromHash, type TabId } from './tabs';
 import { currentTheme, toggleTheme } from './theme';
 
@@ -98,6 +99,7 @@ export function mountShell(root: HTMLElement): void {
     if (id === 'build') mountBuild(screen);
     if (id === 'range') mountRange(screen);
     if (id === 'calendar') mountCalendar(screen);
+    if (id === 'standings') mountStandings(screen);
     document.title = `${getTab(id).label} · Prairie Proof Works`;
     for (const link of root.querySelectorAll<HTMLAnchorElement>('.tabbar__link')) {
       if (link.dataset.tab === id) link.setAttribute('aria-current', 'page');

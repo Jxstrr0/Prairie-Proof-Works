@@ -255,8 +255,19 @@ export function getMatchType(id: MatchTypeId): MatchType {
   return t;
 }
 
+/**
+ * The rival shops' shooters (docs/NAMES.md). You can't hire them; they
+ * shoot for the four rival builders in the points race (see rivals.ts).
+ */
+export const RIVAL_SHOOTERS: readonly Shooter[] = [
+  { id: 'colby', name: 'Colby Wiens', bestAt: 'long-range', line: 'Quiet, patient, shoots the old master’s heavy rifles.' },
+  { id: 'danica', name: 'Danica Moreau', bestAt: 'speed-steel', line: 'Quick on the plates, never waits for a barrel to cool.' },
+  { id: 'max', name: 'Max Okonkwo', bestAt: 'benchrest', line: 'Matching shirt, matching case, very tidy groups.' },
+  { id: 'tilly', name: 'Tilly Ferris', bestAt: 'silhouette', line: 'Will try any rifle once, and usually twice.' },
+];
+
 export function getShooter(id: string): Shooter {
-  const s = SHOOTERS.find((x) => x.id === id);
+  const s = SHOOTERS.find((x) => x.id === id) ?? RIVAL_SHOOTERS.find((x) => x.id === id);
   if (!s) throw new Error(`Unknown shooter: ${id}`);
   return s;
 }

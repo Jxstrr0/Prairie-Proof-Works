@@ -3,7 +3,9 @@
 // with the growing workshop (PR 12).
 
 import { SHOOTERS, getMatchType } from '../data/matches';
-import { nextMatch, shopTimeLabel } from '../sim/career';
+import { PLAYER_ID } from '../data/rivals';
+import { nextMatch, seasonStandings, shopTimeLabel } from '../sim/career';
+import { ordinal, pointsLabel } from '../sim/rivals';
 import { dollars } from '../sim/rifle';
 import { dateLabel } from './calendar';
 import { isLite, setLite } from './settings';
@@ -14,6 +16,8 @@ function booksHtml(): string {
   const career = getCareer();
   const m = nextMatch(career);
   const shooter = SHOOTERS.find((s) => s.id === career.shooterId);
+  const table = seasonStandings(career);
+  const mine = table.find((row) => row.builderId === PLAYER_ID);
   return `<section class="card">
       <h2 class="card__heading">The books</h2>
       <dl class="facts">
@@ -21,6 +25,7 @@ function booksHtml(): string {
         <div><dt>Shop time left</dt><dd>${shopTimeLabel(career.shopHours)}</dd></div>
         <div><dt>Next match</dt><dd>${m ? `${m.name}, ${dateLabel(m)} (${getMatchType(m.type).name})` : 'Season over'}</dd></div>
         <div><dt>Shooter</dt><dd>${shooter ? shooter.name : 'Not hired yet'}</dd></div>
+        <div><dt>Points race</dt><dd>${ordinal(mine?.place ?? table.length)} of ${table.length}, ${pointsLabel(mine?.points ?? 0)}</dd></div>
         <div><dt>Season</dt><dd>${career.season}</dd></div>
       </dl>
       <p class="small pencil">Range tests take shop time and cost range fees. Shop time resets after each match, about a day per week until the next one.</p>

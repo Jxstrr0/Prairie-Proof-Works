@@ -46,7 +46,6 @@ export const TABS: readonly Tab[] = [
     label: 'Standings',
     title: 'Standings',
     blurb: 'Five shops race for Builder of the Year. Points by finish, no sabotage.',
-    coming: 'The builders’ points table will appear here.',
   },
 ];
 

@@ -104,7 +104,7 @@ describe('career', () => {
     const paid = payEntry(c);
     expect(paid?.money).toBe(c.money - opener.fee);
     if (!paid) return;
-    c = finishMatch(paid, 'silver', '140 of 150');
+    c = finishMatch(paid, { medal: 'silver', display: '140 of 150', total: 140 });
     expect(c.money).toBe(paid.money + purseFor(opener, 'silver'));
     expect(purseFor(opener, 'gold')).toBe(opener.purse);
     expect(purseFor(opener, null)).toBe(0);
