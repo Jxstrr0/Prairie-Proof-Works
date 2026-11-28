@@ -11,6 +11,7 @@ import { backupFileName, backupText, decodeBuild, decodeSave, encodeBuild, encod
 import { BACKUP_DAYS, allSlots, backupDue, currentSlot, daysSinceBackup, deleteSlot, markBackedUp, putInSlot, saveNow, snapshot, switchSlot } from '../save/manager';
 import { SLOT_COUNT, savesWork } from '../save/store';
 import { dollars } from '../sim/rifle';
+import { askConfirm } from './sheet';
 import { RELOAD_EVENT, loadDraft, saveDraft } from './state';
 
 /** A message for the Saves card to show once it's drawn again (after a slot change or a load). */
@@ -163,8 +164,15 @@ export async function mountSaves(holder: HTMLElement): Promise<void> {
   holder.querySelectorAll<HTMLButtonElement>('[data-delete]').forEach((button) =>
     button.addEventListener('click', () => {
       const n = Number(button.dataset.delete);
-      const sure = window.confirm(n === playing ? `Start slot ${n} over? This game will be gone.` : `Delete slot ${n}? This game will be gone.`);
-      if (sure) void deleteSlot(n).then(() => redraw(n === playing ? `Slot ${n} starts fresh.` : `Slot ${n} is empty.`));
+      const fresh = n === playing;
+      void askConfirm({
+        title: fresh ? `Start slot ${n} over?` : `Delete slot ${n}?`,
+        text: 'This game will be gone. A save code or backup file is the only way back.',
+        yes: fresh ? 'Start over' : 'Delete it',
+        danger: true,
+      }).then((sure) => {
+        if (sure) void deleteSlot(n).then(() => redraw(fresh ? `Slot ${n} starts fresh.` : `Slot ${n} is empty.`));
+      });
     }),
   );
   holder.querySelector('#sv-copy')?.addEventListener('click', () => {
@@ -176,14 +184,21 @@ export async function mountSaves(holder: HTMLElement): Promise<void> {
       status.textContent = 'That doesn’t look like a working save code. It should start PPW1: and be one unbroken line.';
       return;
     }
-    if (!window.confirm(`Replace the game in slot ${playing} with this one? ${summary(data)}.`)) return;
-    void putInSlot(playing, data).then(() => redraw(`Loaded into slot ${playing}: ${summary(data)}.`));
+    void askConfirm({
+      title: `Replace slot ${playing}?`,
+      text: `The game in slot ${playing} is swapped for this one: ${summary(data)}.`,
+      yes: 'Replace it',
+      danger: true,
+    }).then((sure) => {
+      if (sure) void putInSlot(playing, data).then(() => redraw(`Loaded into slot ${playing}: ${summary(data)}.`));
+    });
   });
   holder.querySelector('#sv-backup')?.addEventListener('click', () => void downloadBackup(status));
   const restore = holder.querySelector<HTMLInputElement>('#sv-restore');
   restore?.addEventListener('change', () => {
     const file = restore.files?.[0];
     if (!file) return;
+    restore.value = ''; // So picking the same file again still works.
     void file.text().then(async (text) => {
       const found = parseBackup(text, SLOT_COUNT);
       const count = found.filter(Boolean).length;
@@ -191,7 +206,14 @@ export async function mountSaves(holder: HTMLElement): Promise<void> {
         status.textContent = 'No save codes found in that file.';
         return;
       }
-      if (!window.confirm(`Restore ${count} ${count === 1 ? 'slot' : 'slots'} from this backup? Slots in the file replace what’s here now.`)) return;
+      const slots = `${count} ${count === 1 ? 'slot' : 'slots'}`;
+      const sure = await askConfirm({
+        title: `Restore ${slots}?`,
+        text: 'Slots in the backup file replace what’s here now.',
+        yes: 'Restore',
+        danger: true,
+      });
+      if (!sure) return;
       for (let i = 0; i < found.length; i++) {
         const data = found[i];
         if (data) await putInSlot(i + 1, data);

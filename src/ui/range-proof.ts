@@ -13,6 +13,7 @@ import { fireProof, loadLabel, proofKey, proofReport } from '../sim/proof';
 import { assembleRifle } from '../sim/rifle';
 import { drawProofGauge, drawProofStamp } from './proof-gauge';
 import { reducedMotion, showReport, type RangeContext } from './range-shared';
+import { wireSlider } from './slider';
 import { addStamp, stampFor } from './state';
 
 /** Each range call shows this long (ms) before the shot, unless motion is reduced. */
@@ -34,7 +35,10 @@ export function mountProof(root: HTMLElement, ctx: RangeContext): void {
       }</p>
       <div class="field">
         <label class="field__label" for="p-load">Proof load <output class="mono" id="p-load-out" for="p-load">${loadLabel(load)}</output></label>
-        <input class="proof-slider" type="range" id="p-load" min="${p.minLoad}" max="${p.maxLoad}" step="${p.step}" value="${load}">
+        <input class="slider" type="range" id="p-load" min="${p.minLoad}" max="${p.maxLoad}" step="${p.step}" value="${load}">
+        <div class="slider-scale" aria-hidden="true">
+          <span class="slider-mark" style="--at:${(p.houseStandard - p.minLoad) / (p.maxLoad - p.minLoad)}">House ${loadLabel(p.houseStandard)}</span>
+        </div>
         <p class="field__note mono small" id="p-load-note"></p>
       </div>
       <p class="range-call" id="p-call" aria-live="polite">Eyes and ears on.</p>
@@ -50,6 +54,7 @@ export function mountProof(root: HTMLElement, ctx: RangeContext): void {
     return el;
   };
   const slider = $<HTMLInputElement>('#p-load');
+  wireSlider(slider);
   const loadOut = $('#p-load-out');
   const loadNote = $('#p-load-note');
   const call = $('#p-call');
