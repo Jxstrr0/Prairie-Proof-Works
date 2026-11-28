@@ -294,6 +294,7 @@ function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
 /** Step 3: match day, stage by stage. */
 function playLive(holder: HTMLElement, m: SeasonMatch, state: MatchState): void {
   showStage(holder, state, {
+    venue: m.range,
     onStage(next) {
       setLive({ matchId: m.id, state: next });
     },

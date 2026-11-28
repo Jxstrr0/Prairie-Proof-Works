@@ -1231,6 +1231,44 @@ a.button {
   margin: 0.75rem 0;
 }
 
+/* Match day in 3D: the range with the spotting scope in the top corner. */
+.match-3d {
+  margin: 0.75rem 0 0;
+}
+
+.stage--match {
+  border: 2px solid var(--ink);
+  /* Holds its shape while the 3D loads, so the page doesn't jump. */
+  aspect-ratio: 16 / 10;
+  background: var(--paper-sunk);
+}
+
+/* The frame and name tag over the spotting scope picture. The scope is
+   drawn into the canvas; this only outlines it. Fixed colours: it sits on
+   the 3D picture, which looks the same in both themes. */
+.scope-label {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #1b1a17;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #efe3c4;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #1b1a17;
+}
+
+.scope-label__tag {
+  background: #efe3c4;
+  padding: 0 0.3rem;
+  border-top-right-radius: 3px;
+}
+
 /* ---------- Settings ---------- */
 
 .check {
