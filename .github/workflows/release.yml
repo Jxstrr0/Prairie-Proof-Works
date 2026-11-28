@@ -1,0 +1,52 @@
+# Publishes a GitHub Release whenever VERSION changes on main, so the
+# studio site (longlight.games) picks up the new version number and the
+# change's title. Free: it only uses the repo's own GitHub token.
+#
+# The release is tagged v<VERSION> (v1.0.0.0) and titled with the merged
+# PR's commit title. If that tag already exists, nothing happens.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [VERSION]
+  workflow_dispatch: # "Run workflow" button, to publish by hand
+
+permissions:
+  contents: write # to create the tag and the release
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Publish a release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Publish the release for this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          # Four numbers with dots, nothing else (the studio site's rule too).
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]{1,6}(\.[0-9]{1,6}){3}$'; then
+            echo "VERSION isn't a four-number version: $version"
+            exit 1
+          fi
+          tag="v$version"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release $tag already exists. Nothing to do."
+            exit 0
+          fi
+          # The title and notes come from the merged PR's commit, without
+          # the co-author and session lines.
+          title="$(git log -1 --format=%s)"
+          git log -1 --format=%b | grep -Ev '^(Co-authored-by|Claude-Session):' > notes.txt || true
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$title" --notes-file notes.txt
+          echo "Published $tag: $title"
