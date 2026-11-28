@@ -1,0 +1,242 @@
+// The Calendar tab: the Grid Road Series, one dated match after another.
+//
+//  1. Hire a shooter (once, and again at the start of each season).
+//  2. The next match: date, fee, what each medal pays, and whether the
+//     rifle on the bench can enter. Enter (pay the fee) or skip it.
+//  3. Match day itself (match.ts), then the results card with the purse.
+//  4. When the season is done, a review and "Start the next season".
+//
+// The career lives in memory (state.ts) until saves arrive in PR 13.
+
+import { SHOOTERS, getMatchType } from '../data/matches';
+import { MONTHS, SEASON, type SeasonMatch } from '../data/season';
+import {
+  hireShooter,
+  nextMatch,
+  payEntry,
+  purseFor,
+  seasonOver,
+  shopTimeLabel,
+  skipMatch,
+  startNextSeason,
+  finishMatch,
+  costToBuy,
+  type Career,
+} from '../sim/career';
+import { matchProblems, matchResult, startMatch, type MatchState } from '../sim/match';
+import { proofKey } from '../sim/proof';
+import { assembleRifle, buildProblems, dollars } from '../sim/rifle';
+import { MEDAL_WORD, resultsHtml, showStage } from './match';
+import { getCareer, getWorkshop, loadDraft, setCareer, stampFor } from './state';
+
+/** A match in progress, so leaving the tab and coming back picks it up again. */
+let live: { matchId: string; state: MatchState } | null = null;
+
+/** A finished match whose results card hasn't been dismissed yet. */
+let finished: { match: SeasonMatch; state: MatchState; purse: number } | null = null;
+
+/** "17 April", or "17 Apr" when short. */
+export function dateLabel(m: SeasonMatch, short = false): string {
+  const month = MONTHS[m.month - 1] ?? '';
+  return `${m.day} ${short ? month.slice(0, 3) : month}`;
+}
+
+export function mountCalendar(root: HTMLElement): void {
+  const holder = document.createElement('div');
+  root.append(holder);
+  render(holder);
+}
+
+function render(holder: HTMLElement): void {
+  const career = getCareer();
+  const upcoming = nextMatch(career);
+  if (finished) {
+    showFinished(holder, finished);
+  } else if (live && upcoming && live.matchId === upcoming.id) {
+    playLive(holder, upcoming, live.state);
+  } else if (!career.shooterId) {
+    showHire(holder, career);
+  } else if (seasonOver(career) || !upcoming) {
+    showReview(holder, career);
+  } else {
+    showNext(holder, career, upcoming);
+  }
+}
+
+/** The whole season as a list: date, match, type and your result. */
+function seasonList(career: Career): string {
+  const rows = SEASON.map((m, i) => {
+    const result = career.results.find((r) => r.matchId === m.id);
+    const status = result
+      ? result.skipped
+        ? 'Skipped'
+        : `${result.medal ? MEDAL_WORD[result.medal] : 'No medal'}${result.purse ? `, won ${dollars(result.purse)}` : ''}`
+      : i === career.next
+        ? 'Next'
+        : '';
+    return `<li class="season__row${i === career.next ? ' season__row--next' : ''}">
+      <span class="mono small">${dateLabel(m, true)}</span>
+      <span><strong>${m.name}</strong><br><span class="pencil small">${getMatchType(m.type).name} · ${m.range}</span></span>
+      <span class="small">${status}</span>
+    </li>`;
+  }).join('');
+  return `<section class="card">
+    <h2 class="card__heading">Grid Road Series, season ${career.season}</h2>
+    <ol class="season">${rows}</ol>
+  </section>`;
+}
+
+function shooterOptions(selected: string | null): string {
+  return SHOOTERS.map(
+    (s, i) => `<label class="call"><input type="radio" name="c-shooter" value="${s.id}" ${(selected ? s.id === selected : i === 0) ? 'checked' : ''}><span><strong>${s.name}</strong>, best at ${getMatchType(s.bestAt).name.toLowerCase()}<br><span class="pencil small">${s.line}</span></span></label>`,
+  ).join('');
+}
+
+/** Step 1: pick the shooter who'll carry your rifles this season. */
+function showHire(holder: HTMLElement, career: Career): void {
+  holder.innerHTML = `
+    <section class="card">
+      <h2 class="card__heading">Hire your shooter</h2>
+      <p class="pencil">One shooter shoots every match this season. Each is best at one kind of match and fine at the rest. You can change at the start of each season.</p>
+      <fieldset class="field calls">
+        <legend class="field__label">Shooter</legend>
+        ${shooterOptions(career.shooterId)}
+      </fieldset>
+      <p><button type="button" class="button button--wide" id="c-hire">Hire</button></p>
+    </section>
+    ${seasonList(career)}`;
+  holder.querySelector('#c-hire')?.addEventListener('click', () => {
+    const picked = holder.querySelector<HTMLInputElement>('input[name=c-shooter]:checked')?.value;
+    if (!picked) return;
+    setCareer(hireShooter(getCareer(), picked));
+    render(holder);
+    holder.querySelector<HTMLElement>('.card__heading')?.focus();
+  });
+}
+
+/** Why the rifle on the bench can't enter this match (empty if it can). */
+function entryProblems(career: Career, m: SeasonMatch): string[] {
+  const build = loadDraft();
+  const { tier } = getWorkshop();
+  const rifle = assembleRifle(build);
+  const stamped = stampFor(proofKey(rifle)) !== null;
+  const problems = [...buildProblems(build, tier, career.money, career.owned), ...matchProblems(m.type, rifle, stamped)];
+  const unpaid = costToBuy(build, career.owned);
+  // (When there isn't the money, buildProblems already says "Over budget".)
+  if (unpaid > 0 && unpaid <= career.money) problems.unshift(`Some parts on the bench aren’t bought yet (${dollars(unpaid)}): tap “Buy them” on the Build screen.`);
+  if (m.fee > career.money) problems.push(`The entry fee is ${dollars(m.fee)} and there’s ${dollars(career.money)} in the bank.`);
+  return problems;
+}
+
+/** Step 2: the next match, and enter or skip. */
+function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
+  const type = getMatchType(m.type);
+  const shooter = SHOOTERS.find((s) => s.id === career.shooterId);
+  const problems = entryProblems(career, m);
+  const rifle = assembleRifle(loadDraft());
+  holder.innerHTML = `
+    <section class="card">
+      <p class="small mono">Next match · ${dateLabel(m)}</p>
+      <h2 class="card__heading" tabindex="-1">${m.name}</h2>
+      <p class="pencil">${type.name} at ${m.range}. ${type.blurb}</p>
+      <dl class="facts">
+        <div><dt>Entry fee</dt><dd class="mono">${dollars(m.fee)}</dd></div>
+        <div><dt>Gold pays</dt><dd class="mono">${dollars(purseFor(m, 'gold'))}</dd></div>
+        <div><dt>Silver pays</dt><dd class="mono">${dollars(purseFor(m, 'silver'))}</dd></div>
+        <div><dt>Bronze pays</dt><dd class="mono">${dollars(purseFor(m, 'bronze'))}</dd></div>
+        <div><dt>Shop time left</dt><dd>${shopTimeLabel(career.shopHours)}</dd></div>
+        <div><dt>Bank</dt><dd class="mono">${dollars(career.money)}</dd></div>
+        <div><dt>Shooter</dt><dd>${shooter?.name ?? '—'}${shooter?.bestAt === m.type ? ' (this is their match)' : ''}</dd></div>
+      </dl>
+      <p class="pencil small">Rifle on the bench: ${rifle.layout.name}, ${rifle.bore.name}, ${rifle.weightKg} kg.</p>
+      ${
+        problems.length
+          ? `<p><span class="paster paster--alarm">Can’t enter yet</span></p>
+             <ul class="problems">${problems.map((p) => `<li>${p}</li>`).join('')}</ul>
+             <p class="small"><a href="#build">Change the build</a> · <a href="#range">Go to the range</a></p>`
+          : `<p class="pencil">Shop time left over is lost on match day, so finish testing first.</p>`
+      }
+      <p class="button-row">
+        <button type="button" class="button" id="c-enter" ${problems.length ? 'disabled' : ''}>Enter (${dollars(m.fee)})</button>
+        <button type="button" class="button button--quiet" id="c-skip">Skip this match</button>
+      </p>
+    </section>
+    ${seasonList(career)}`;
+
+  holder.querySelector('#c-enter')?.addEventListener('click', () => {
+    const paid = payEntry(getCareer());
+    if (!paid || !paid.shooterId) return;
+    setCareer(paid);
+    const state = startMatch(m.type, assembleRifle(loadDraft()), paid.shooterId, `s${paid.season}-${m.id}-${Date.now()}`);
+    live = { matchId: m.id, state };
+    playLive(holder, m, state);
+  });
+  holder.querySelector('#c-skip')?.addEventListener('click', () => {
+    setCareer(skipMatch(getCareer()));
+    render(holder);
+    holder.querySelector<HTMLElement>('.card__heading')?.focus();
+  });
+}
+
+/** Step 3: match day, stage by stage. */
+function playLive(holder: HTMLElement, m: SeasonMatch, state: MatchState): void {
+  showStage(holder, state, {
+    onStage(next) {
+      live = { matchId: m.id, state: next };
+    },
+    onFinished(done) {
+      const { tier, money } = getWorkshop();
+      const result = matchResult(done, tier, money);
+      const purse = purseFor(m, result.medal);
+      setCareer(finishMatch(getCareer(), result.medal, result.display));
+      live = null;
+      finished = { match: m, state: done, purse };
+      render(holder);
+    },
+  });
+}
+
+/** The results card, with the purse and the way back to the calendar. */
+function showFinished(holder: HTMLElement, f: { match: SeasonMatch; state: MatchState; purse: number }): void {
+  const career = getCareer();
+  const following = nextMatch(career);
+  const extra = `<p class="report__purse"><strong>${f.purse ? `Purse: ${dollars(f.purse)}` : 'No purse this time'}</strong> · bank ${dollars(career.money)}${
+    following ? ` · ${shopTimeLabel(career.shopHours)} in the shop before ${following.name}` : ''
+  }</p>`;
+  holder.innerHTML = resultsHtml(f.state, f.match.name, extra, `<button type="button" class="button" id="c-back">Back to the calendar</button>`);
+  holder.querySelector('#c-back')?.addEventListener('click', () => {
+    finished = null;
+    render(holder);
+    holder.querySelector<HTMLElement>('.card__heading')?.focus();
+  });
+}
+
+/** Step 4: the season is over. Medals, money, and on to the next one. */
+function showReview(holder: HTMLElement, career: Career): void {
+  const entered = career.results.filter((r) => !r.skipped);
+  const count = (medal: 'gold' | 'silver' | 'bronze'): number => career.results.filter((r) => r.medal === medal).length;
+  const won = career.results.reduce((a, r) => a + r.purse, 0);
+  const fees = career.results.reduce((a, r) => a + r.fee, 0);
+  holder.innerHTML = `
+    <section class="card">
+      <h2 class="card__heading" tabindex="-1">Season ${career.season} is over</h2>
+      <p class="pencil">Entered ${entered.length} of ${SEASON.length} matches: ${count('gold')} gold, ${count('silver')} silver, ${count('bronze')} bronze.</p>
+      <dl class="facts">
+        <div><dt>Purses won</dt><dd class="mono">${dollars(won)}</dd></div>
+        <div><dt>Entry fees</dt><dd class="mono">${dollars(fees)}</dd></div>
+        <div><dt>Bank</dt><dd class="mono">${dollars(career.money)}</dd></div>
+      </dl>
+      <fieldset class="field calls">
+        <legend class="field__label">Shooter for next season</legend>
+        ${shooterOptions(career.shooterId)}
+      </fieldset>
+      <p><button type="button" class="button button--wide" id="c-new">Start season ${career.season + 1}</button></p>
+    </section>
+    ${seasonList(career)}`;
+  holder.querySelector('#c-new')?.addEventListener('click', () => {
+    const picked = holder.querySelector<HTMLInputElement>('input[name=c-shooter]:checked')?.value ?? career.shooterId ?? 'jo';
+    setCareer(hireShooter(startNextSeason(getCareer()), picked));
+    render(holder);
+    holder.querySelector<HTMLElement>('.card__heading')?.focus();
+  });
+}

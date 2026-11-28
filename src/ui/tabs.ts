@@ -22,7 +22,6 @@ export const TABS: readonly Tab[] = [
     label: 'Shop',
     title: 'The shop',
     blurb: 'A one-bay garage, a bench and a 50 m paper lane, out past the grid roads.',
-    coming: 'Your money, shop days and workshop upgrades will live here.',
   },
   {
     id: 'build',
@@ -40,7 +39,7 @@ export const TABS: readonly Tab[] = [
     id: 'calendar',
     label: 'Calendar',
     title: 'Grid Road Series',
-    blurb: 'About ten matches from April to October, plus a winter biathlon. Practise any match type here for now.',
+    blurb: 'About ten matches from April to October, plus a winter biathlon. Enter a match, or skip it and keep building.',
   },
   {
     id: 'standings',

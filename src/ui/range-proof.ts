@@ -4,6 +4,7 @@
 // earns the house proof stamp, which matches ask for. Burst it and Marg
 // Halvorsen signs the burst report.
 
+import { SHOP } from '../data/season';
 import { TUNING } from '../data/tuning';
 import { fireProof, loadLabel, proofKey, proofReport } from '../sim/proof';
 import { assembleRifle } from '../sim/rifle';
@@ -82,12 +83,22 @@ export function mountProof(root: HTMLElement, ctx: RangeContext): void {
     gauge.classList.remove('gauge-frame--burst');
 
     const rifle = assembleRifle(ctx.getBuild());
+    const stop = ctx.blocked() ?? ctx.pay(SHOP.testHours.proof, SHOP.proofFee);
+    if (stop) {
+      call.textContent = stop;
+      firing = false;
+      fireButton.disabled = false;
+      slider.disabled = false;
+      return;
+    }
     const result = fireProof(rifle, load);
     const report = proofReport(result, rifle, ctx.tier, ctx.money);
 
     const finish = (): void => {
       gauge.innerHTML = drawProofGauge(result.strain);
       if (result.burst) {
+        // The barrel is scrap: it has to be bought again before the next test.
+        ctx.scrap(rifle.build.parts.barrel);
         gauge.classList.add('gauge-frame--burst');
         call.textContent = 'Cease fire! Burst on the proof bench. Nobody hurt.';
       } else {

@@ -1,6 +1,7 @@
 // The grouping test: 5 or 10 slow, careful shots on paper at the 50 m
 // lane. The holes appear one at a time, then the report card.
 
+import { SHOP } from '../data/season';
 import { TUNING } from '../data/tuning';
 import { fireString } from '../sim/range';
 import { groupingReport, holeSize, scoreCard } from '../sim/report';
@@ -54,6 +55,15 @@ export function mountGrouping(root: HTMLElement, ctx: RangeContext): void {
     reportCard.hidden = true;
 
     const rifle = assembleRifle(ctx.getBuild());
+    // Each test takes shop time and range fees (per shot, by bore).
+    const stop = ctx.blocked() ?? ctx.pay(SHOP.testHours.grouping, shotCount * rifle.bore.shotCost);
+    if (stop) {
+      call.textContent = stop;
+      firing = false;
+      fireButton.disabled = false;
+      shotInputs.forEach((i) => (i.disabled = false));
+      return;
+    }
     const result = fireString(rifle, {
       shots: shotCount,
       secondsBetween: TUNING.report.groupingSecondsBetween,

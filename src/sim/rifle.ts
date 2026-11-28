@@ -19,6 +19,7 @@ import {
   type Tier,
 } from '../data';
 import { TUNING } from '../data/tuning';
+import { costToBuy } from './career';
 
 export interface Build {
   layout: string;
@@ -101,7 +102,7 @@ export function assembleRifle(build: Build): Rifle {
  * Empty means it's legal. `tier` is the workshop level; `money`, if given,
  * is what's in the bank to pay for it.
  */
-export function buildProblems(build: Build, tier: Tier, money?: number): string[] {
+export function buildProblems(build: Build, tier: Tier, money?: number, owned?: readonly string[]): string[] {
   const problems: string[] = [];
   const layout = LAYOUTS.find((l) => l.id === build.layout);
   const bore = BORES.find((b) => b.id === build.bore);
@@ -126,8 +127,10 @@ export function buildProblems(build: Build, tier: Tier, money?: number): string[
     if (rifle.weightKg > bore.weightLimitKg) {
       problems.push(`Too heavy: ${rifle.weightKg} kg, and ${bore.name} allows ${bore.weightLimitKg} kg.`);
     }
-    if (money !== undefined && rifle.cost > money) {
-      problems.push(`Over budget: it costs ${dollars(rifle.cost)} and you have ${dollars(money)}.`);
+    // With a list of what you own, only the new parts count against the money.
+    const cost = owned ? costToBuy(build, owned) : rifle.cost;
+    if (money !== undefined && cost > money) {
+      problems.push(`Over budget: ${owned ? 'the new parts cost' : 'it costs'} ${dollars(cost)} and you have ${dollars(money)}.`);
     }
   }
   return problems;

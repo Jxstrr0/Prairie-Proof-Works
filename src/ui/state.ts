@@ -1,9 +1,10 @@
-// What the player has right now: the workshop level, the money in the
-// bank, and the rifle on the bench. Until saves arrive (PR 13), only the
-// rifle on the bench is remembered, under the `ppw.draft` key, and a new
-// visit always starts in the garage with the starting money.
+// What the player has right now: the career (money, owned parts, shop
+// time, the season), the workshop level, and the rifle on the bench.
+// Until saves arrive (PR 13), only the rifle on the bench is remembered,
+// under the `ppw.draft` key; a new visit starts a fresh career.
 
-import { BORES, LAYOUTS, PARTS, SLOTS, STARTING_MONEY, type Tier } from '../data';
+import { BORES, LAYOUTS, PARTS, SLOTS, type Tier } from '../data';
+import { newCareer, type Career } from '../sim/career';
 import { starterBuild, type Build } from '../sim/rifle';
 
 const DRAFT_KEY = 'ppw.draft';
@@ -13,10 +14,19 @@ export interface Workshop {
   money: number;
 }
 
-const workshop: Workshop = { tier: 0, money: STARTING_MONEY };
+let career: Career = newCareer();
 
+export function getCareer(): Career {
+  return career;
+}
+
+export function setCareer(next: Career): void {
+  career = next;
+}
+
+/** The workshop level (upgrades arrive in PR 12) and the money in the bank. */
 export function getWorkshop(): Readonly<Workshop> {
-  return workshop;
+  return { tier: 0, money: career.money };
 }
 
 /** The first rifle a new player sees on the bench. */

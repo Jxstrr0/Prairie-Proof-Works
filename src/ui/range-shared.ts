@@ -15,6 +15,12 @@ export interface RangeContext {
   fitPart(slot: SlotId, partId: string): void;
   /** Runs `fn` whenever the bench rifle changes (a hint's part is fitted). */
   onBuildChange(fn: () => void): void;
+  /** Pays for a test in shop hours and range fees. Returns why it can't, or null once paid. */
+  pay(hours: number, fee: number): string | null;
+  /** Why the bench rifle can't be tested right now (a part not paid for), or null. */
+  blocked(): string | null;
+  /** A part destroyed on the proof bench: it has to be bought again. */
+  scrap(partId: string): void;
   /** Adds a line to "Today's tests". */
   log(line: string): void;
   /** A fresh seed for each run. Only screens read the clock; the sim never does. */

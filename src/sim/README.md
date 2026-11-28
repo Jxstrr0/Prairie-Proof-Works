@@ -18,6 +18,7 @@ checks the first three):
 | `random.ts` | Seeded random streams. Each part of the sim forks its own named stream. |
 | `rifle.ts` | A build (layout, bore, a part per slot), adding it up into a finished rifle, and what stops a build going on the range (too heavy, locked, doesn't fit). |
 | `report.ts` | Scoring the target card (rings and X count), grading a group, and the report card with a hint at which part to change. |
+| `career.ts` | The career: money, the parts you own (bought once, fitted again for free; a burst barrel is scrapped), shop time before the next match, the hired shooter, entry fees, purses, skipping a match and starting the next season. |
 | `heat-string.ts` | The heat string: paces, running a string until the zero walks off the bull or the action jams, grades and its report card. |
 | `match.ts` | Match day: playing a match stage by stage from the rifle, the shooter, your call and the seeded wind; scoring (rings, plates or time), medals, the results card, and who may enter. |
 | `proof.ts` | The proof bench: each rifle's strength (mostly toughness, plus a small fixed per-build metal spread), strain at a load, bursts, the house proof stamp, grades and its report card. |

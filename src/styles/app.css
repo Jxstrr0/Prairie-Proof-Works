@@ -1067,3 +1067,61 @@ a.button {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+
+/* ---------- Calendar ---------- */
+
+/* Label and value pairs: entry fee, purse, bank. */
+.facts {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.75rem 0;
+}
+
+.facts div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  border-bottom: 1px dashed var(--rule);
+  padding-bottom: 0.25rem;
+}
+
+.facts dt {
+  font-weight: 700;
+}
+
+.facts dd {
+  margin: 0;
+  text-align: right;
+}
+
+/* The season list: date, match, result. */
+.season {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.season__row {
+  display: grid;
+  grid-template-columns: 3.75rem 1fr auto;
+  gap: 0.5rem;
+  align-items: start;
+  padding: 0.5rem 0;
+  border-bottom: 1px dashed var(--rule);
+}
+
+.season__row > :last-child {
+  text-align: right;
+  max-width: 6.5rem;
+}
+
+/* The next match gets a highlighter mark (and the word "Next"). */
+.season__row--next {
+  box-shadow: inset 4px 0 0 var(--hi);
+  padding-left: 0.5rem;
+}
+
+.report__purse {
+  margin: 0.5rem 0;
+}

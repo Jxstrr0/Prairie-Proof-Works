@@ -2,6 +2,7 @@
 // the bull or the action jams. Shows the holes walking on the card and the
 // heat trace building shot by shot, then the report card.
 
+import { SHOP } from '../data/season';
 import { PACES, heatStringReport, runHeatString, type PaceId } from '../sim/heat-string';
 import { holeSize } from '../sim/report';
 import { assembleRifle } from '../sim/rifle';
@@ -63,6 +64,15 @@ export function mountHeatString(root: HTMLElement, ctx: RangeContext): void {
 
     const rifle = assembleRifle(ctx.getBuild());
     const result = runHeatString(rifle, pace, ctx.nextSeed('heat'));
+    // Shop time and range fees for every shot fired.
+    const stop = ctx.blocked() ?? ctx.pay(SHOP.testHours.heat, result.string.shots.length * rifle.bore.shotCost);
+    if (stop) {
+      call.textContent = stop;
+      firing = false;
+      fireButton.disabled = false;
+      paceInputs.forEach((i) => (i.disabled = false));
+      return;
+    }
     const report = heatStringReport(result, rifle, ctx.tier, ctx.money);
     const hole = holeSize(rifle);
     const shots = result.string.shots;

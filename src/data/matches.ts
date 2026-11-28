@@ -1,18 +1,22 @@
 // Match types and shooters. All names are on docs/NAMES.md (approved by
 // Kelbo). Distances are in metres and targets in mm, game numbers only.
 //
-// Three ways to score:
+// Four ways to score:
 //   rings:  ring score on paper cards (higher is better)
 //   plates: steel plates knocked down (higher is better)
 //   time:   every plate must be hit; misses add penalty seconds (lower is better)
+//   points: the mixed finals. Each stage is scored its own way, then turned
+//           into points out of 100 (time against the stage's par), and added up.
 //
 // Silhouette plates are plain shapes (circles, squares, diamonds), never
 // animals or people.
 
 import type { BoreId } from './types';
 
-export type MatchTypeId = 'benchrest' | 'silhouette' | 'long-range' | 'speed-steel' | 'biathlon' | 'lever';
-export type Scoring = 'rings' | 'plates' | 'time';
+export type MatchTypeId = 'benchrest' | 'silhouette' | 'long-range' | 'speed-steel' | 'biathlon' | 'lever' | 'mixed';
+export type Scoring = 'rings' | 'plates' | 'time' | 'points';
+/** How one stage is scored (a mixed match's stages each pick one). */
+export type StageScoring = 'rings' | 'plates' | 'time';
 export type Posture = 'bench' | 'prone' | 'standing';
 export type PlateShape = 'circle' | 'square' | 'diamond';
 
@@ -29,6 +33,14 @@ export interface StageSpec {
   plateShape?: PlateShape;
   /** Seconds on skis before the stage (biathlon). */
   skiS?: number;
+  /** Mixed finals only: this stage's own rules, standing in for the match's. */
+  scoring?: StageScoring;
+  ringScale?: number;
+  secondsBetween?: number;
+  splitS?: number;
+  missPenaltyS?: number;
+  /** Timed stages in the mixed finals: this time or quicker is a full 100 points. */
+  parS?: number;
 }
 
 export interface MatchType {
@@ -197,6 +209,27 @@ export const MATCH_TYPES: readonly MatchType[] = [
     calls: ['rest', 'push'],
     needs: { layouts: ['lever'] },
     medals: [36, 42, 50],
+  },
+  {
+    id: 'mixed',
+    name: 'Mixed finals',
+    blurb: 'A stage of each summer match: a benchrest card, silhouettes, long range and a speed-steel string. Points out of 100 a stage.',
+    scoring: 'points',
+    stages: [
+      { name: 'Benchrest card', shots: 5, distanceM: 100, posture: 'bench', scoring: 'rings', ringScale: 0.5, secondsBetween: 30 },
+      { name: 'Diamonds at 200 m', shots: 5, distanceM: 200, posture: 'standing', plateMm: 200, plateShape: 'diamond', scoring: 'plates', secondsBetween: 20 },
+      { name: 'Long range, 500 m', shots: 5, distanceM: 500, posture: 'prone', scoring: 'rings', secondsBetween: 40 },
+      { name: 'Speed-steel string', shots: 5, distanceM: 35, posture: 'standing', plateMm: 60, plateShape: 'circle', scoring: 'time', splitS: 1.3, missPenaltyS: 3, parS: 5 },
+    ],
+    windKmh: 10,
+    gust: 0.4,
+    secondsBetween: 30,
+    splitS: 1.3,
+    missPenaltyS: 3,
+    cold: false,
+    calls: ['lull', 'rest', 'push'],
+    needs: {},
+    medals: [320, 295, 265],
   },
 ];
 
