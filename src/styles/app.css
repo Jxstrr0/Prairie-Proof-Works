@@ -238,7 +238,8 @@ body::before {
 
 .tabbar ul {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  /* minmax(0, 1fr): five equal columns that never grow past the screen. */
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   max-width: 40rem;
   margin: 0 auto;
   padding: 0;
@@ -250,11 +251,25 @@ body::before {
   justify-items: center;
   gap: 0.125rem;
   min-height: 56px;
-  padding: 0.4rem 0.125rem 0.35rem;
+  padding: 0.4rem 2px 0.35rem;
   color: var(--pencil);
-  font-size: 0.75rem;
+  /* Capped so five labels still fit at 360 px when the phone's text size
+   * is turned up (the screens themselves grow with it). */
+  font-size: min(0.75rem, 3.3vw);
   font-weight: 600;
   text-decoration: none;
+}
+
+.tabbar__link .icon {
+  width: min(1.5rem, 7vw);
+  height: min(1.5rem, 7vw);
+}
+
+.tabbar__link > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tabbar__link[aria-current='page'] {
@@ -266,7 +281,7 @@ body::before {
 .tabbar__link[aria-current='page'] span {
   background: var(--hi);
   color: var(--on-hi);
-  padding: 0 0.3rem;
+  padding: 0 0.3em;
   border-radius: 2px;
 }
 
@@ -1042,6 +1057,8 @@ a.button {
 .results th,
 .results td {
   padding: 0.35rem 0.25rem;
+  /* Long shop names wrap instead of pushing the table off a narrow screen. */
+  overflow-wrap: anywhere;
   border-bottom: 1px solid var(--rule);
   text-align: left;
   vertical-align: top;
@@ -1105,7 +1122,8 @@ a.button {
 
 .season__row {
   display: grid;
-  grid-template-columns: 3.75rem 1fr auto;
+  grid-template-columns: 3.75rem minmax(0, 1fr) auto;
+  overflow-wrap: anywhere;
   gap: 0.5rem;
   align-items: start;
   padding: 0.5rem 0;
