@@ -1,7 +1,7 @@
 // Vite settings for Prairie Proof Works.
 //
 // - `base: './'` makes every link relative, so the game works at any
-//   address (GitHub Pages now, its own longlight.games address later).
+//   address (proofworks.longlight.games, or the old github.io one).
 // - The four-number game version comes from the VERSION file and is
 //   baked into the build as __APP_VERSION__ (shown on the Shop screen).
 // - The `offline` plugin below writes dist/sw.js, the service worker that

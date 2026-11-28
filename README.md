@@ -4,6 +4,8 @@ Build a sport rifle part by part, take it to the range and push it until it
 fails. Tune it, test again, then hand it to your shooter for a season of
 matches. Paper and steel targets only.
 
+Play it at <https://proofworks.longlight.games/>.
+
 A Longlight Interactive game by Kelbo. The plan is in
 [`docs/PLAN.md`](docs/PLAN.md), the approved names in
 [`docs/NAMES.md`](docs/NAMES.md), and every outside asset in

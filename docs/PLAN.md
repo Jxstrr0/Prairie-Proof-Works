@@ -173,6 +173,10 @@ Each PR is phone-readable and leaves the game playable.
 3. **Later:** whether it ever gets a "take the shot yourself" mode, and
    whether big files go in `longlight-assets`.
 
+Settled since (Kelbo, 28 Nov 2026): the repo is `Prairie-Proof-Works`,
+the address is `proofworks.longlight.games`, and big files may go in
+`longlight-assets` under `ppw/`.
+
 Calls already made (Kelbo, 28 Nov 2026): name Prairie Proof Works (PPW);
 no named real places, only made-up tournament, venue and sponsor names;
 fresh code; CC0 or cited CC BY assets; keep the growing workshop; match
