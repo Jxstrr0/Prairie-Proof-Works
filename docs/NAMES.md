@@ -93,8 +93,7 @@ range.
 
 ### The championship
 
-**Proposed 28 Nov 2026, waiting for Kelbo's OK** (picked as the recommended
-option on his decision card; easy to swap).
+**Approved by Kelbo, 28 Nov 2026** (picked on his decision card).
 
 | Name | What it is |
 | --- | --- |
