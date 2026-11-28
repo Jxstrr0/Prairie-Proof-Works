@@ -55,3 +55,20 @@ export function saveDraft(build: Build): void {
     // Private mode or full storage: the build still works until reload.
   }
 }
+
+/**
+ * House proof stamps earned this visit, one per exact build (see proofKey).
+ * Changing any part means proving the rifle again. Saves (PR 13) will keep
+ * these between visits.
+ */
+const stamps = new Map<string, number>();
+
+/** The load this exact build was proved at, or null if it has no stamp. */
+export function stampFor(key: string): number | null {
+  return stamps.get(key) ?? null;
+}
+
+/** Records a stamp, keeping the heaviest load the build has held. */
+export function addStamp(key: string, load: number): void {
+  stamps.set(key, Math.max(load, stamps.get(key) ?? 0));
+}

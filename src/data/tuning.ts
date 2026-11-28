@@ -84,4 +84,21 @@ export const TUNING = {
       { id: 'slow', name: 'Slow', seconds: 16, gradeShots: [40, 26, 14, 8] },
     ],
   },
+
+  /** The proof bench. Loads are shares of a normal shot (×1.25 = 25% over). */
+  proof: {
+    minLoad: 1,
+    maxLoad: 1.6,
+    step: 0.05,
+    /** The load a rifle must hold for the house proof stamp. */
+    houseStandard: 1.25,
+    /** Strength at toughness 0 and 100 (stiffness counts a little too). */
+    strengthWorst: 0.75,
+    strengthBest: 1.6,
+    stiffShare: 0.2,
+    /** Each build's metal is up to this share stronger or weaker, fixed per build. */
+    metalSpread: 0.04,
+    /** Heaviest load held for grades A, B and C (C is the house standard). Under it is a D; a burst is an F. */
+    gradeLoads: [1.45, 1.35, 1.25],
+  },
 } as const;
