@@ -18,6 +18,7 @@ checks the first three):
 | `random.ts` | Seeded random streams. Each part of the sim forks its own named stream. |
 | `rifle.ts` | A build (layout, bore, a part per slot), adding it up into a finished rifle, and what stops a build going on the range (too heavy, locked, doesn't fit). |
 | `report.ts` | Scoring the target card (rings and X count), grading a group, and the report card with a hint at which part to change. |
+| `heat-string.ts` | The heat string: paces, running a string until the zero walks off the bull or the action jams, grades and its report card. |
 | `range.ts` | Where each shot lands (accuracy, stiffness, heat walk, wind) and barrel heat (builds per shot, halves with rest, jams past the rifle's limit). |
 
 The tuning numbers for `range.ts` are in `src/data/tuning.ts`.

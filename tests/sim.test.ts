@@ -3,6 +3,7 @@ import { LAYOUTS } from '../src/data';
 import { createStream, hashString } from '../src/sim/random';
 import { assembleRifle, buildProblems, dollars, refitBuild, starterBuild, type Build } from '../src/sim/rifle';
 import { coldSpread, coolFor, fireString, groupSize, heatProfile } from '../src/sim/range';
+import { PACES, gradeHeatString, heatStringReport, runHeatString } from '../src/sim/heat-string';
 
 /** A well-built mid-bore bolt rifle with match parts. */
 function matchBuild(): Build {
@@ -202,5 +203,43 @@ describe('budget and refitting', () => {
     const after = refitBuild(before, 'bolt-short', 'small', 5);
     expect(after.parts.barrel).toBe('barrel-heavy');
     expect(after.parts.stock).toBe('stock-hardwood'); // the biathlon stock only fits the straight-pull
+  });
+});
+
+describe('heat string', () => {
+  it('stops when the zero walks off the bull', () => {
+    const rifle = assembleRifle(starterBuild('break-open', 'mid'));
+    const r = runHeatString(rifle, 'rapid', 1);
+    expect(r.stop).toBe('walked');
+    const last = r.string.shots[r.string.shots.length - 1];
+    expect(last?.walk).toBeGreaterThan(3);
+    expect(r.held).toBe(r.string.shots.length - 1);
+  });
+
+  it('holds longer at a slower pace', () => {
+    const rifle = assembleRifle(starterBuild('bolt-medium', 'mid'));
+    expect(runHeatString(rifle, 'slow', 1).held).toBeGreaterThan(runHeatString(rifle, 'rapid', 1).held);
+  });
+
+  it('holds longer with a heavy barrel', () => {
+    const start = starterBuild('bolt-medium', 'mid');
+    const heavy: Build = { ...start, parts: { ...start.parts, barrel: 'barrel-heavy' } };
+    expect(runHeatString(assembleRifle(heavy), 'rapid', 1).held).toBeGreaterThan(
+      runHeatString(assembleRifle(start), 'rapid', 1).held,
+    );
+  });
+
+  it('grades by shots held at that pace', () => {
+    const rapid = PACES.find((p) => p.id === 'rapid')!;
+    expect(gradeHeatString(rapid.gradeShots[0], rapid)).toBe('A');
+    expect(gradeHeatString(0, rapid)).toBe('F');
+  });
+
+  it('writes a report with a cooling or stiffness hint', () => {
+    const rifle = assembleRifle(starterBuild('bolt-medium', 'mid'));
+    const r = runHeatString(rifle, 'rapid', 1);
+    const report = heatStringReport(r, rifle, 0, 2500);
+    expect(report.headline).toMatch(/Held \d+ shots?/);
+    expect(report.hint).not.toBeNull();
   });
 });
