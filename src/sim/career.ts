@@ -9,9 +9,11 @@
 // Everything returns a new Career; nothing here changes the one passed in.
 
 import { LAYOUTS, PARTS, SLOTS, STARTING_MONEY } from '../data';
+import { PLAYER_ID } from '../data/rivals';
 import type { Medal } from './match';
 import { SEASON, SHOP, type SeasonMatch } from '../data/season';
 import type { Build } from './rifle';
+import { raceMatch, standings, type Placing } from './rivals';
 
 export interface SeasonResult {
   matchId: string;
@@ -22,6 +24,17 @@ export interface SeasonResult {
   fee: number;
   purse: number;
   skipped: boolean;
+  /** Everyone's finish at this match, winner first (the points race). */
+  placings: Placing[];
+}
+
+/** How an earlier season ended. */
+export interface PastSeason {
+  season: number;
+  /** Builder of the Year's id ("you" for your shop). */
+  winnerId: string;
+  yourPlace: number;
+  yourPoints: number;
 }
 
 export interface Career {
@@ -36,6 +49,7 @@ export interface Career {
   /** Your hired shooter, or null before you hire one. */
   shooterId: string | null;
   results: SeasonResult[];
+  pastSeasons: PastSeason[];
 }
 
 /** The cheap starter parts (the first option in each slot) and the break-open layout: yours on day one. */
@@ -53,6 +67,7 @@ export function newCareer(): Career {
     shopHours: SHOP.daysBeforeOpener * SHOP.hoursPerDay,
     shooterId: null,
     results: [],
+    pastSeasons: [],
   };
 }
 
@@ -154,24 +169,57 @@ export function purseFor(m: SeasonMatch, medal: Medal): number {
   return medal ? Math.round(m.purse * SHOP.medalShare[medal]) : 0;
 }
 
-/** Records the next match's result (entry already paid) and pays out the purse. */
-export function finishMatch(career: Career, medal: Medal, display: string): Career {
-  const m = nextMatch(career);
-  if (!m) return career;
-  const purse = purseFor(m, medal);
-  return advance({ ...career, money: career.money + purse }, { matchId: m.id, medal, display, fee: m.fee, purse, skipped: false });
+/** Your score at a match, from matchResult. */
+export interface YourScore {
+  medal: Medal;
+  display: string;
+  /** Rings, plates, points or seconds: what places you against the rivals. */
+  total: number;
 }
 
-/** Sits out the next match: no fee, no purse. */
+/** Records the next match's result (entry already paid), places everyone and pays out the purse. */
+export function finishMatch(career: Career, score: YourScore): Career {
+  const m = nextMatch(career);
+  if (!m) return career;
+  const purse = purseFor(m, score.medal);
+  const placings = raceMatch(m, career.season, career.next, { builderId: PLAYER_ID, ...score });
+  return advance(
+    { ...career, money: career.money + purse },
+    { matchId: m.id, medal: score.medal, display: score.display, fee: m.fee, purse, skipped: false, placings },
+  );
+}
+
+/** Sits out the next match: no fee, no purse, no points. The rivals shoot it anyway. */
 export function skipMatch(career: Career): Career {
   const m = nextMatch(career);
   if (!m) return career;
-  return advance(career, { matchId: m.id, medal: null, display: 'Skipped', fee: 0, purse: 0, skipped: true });
+  const placings = raceMatch(m, career.season, career.next, null);
+  return advance(career, { matchId: m.id, medal: null, display: 'Skipped', fee: 0, purse: 0, skipped: true, placings });
 }
 
-/** Starts the next season: same shop, money and parts, fresh calendar. */
+/** This season's points table so far. */
+export function seasonStandings(career: Career): ReturnType<typeof standings> {
+  return standings(career.results.map((r) => r.placings));
+}
+
+/** Starts the next season: same shop, money and parts, fresh calendar. Notes who won the last one. */
 export function startNextSeason(career: Career): Career {
-  return { ...career, season: career.season + 1, next: 0, results: [], shopHours: SHOP.daysBeforeOpener * SHOP.hoursPerDay };
+  const table = seasonStandings(career);
+  const mine = table.find((row) => row.builderId === PLAYER_ID);
+  const past: PastSeason = {
+    season: career.season,
+    winnerId: table[0]?.builderId ?? PLAYER_ID,
+    yourPlace: mine?.place ?? table.length,
+    yourPoints: mine?.points ?? 0,
+  };
+  return {
+    ...career,
+    season: career.season + 1,
+    next: 0,
+    results: [],
+    pastSeasons: [...career.pastSeasons, past],
+    shopHours: SHOP.daysBeforeOpener * SHOP.hoursPerDay,
+  };
 }
 
 /** "2 days 5 h", "6 h", "no time" */

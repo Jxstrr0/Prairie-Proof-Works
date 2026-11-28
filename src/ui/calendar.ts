@@ -20,6 +20,7 @@ import {
   skipMatch,
   startNextSeason,
   finishMatch,
+  seasonStandings,
   costToBuy,
   type Career,
 } from '../sim/career';
@@ -27,6 +28,9 @@ import { matchProblems, matchResult, startMatch, type MatchState } from '../sim/
 import { proofKey } from '../sim/proof';
 import { assembleRifle, buildProblems, dollars } from '../sim/rifle';
 import { MEDAL_WORD, resultsHtml, showStage } from './match';
+import { placingsTable, pointsTable } from './standings';
+import { ordinal, pointsLabel, shopName, type Placing } from '../sim/rivals';
+import { PLAYER_ID } from '../data/rivals';
 import { getCareer, getWorkshop, loadDraft, setCareer, stampFor } from './state';
 
 /** A match in progress, so leaving the tab and coming back picks it up again. */
@@ -63,6 +67,12 @@ function render(holder: HTMLElement): void {
   }
 }
 
+/** "2nd of 5" for your shop at a match. */
+function placeOf(placings: readonly Placing[]): string {
+  const mine = placings.find((p) => p.builderId === PLAYER_ID);
+  return mine ? `${ordinal(mine.place)} of ${placings.length}` : '';
+}
+
 /** The whole season as a list: date, match, type and your result. */
 function seasonList(career: Career): string {
   const rows = SEASON.map((m, i) => {
@@ -70,7 +80,7 @@ function seasonList(career: Career): string {
     const status = result
       ? result.skipped
         ? 'Skipped'
-        : `${result.medal ? MEDAL_WORD[result.medal] : 'No medal'}${result.purse ? `, won ${dollars(result.purse)}` : ''}`
+        : `${placeOf(result.placings)}${result.medal ? `, ${MEDAL_WORD[result.medal].toLowerCase()}` : ''}${result.purse ? `, ${dollars(result.purse)}` : ''}`
       : i === career.next
         ? 'Next'
         : '';
@@ -188,7 +198,7 @@ function playLive(holder: HTMLElement, m: SeasonMatch, state: MatchState): void 
       const { tier, money } = getWorkshop();
       const result = matchResult(done, tier, money);
       const purse = purseFor(m, result.medal);
-      setCareer(finishMatch(getCareer(), result.medal, result.display));
+      setCareer(finishMatch(getCareer(), { medal: result.medal, display: result.display, total: result.total }));
       live = null;
       finished = { match: m, state: done, purse };
       render(holder);
@@ -200,7 +210,13 @@ function playLive(holder: HTMLElement, m: SeasonMatch, state: MatchState): void 
 function showFinished(holder: HTMLElement, f: { match: SeasonMatch; state: MatchState; purse: number }): void {
   const career = getCareer();
   const following = nextMatch(career);
-  const extra = `<p class="report__purse"><strong>${f.purse ? `Purse: ${dollars(f.purse)}` : 'No purse this time'}</strong> · bank ${dollars(career.money)}${
+  const record = career.results.find((r) => r.matchId === f.match.id);
+  const mine = record?.placings.find((p) => p.builderId === PLAYER_ID);
+  const race = record && mine
+    ? `<p class="report__purse"><strong>${ordinal(mine.place)} of ${record.placings.length}</strong> · +${pointsLabel(mine.points)} in the builders’ race</p>
+       ${placingsTable(record.placings, 'Finishing order')}`
+    : '';
+  const extra = `${race}<p class="report__purse"><strong>${f.purse ? `Purse: ${dollars(f.purse)}` : 'No purse this time'}</strong> · bank ${dollars(career.money)}${
     following ? ` · ${shopTimeLabel(career.shopHours)} in the shop before ${following.name}` : ''
   }</p>`;
   holder.innerHTML = resultsHtml(f.state, f.match.name, extra, `<button type="button" class="button" id="c-back">Back to the calendar</button>`);
@@ -217,10 +233,18 @@ function showReview(holder: HTMLElement, career: Career): void {
   const count = (medal: 'gold' | 'silver' | 'bronze'): number => career.results.filter((r) => r.medal === medal).length;
   const won = career.results.reduce((a, r) => a + r.purse, 0);
   const fees = career.results.reduce((a, r) => a + r.fee, 0);
+  const winner = seasonStandings(career)[0];
+  const winnerLine = winner
+    ? winner.builderId === PLAYER_ID
+      ? '<p class="report__headline">Builder of the Year: you! Gord’s already ordering the plaque.</p>'
+      : `<p class="report__headline">Builder of the Year: ${shopName(winner.builderId)}, with ${pointsLabel(winner.points)}.</p>`
+    : '';
   holder.innerHTML = `
     <section class="card">
       <h2 class="card__heading" tabindex="-1">Season ${career.season} is over</h2>
+      ${winnerLine}
       <p class="pencil">Entered ${entered.length} of ${SEASON.length} matches: ${count('gold')} gold, ${count('silver')} silver, ${count('bronze')} bronze.</p>
+      ${pointsTable(career)}
       <dl class="facts">
         <div><dt>Purses won</dt><dd class="mono">${dollars(won)}</dd></div>
         <div><dt>Entry fees</dt><dd class="mono">${dollars(fees)}</dd></div>

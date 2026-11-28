@@ -24,6 +24,7 @@ You can edit most things right in the GitHub app or website.
 | The 3D rifle, range and sky | `src/three/` (see its README) |
 | Match types, medal lines and shooters | `src/data/matches.ts` |
 | Season dates, entry fees, purses and shop time | `src/data/season.ts` |
+| Rival shops, how strong they are, points per place | `src/data/rivals.ts` |
 
 Every change goes on a branch with a pull request. The **Check** run
 (types, tests, build) must be green before it merges. Merging into `main`

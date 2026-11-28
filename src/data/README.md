@@ -13,6 +13,7 @@ part is named after a real maker or model.
 | `parts.ts` | The nine part slots and every option (5 to 7 each). The first option in a slot is the cheap starter part. |
 | `matches.ts` | The match types (stages, distances, plate sizes, wind, medal lines, who may enter), including the mixed finals, the calls, and the six shooters. |
 | `season.ts` | The Grid Road Series: each match's date, type, range, entry fee and purse, plus shop time (hours per day, shop days between matches, hours per range test, the proof fee) and what silver and bronze pay. |
+| `rivals.ts` | The points race: the four rival shops (their builder, shooter, style, starting workshop level and rifle budget), points by place, and what each kind of match wants when a rival picks parts. The rival shooters themselves are in `matches.ts`. |
 | `workshop.ts` | The six workshop levels that unlock parts, and the starting money. |
 | `validate.ts` | Checks every table for mistakes. A test runs it, so a bad edit turns the Check run red. |
 

@@ -1125,3 +1125,31 @@ a.button {
 .report__purse {
   margin: 0.5rem 0;
 }
+
+/* ---------- Standings ---------- */
+
+.results caption {
+  text-align: left;
+  padding-bottom: 0.25rem;
+}
+
+/* Your shop's row: a highlighter mark plus bold text, so it doesn't rely on colour. */
+.results__you td {
+  font-weight: 700;
+}
+
+.results__you td:first-child {
+  box-shadow: inset 4px 0 0 var(--hi);
+  padding-left: 0.5rem;
+}
+
+.rivals {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rivals li {
+  padding: 0.5rem 0;
+  border-bottom: 1px dashed var(--rule);
+}
