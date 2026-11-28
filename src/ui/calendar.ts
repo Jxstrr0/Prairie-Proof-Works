@@ -8,6 +8,7 @@
 //
 // The career lives in state.ts, which the save system writes to the current slot.
 
+import { buzz, play } from '../audio/sound';
 import { SHOOTERS, getMatchType } from '../data/matches';
 import { MONTHS, SEASON, type SeasonMatch } from '../data/season';
 import {
@@ -219,6 +220,12 @@ function showFinished(holder: HTMLElement, f: { match: SeasonMatch; state: Match
   const extra = `${race}<p class="report__purse"><strong>${f.purse ? `Purse: ${dollars(f.purse)}` : 'No purse this time'}</strong> · bank ${dollars(career.money)}${
     following ? ` · ${shopTimeLabel(career.shopHours)} in the shop before ${following.name}` : ''
   }</p>`;
+  // The PA chime, and the crowd for a medal.
+  play('chime');
+  if (record?.medal) {
+    play('crowd', 0.8);
+    buzz(record.medal === 'gold' ? [30, 50, 30, 50, 60] : 40);
+  }
   holder.innerHTML = resultsHtml(f.state, f.match.name, extra, `<button type="button" class="button" id="c-back">Back to the calendar</button>`);
   holder.querySelector('#c-back')?.addEventListener('click', () => {
     finished = null;

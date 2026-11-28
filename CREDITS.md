@@ -58,7 +58,11 @@ colour gradients (`src/three/`), so they need no credit.
 
 ## Sounds
 
-*None yet.*
+None from outside yet. Every sound (shots, paper, steel plates, the
+cease-fire whistle, the proof bench, wind, the crowd and the PA chime) is
+made in code with the browser's Web Audio API: see `src/audio/sound.ts`.
+A recorded sound added later goes in `public/assets/audio/` with a line
+here.
 
 ## Code libraries
 

@@ -4,6 +4,7 @@
 // earns the house proof stamp, which matches ask for. Burst it and Marg
 // Halvorsen signs the burst report.
 
+import { buzz, play } from '../audio/sound';
 import { UNLOCKS } from '../data';
 import { proofFee, testHours } from '../sim/career';
 import { dollars } from '../sim/rifle';
@@ -102,6 +103,10 @@ export function mountProof(root: HTMLElement, ctx: RangeContext): void {
     const report = proofReport(result, rifle, ctx.tier, ctx.money);
 
     const finish = (): void => {
+      play(result.burst ? 'burst' : 'proof');
+      buzz(result.burst ? [80, 40, 120] : 30);
+      if (result.stamped) play('stamp', 0.6);
+      play('whistle', 1.1);
       gauge.innerHTML = drawProofGauge(result.strain);
       if (result.burst) {
         // The barrel is scrap: it has to be bought again before the next test.

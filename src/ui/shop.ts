@@ -2,6 +2,7 @@
 // you own, the next match), the workshop and its upgrades, the saves
 // (saves.ts) and the settings card.
 
+import { buzz, canBuzz, getVolume, hapticsOn, play, setHaptics, setVolume } from '../audio/sound';
 import { BORES, LAYOUTS, PARTS, WORKSHOP, type Tier } from '../data';
 import { SHOOTERS, getMatchType } from '../data/matches';
 import { PLAYER_ID } from '../data/rivals';
@@ -34,6 +35,11 @@ function booksHtml(): string {
       <p class="small pencil">Range tests take shop time and cost range fees. Shop time resets after each match, about a day per week until the next one.</p>
       <p class="small"><a href="#calendar">Open the calendar</a></p>
     </section>`;
+}
+
+/** "Off", "70%" */
+function volumeLabel(v: number): string {
+  return v === 0 ? 'off' : `${v}%`;
 }
 
 /** "Bolt-action (long), Long range and 6 parts" for what a level unlocks. */
@@ -83,6 +89,19 @@ export function mountShop(root: HTMLElement): void {
         <input type="checkbox" id="s-lite" ${isLite() ? 'checked' : ''}>
         <span><strong>Lite mode</strong><br><span class="pencil small">Flat drawings instead of the 3D rifle and range. Quicker to load and easier on the battery.</span></span>
       </label>
+      <div class="field">
+        <label class="field__label" for="s-volume">Sound <output class="mono" id="s-volume-out" for="s-volume">${volumeLabel(getVolume())}</output></label>
+        <input class="proof-slider" type="range" id="s-volume" min="0" max="100" step="10" value="${getVolume()}">
+        <p class="button-row"><button type="button" class="button button--quiet" id="s-sound-test">Ring a plate</button></p>
+      </div>
+      ${
+        canBuzz()
+          ? `<label class="check">
+        <input type="checkbox" id="s-haptics" ${hapticsOn() ? 'checked' : ''}>
+        <span><strong>Buzz</strong><br><span class="pencil small">A small buzz for each shot, a jam or a burst.</span></span>
+      </label>`
+          : ''
+      }
     </section>`,
   );
   wireUpgrade(root);
@@ -92,6 +111,21 @@ export function mountShop(root: HTMLElement): void {
   void mountBackupReminder(root);
   const lite = root.querySelector<HTMLInputElement>('#s-lite');
   lite?.addEventListener('change', () => setLite(lite.checked));
+  const volume = root.querySelector<HTMLInputElement>('#s-volume');
+  const volumeOut = root.querySelector<HTMLOutputElement>('#s-volume-out');
+  volume?.addEventListener('input', () => {
+    setVolume(Number(volume.value));
+    if (volumeOut) volumeOut.textContent = volumeLabel(Number(volume.value));
+  });
+  root.querySelector('#s-sound-test')?.addEventListener('click', () => {
+    play('steel');
+    buzz(20);
+  });
+  const haptics = root.querySelector<HTMLInputElement>('#s-haptics');
+  haptics?.addEventListener('change', () => {
+    setHaptics(haptics.checked);
+    if (haptics.checked) buzz(30);
+  });
 }
 
 /** The upgrade button: build it, then redraw the books and the workshop card. */
