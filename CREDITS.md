@@ -54,9 +54,19 @@ this game, so they need no credit.
 
 ## 3D models and skies
 
-*None yet.* The rifles and their parts, the range (bench, roof, wall,
-targets, berms) and the sky are all built in code from simple shapes and
-colour gradients (`src/three/`), so they need no credit.
+Made for this game by Longlight Interactive in Blender, from the scripts
+in `tools/blender/` (simple shapes only, no outside models or pictures),
+so they need no outside credit. Listed so we know where they came from.
+
+- **Rifle parts kit**: every stock, action, barrel, muzzle device, sight,
+  scope and support. File: `public/assets/models/rifle-parts.glb`. Made by
+  `tools/blender/rifle_parts.py`.
+- **The range**: shelter, bench, proof wall, target frames, steel plates,
+  berms, flags and the farmland beyond. File:
+  `public/assets/models/range.glb`. Made by `tools/blender/range.py`.
+
+The sky, clouds, ground, target rings and wood grain are made in code
+(`src/three/`) from colour gradients and simple shapes.
 
 ## Sounds
 

@@ -3,15 +3,20 @@
 // plates (plain circles, squares and diamonds) further out, and the berm,
 // all under a big prairie sky.
 //
-// Everything is made in code from simple shapes: the sky is a colour
-// gradient on a dome, the clouds are squashed balls, and the target cards
-// are drawn on a small canvas. No outside pictures, so nothing to credit.
+// The range itself (shelter, bench, proof wall, frames, steel, berms,
+// flags, and the farmland beyond) is modelled in Blender
+// (tools/blender/range.py, loaded by kit.ts). Until it loads, or if it
+// can't, simple code-made boxes stand in. The sky (a colour gradient on a
+// dome), the clouds (squashed balls), the ground and the target cards
+// (drawn on a small canvas) are always made here in code.
 //
 // The scene is still: it draws once, and again only when the rifle or the
-// screen size changes, so it costs nothing while you read.
+// screen size changes, so it costs nothing while you read. That also
+// makes the sun's shadows cheap: they're worked out once per drawing.
 
 import * as THREE from 'three';
 import type { Build } from '../sim/rifle';
+import { loadKit, RANGE, RIFLE_PARTS, type Kit } from './kit';
 import { buildRifleModel, disposeModel } from './rifle-model';
 import { createStage, readPalette } from './stage';
 
@@ -117,10 +122,14 @@ function cardTexture(): THREE.CanvasTexture {
   return texture;
 }
 
+function cardMaterial(): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({ map: cardTexture(), roughness: 1 });
+}
+
 function targets(): THREE.Group {
   const g = new THREE.Group();
   const timber = mat(TIMBER);
-  const card = new THREE.MeshStandardMaterial({ map: cardTexture(), roughness: 1 });
+  const card = cardMaterial();
   // Paper at 50 m: three frames on posts, side by side.
   for (const x of [-3, 0, 3]) {
     addBox(g, [1.5, 1.5, 0.04], [x, 1.6, -50], card);
@@ -177,14 +186,87 @@ function firingLine(): THREE.Group {
   return g;
 }
 
+/** How high the barrel sits above the ground: on a sandbag, or higher on a bipod or front rest. */
+function restHeight(b: Build): number {
+  if (b.parts.support === 'support-bipod') return 0.99;
+  if (b.parts.support === 'support-front-rest') return 0.97;
+  return 0.94;
+}
+
+/** Near things cast and catch shadows; far things only catch them, or nothing. */
+const SHADOW_REACH = 12;
+
+/**
+ * The Blender range, ready to add to the scene: the cards get the painted
+ * rings, and the front sandbag is kept apart so it can hide under a bipod.
+ */
+function blenderRange(kit: Kit): { group: THREE.Group; sandbag: THREE.Object3D | null } {
+  const group = new THREE.Group();
+  group.name = 'range';
+  let sandbag: THREE.Object3D | null = null;
+  for (const [name, src] of kit) {
+    const piece = src.clone(true);
+    piece.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      // Copies, so freeing this scene never touches the loaded file.
+      obj.geometry = obj.geometry.clone();
+      const material = obj.material as THREE.MeshStandardMaterial;
+      if (material.name === 'card') {
+        const card = cardMaterial();
+        card.side = THREE.DoubleSide;
+        obj.material = card;
+        cardUVs(obj);
+      } else {
+        obj.material = material.clone();
+      }
+      const near = new THREE.Box3().setFromObject(obj).distanceToPoint(new THREE.Vector3()) < SHADOW_REACH;
+      // The roof would put the whole bench in shade, so it lets the sun through.
+      obj.castShadow = near && name !== 'shelter';
+      obj.receiveShadow = near || name === 'berms' || name === 'lane';
+    });
+    if (name === 'sandbag-front') sandbag = piece;
+    group.add(piece);
+  }
+  return { group, sandbag };
+}
+
+/** Texture positions for the three target cards (each 1.5 m square), worked out from where they stand. */
+function cardUVs(mesh: THREE.Mesh): void {
+  const geo = mesh.geometry;
+  mesh.updateMatrix();
+  geo.applyMatrix4(mesh.matrix);
+  mesh.position.set(0, 0, 0);
+  mesh.quaternion.identity();
+  mesh.scale.set(1, 1, 1);
+  const pos = geo.getAttribute('position');
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    uv[i * 2] = (x - Math.round(x / 3) * 3 + 0.75) / 1.5;
+    uv[i * 2 + 1] = (pos.getY(i) - 0.85) / 1.5;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
 export function mountRangeScene(container: HTMLElement, build: Build): RangeScene {
-  const stage = createStage(container, { aspect: 16 / 10, fov: 42, alpha: false });
+  const stage = createStage(container, { aspect: 16 / 10, fov: 42, alpha: false, shadows: true });
   const { scene, camera } = stage;
   scene.fog = new THREE.Fog(new THREE.Color(SKY_HORIZON), 60, 700);
 
   scene.add(new THREE.HemisphereLight(0xfff6e2, 0x7a6448, 1.9));
   const sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
   sun.position.set(-30, 50, 20);
+  // Shadows only around the firing line, where you can see them.
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -6;
+  sun.shadow.camera.right = 6;
+  sun.shadow.camera.top = 6;
+  sun.shadow.camera.bottom = -6;
+  sun.shadow.camera.near = 30;
+  sun.shadow.camera.far = 90;
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.02;
   scene.add(sun);
 
   scene.add(sky());
@@ -192,17 +274,21 @@ export function mountRangeScene(container: HTMLElement, build: Build): RangeScen
 
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), mat(GROUND, 1));
   ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
   scene.add(ground);
+  // Code-made stand-ins, until the Blender range arrives.
+  const standIn = new THREE.Group();
   const lane = new THREE.Mesh(new THREE.PlaneGeometry(26, 130), mat(LANE, 1));
   lane.rotation.x = -Math.PI / 2;
   lane.position.set(0, 0.01, -62);
-  scene.add(lane);
-  // Berms: one behind the paper, a taller one behind the steel.
-  addBox(scene, [30, 4, 6], [0, 2, -58], mat(BERM));
-  addBox(scene, [60, 9, 10], [0, 4.5, -128], mat(BERM));
-
-  scene.add(firingLine());
-  scene.add(targets());
+  lane.receiveShadow = true;
+  standIn.add(lane);
+  addBox(standIn, [30, 4, 6], [0, 2, -58], mat(BERM));
+  addBox(standIn, [60, 9, 10], [0, 4.5, -128], mat(BERM));
+  standIn.add(firingLine());
+  standIn.add(targets());
+  scene.add(standIn);
+  let sandbag: THREE.Object3D | null = null;
 
   // Standing just behind the bench, a little to the right, looking over
   // the rifle downrange.
@@ -210,19 +296,42 @@ export function mountRangeScene(container: HTMLElement, build: Build): RangeScen
   camera.lookAt(-0.15, 0.92, -6);
 
   let model: THREE.Group | null = null;
+  let current = build;
+  let kit: Kit | null = null;
   const show = (b: Build): void => {
+    current = b;
     if (model) {
       scene.remove(model);
       disposeModel(model);
     }
-    model = buildRifleModel(b, readPalette());
+    model = buildRifleModel(b, readPalette(), kit);
     // Muzzle downrange (the model's +x turns to -z), resting on the bench.
     model.rotation.y = Math.PI / 2;
-    model.position.set(0, 0.94, 0.05);
+    model.position.set(0, restHeight(b), 0.05);
+    model.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) obj.castShadow = true;
+    });
+    // A bipod or front rest stands on the bench by itself: no sandbag.
+    if (sandbag) sandbag.visible = b.parts.support !== 'support-bipod' && b.parts.support !== 'support-front-rest';
     scene.add(model);
     stage.render();
   };
 
   show(build);
+
+  void loadKit(RANGE).then((rangeKit) => {
+    if (!rangeKit || !stage.alive()) return;
+    scene.remove(standIn);
+    disposeModel(standIn);
+    const range = blenderRange(rangeKit);
+    sandbag = range.sandbag;
+    scene.add(range.group);
+    show(current);
+  });
+  void loadKit(RIFLE_PARTS).then((rifleKit) => {
+    if (!rifleKit || !stage.alive()) return;
+    kit = rifleKit;
+    show(current);
+  });
   return { show };
 }

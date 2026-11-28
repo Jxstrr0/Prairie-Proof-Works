@@ -60,7 +60,10 @@ engineering game:
   licence and link, file path, changes). CC BY lines also show on the
   game's About screen. A test fails if a file in `public/assets/` has no
   line naming it.
-- Rifles and parts are built in code from simple shapes.
+- Rifles, parts and the range are modelled in Blender by the scripts in
+  `tools/blender/` (simple shapes, no outside models) and saved as
+  `public/assets/models/*.glb`; code-made shapes stand in if they can't
+  load. Rebuild steps: `tools/blender/README.md`.
 - **Audio from ElevenLabs is allowed, but quote the cost to Kelbo first
   and wait for his yes.** Never retry a paid generation in a loop.
 - Big files (sound packs, sky images) may go in `longlight-assets` under
