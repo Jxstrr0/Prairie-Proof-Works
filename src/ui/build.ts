@@ -18,7 +18,7 @@ import {
   type Tier,
 } from '../data';
 import { assembleRifle, buildProblems, dollars, refitBuild, starterBuild, type Build } from '../sim/rifle';
-import { drawRifle } from './rifle-drawing';
+import { mountRifleView, type RifleView } from './rifle-view';
 import { getWorkshop, loadDraft, saveDraft } from './state';
 
 /** The workshop level's name, for "needs ..." notes on locked choices. */
@@ -42,6 +42,7 @@ function kg(n: number): string {
 export function mountBuild(root: HTMLElement): void {
   const { tier, money } = getWorkshop();
   let build: Build = loadDraft();
+  let view: RifleView | null = null;
 
   root.insertAdjacentHTML(
     'beforeend',
@@ -153,7 +154,9 @@ export function mountBuild(root: HTMLElement): void {
       $(`#b-note-${slot}`).textContent = part ? `${part.blurb} ${statChanges(part)}.` : '';
     }
 
-    $('#b-drawing').innerHTML = drawRifle(build);
+    // The turntable is made once, then just shown each new build.
+    if (view) view.show(build);
+    else view = mountRifleView($('#b-drawing'), build, 'turntable');
 
     // Weight and cost meters: a bar plus words, so colour is never the only sign.
     const overWeight = rifle.weightKg > bore.weightLimitKg;

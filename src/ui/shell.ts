@@ -7,6 +7,7 @@
 import { mountBuild } from './build';
 import { icon } from './icons';
 import { mountRange } from './range';
+import { mountShop } from './shop';
 import { TABS, getTab, tabFromHash, type TabId } from './tabs';
 import { currentTheme, toggleTheme } from './theme';
 
@@ -92,6 +93,7 @@ export function mountShell(root: HTMLElement): void {
     shown = id;
     screen.innerHTML = screenHtml(id);
     // Screens that are built so far add themselves under the heading.
+    if (id === 'shop') mountShop(screen);
     if (id === 'build') mountBuild(screen);
     if (id === 'range') mountRange(screen);
     document.title = `${getTab(id).label} · Prairie Proof Works`;

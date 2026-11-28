@@ -1,0 +1,424 @@
+// The rifle in 3D, built from simple shapes: an extruded stock outline,
+// a box or round action, a tapered barrel, a lathe-turned scope, and rods
+// and tubes for levers, bipods and slings. It follows the flat drawing in
+// src/ui/rifle-drawing.ts part for part, so the two always agree.
+//
+// Measurements are in "drawing units" (the flat drawing's numbers), then
+// the whole model is scaled to about 1.2 m long.
+//   x: along the barrel, muzzle at +x
+//   y: up (the barrel's centre line is y = 0)
+//   z: across (the rifle's width)
+//
+// No DOM here: colours come in as a Palette, so the tests can build every
+// rifle in plain Node.
+
+import * as THREE from 'three';
+import { ACTION_LENGTH, BARREL } from '../ui/rifle-drawing';
+import type { Build } from '../sim/rifle';
+
+/** The drawing's barrel centre line (in its own y-down numbers). */
+const AXIS = 50;
+/** Drawing units to metres: about 1.2 m from butt to muzzle. */
+export const UNIT_M = 0.0035;
+
+/** Colours for the model, as CSS colour strings (from theme.css). */
+export interface Palette {
+  wood: string;
+  walnut: string;
+  synthetic: string;
+  metal: string;
+  satin: string;
+  ceramic: string;
+  strap: string;
+  rest: string;
+  paster: string;
+}
+
+/** The light theme's colours, for tests and as a fallback. */
+export const DEFAULT_PALETTE: Palette = {
+  wood: '#a8743f',
+  walnut: '#6e4529',
+  synthetic: '#4b4d4a',
+  metal: '#2a2b2d',
+  satin: '#b9bcbd',
+  ceramic: '#59606a',
+  strap: '#8a5a2b',
+  rest: '#8d8a80',
+  paster: '#ffc629',
+};
+
+type Mats = Record<'wood' | 'walnut' | 'synthetic' | 'metal' | 'dark' | 'strap' | 'rest' | 'paster', THREE.Material>;
+
+function materials(palette: Palette, finish: string): Mats {
+  const metalColour = finish === 'finish-satin' ? palette.satin : finish === 'finish-ceramic' ? palette.ceramic : palette.metal;
+  const std = (colour: string, roughness: number, metalness = 0): THREE.MeshStandardMaterial =>
+    new THREE.MeshStandardMaterial({ color: new THREE.Color(colour), roughness, metalness });
+  const dark = new THREE.Color(metalColour).multiplyScalar(0.45);
+  return {
+    wood: std(palette.wood, 0.65),
+    walnut: std(palette.walnut, 0.55),
+    synthetic: std(palette.synthetic, 0.85),
+    metal: std(metalColour, finish === 'finish-ceramic' ? 0.6 : 0.35, 0.55),
+    dark: new THREE.MeshStandardMaterial({ color: dark, roughness: 0.5, metalness: 0.4 }),
+    strap: std(palette.strap, 0.9),
+    rest: std(palette.rest, 0.85),
+    paster: std(palette.paster, 0.9),
+  };
+}
+
+/** A point from the flat drawing (y down) to the model (y up). */
+const P = (x: number, y: number, z = 0): THREE.Vector3 => new THREE.Vector3(x, AXIS - y, z);
+
+/** A flat outline from the drawing, given thickness and centred across. */
+function extrude(points: [number, number][], depth: number, mat: THREE.Material, holes: THREE.Path[] = []): THREE.Mesh {
+  const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, AXIS - y)));
+  shape.holes.push(...holes);
+  const bevel = Math.min(2, depth / 4);
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: depth - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.8, bevelSegments: 2 });
+  geo.translate(0, 0, -(depth - bevel * 2) / 2);
+  return new THREE.Mesh(geo, mat);
+}
+
+/** A round rod from a to b. */
+function rod(a: THREE.Vector3, b: THREE.Vector3, radius: number, mat: THREE.Material): THREE.Mesh {
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const geo = new THREE.CylinderGeometry(radius, radius, dir.length(), 10);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.copy(a).addScaledVector(dir, 0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  return mesh;
+}
+
+/** A box centred on a point from the drawing. */
+function box(cx: number, cy: number, w: number, h: number, d: number, mat: THREE.Material, z = 0): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  mesh.position.copy(P(cx, cy, z));
+  return mesh;
+}
+
+/** A round piece along the barrel line, from x0 to x1, radius r0 at x0 and r1 at x1. */
+function along(x0: number, x1: number, r0: number, r1: number, mat: THREE.Material, y = 0, segments = 20): THREE.Mesh {
+  const geo = new THREE.CylinderGeometry(r1, r0, x1 - x0, segments);
+  geo.rotateZ(-Math.PI / 2); // the cylinder's top now points at the muzzle (+x)
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set((x0 + x1) / 2, y, 0);
+  return mesh;
+}
+
+/** A curved tube (levers, guards, slings) through quadratic curves of drawing points. */
+function tube(start: THREE.Vector3, segments: [THREE.Vector3, THREE.Vector3][], radius: number, mat: THREE.Material): THREE.Mesh {
+  const path = new THREE.CurvePath<THREE.Vector3>();
+  let from = start;
+  for (const [ctrl, to] of segments) {
+    path.add(new THREE.QuadraticBezierCurve3(from, ctrl, to));
+    from = to;
+  }
+  return new THREE.Mesh(new THREE.TubeGeometry(path, 24 * segments.length, radius, 8, false), mat);
+}
+
+interface Shape {
+  a: number; // action start (x)
+  e: number; // action end (x)
+}
+
+function stock(id: string, s: Shape, m: Mats): { group: THREE.Group; depth: number } {
+  const { a } = s;
+  const fore = s.e + 48;
+  const g = new THREE.Group();
+  const A = AXIS;
+  switch (id) {
+    case 'stock-benchrest':
+      g.add(extrude([[12, A - 6], [a, A - 6], [fore + 20, A - 2], [fore + 20, A + 16], [a + 10, A + 16], [a - 6, A + 26], [28, A + 26], [12, A + 14]], 18, m.wood));
+      return { group: g, depth: 18 };
+    case 'stock-chassis': {
+      const r = 2.2;
+      const pts: [[number, number], [number, number]][] = [
+        [[14, A - 8], [a, A - 8]],
+        [[14, A - 8], [14, A + 20]],
+        [[14, A + 20], [46, A + 20]],
+        [[46, A + 20], [a - 4, A + 6]],
+        [[a, A + 6], [fore + 10, A + 6]],
+        [[fore + 10, A + 6], [fore + 10, A - 2]],
+        [[a + 14, A + 6], [a + 4, A + 30]],
+      ];
+      for (const [[x0, y0], [x1, y1]] of pts) {
+        for (const z of [-3.5, 3.5]) g.add(rod(P(x0, y0, z), P(x1, y1, z), r, m.metal));
+      }
+      g.add(box(14, A + 6, 3, 28, 10, m.synthetic)); // butt pad
+      return { group: g, depth: 10 };
+    }
+    case 'stock-biathlon':
+      g.add(
+        extrude(
+          [[10, A - 12], [a - 8, A - 8], [a, A - 4], [fore, A - 2], [fore, A + 8], [a + 30, A + 8], [a + 24, A + 22], [a + 14, A + 8], [a + 4, A + 8], [a - 4, A + 30], [a - 16, A + 30], [a - 18, A + 12], [34, A + 22], [10, A + 22]],
+          12,
+          m.wood,
+        ),
+      );
+      return { group: g, depth: 12 };
+    case 'stock-walnut':
+      g.add(extrude([[12, A - 6], [a, A - 4], [fore - 16, A - 2], [fore - 16, A + 6], [a + 4, A + 8], [a - 10, A + 10], [34, A + 24], [12, A + 24]], 10, m.walnut));
+      return { group: g, depth: 10 };
+    default: {
+      // Sporter shape, shared by hardwood, synthetic and thumbhole.
+      const holes: THREE.Path[] = [];
+      if (id === 'stock-thumbhole') {
+        const hole = new THREE.Path();
+        hole.absellipse(a - 20, AXIS - (A + 8), 7, 5, 0, Math.PI * 2, true, 0);
+        holes.push(hole);
+      }
+      g.add(
+        extrude(
+          [[12, A - 8], [a, A - 4], [fore, A - 2], [fore, A + 6], [a + 6, A + 10], [a - 6, A + 22], [a - 22, A + 22], [a - 30, A + 12], [36, A + 26], [12, A + 26]],
+          12,
+          id === 'stock-synthetic' ? m.synthetic : m.wood,
+          holes,
+        ),
+      );
+      return { group: g, depth: 12 };
+    }
+  }
+}
+
+function action(layoutId: string, s: Shape, m: Mats): THREE.Group {
+  const { a, e } = s;
+  const g = new THREE.Group();
+  const round = layoutId.startsWith('bolt') || layoutId === 'straight-pull';
+  g.add(round ? along(a, e, 7, 7, m.metal) : box((a + e) / 2, AXIS, e - a, 14, 12, m.metal));
+  // Trigger blade and guard, under the front of the grip on every rifle.
+  g.add(rod(P(a + 10, AXIS + 7), P(a + 8, AXIS + 18), 0.9, m.metal));
+  g.add(tube(P(a + 2, AXIS + 7), [[P(a + 12, AXIS + 23), P(a + 24, AXIS + 7)]], 1.1, m.metal));
+
+  switch (layoutId) {
+    case 'bolt-short':
+    case 'bolt-medium':
+    case 'bolt-long': {
+      const end = P(e - 6, AXIS + 10, 12);
+      g.add(rod(P(e - 14, AXIS, 6), end, 1.4, m.metal));
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(3.5, 12, 10), m.metal);
+      knob.position.copy(end);
+      g.add(knob);
+      break;
+    }
+    case 'straight-pull': {
+      g.add(rod(P(e - 12, AXIS - 2, 7), P(e - 22, AXIS - 2, 9), 1.4, m.metal));
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(3, 12, 10), m.metal);
+      knob.position.copy(P(e - 23, AXIS - 2, 9));
+      g.add(knob);
+      break;
+    }
+    case 'lever':
+      g.add(tube(P(a + 4, AXIS + 7), [[P(a + 2, AXIS + 21), P(a + 14, AXIS + 23)], [P(a + 30, AXIS + 25), P(a + 34, AXIS + 7)]], 1.6, m.metal));
+      break;
+    case 'falling-block':
+      g.add(tube(P(a + 6, AXIS + 7), [[P(a + 10, AXIS + 21), P(a + 40, AXIS + 21)]], 1.6, m.metal));
+      break;
+    case 'break-open': {
+      const hinge = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 14, 16), m.metal);
+      hinge.rotation.x = Math.PI / 2;
+      hinge.position.copy(P(e - 4, AXIS + 6));
+      g.add(hinge);
+      break;
+    }
+    case 'pump':
+      g.add(box(e + 52, AXIS + 8, 44, 10, 14, m.synthetic));
+      break;
+    case 'semi-auto':
+      g.add(box(a + 38, AXIS + 15, 16, 18, 8, m.metal));
+      break;
+    case 'benchrest-special':
+      g.add(box((a + e) / 2, AXIS, e - a + 4, 18, 16, m.metal));
+      break;
+  }
+  return g;
+}
+
+function barrel(id: string, s: Shape, m: Mats): { group: THREE.Group; muzzleX: number; muzzleR: number } {
+  const b = BARREL[id] ?? { length: 155, thick: 6, taper: 0.8 };
+  const x0 = s.e;
+  const x1 = x0 + b.length;
+  const r0 = b.thick / 2;
+  const r1 = (b.thick * b.taper) / 2;
+  const g = new THREE.Group();
+  g.add(along(x0, x1, r0, r1, m.metal));
+  if (id === 'barrel-fluted') {
+    // Four dark flutes along the middle of the barrel.
+    for (let i = 0; i < 4; i++) {
+      const angle = (i * Math.PI) / 2 + Math.PI / 4;
+      const r = (r0 + r1) / 2;
+      const flute = box((x0 + 20 + x1 - 30) / 2, AXIS, x1 - x0 - 50, 0.8, 0.8, m.dark);
+      flute.position.y = Math.sin(angle) * r;
+      flute.position.z = Math.cos(angle) * r;
+      g.add(flute);
+    }
+  }
+  if (id === 'barrel-shop-made') {
+    // The shop's own mark: a yellow band near the breech.
+    g.add(along(x0 + 10, x0 + 22, r0 + 0.4, r0 + 0.4, m.paster));
+  }
+  return { group: g, muzzleX: x1, muzzleR: r1 };
+}
+
+function muzzle(id: string, x: number, h: number, m: Mats): THREE.Object3D | null {
+  switch (id) {
+    case 'muzzle-brake': {
+      const g = new THREE.Group();
+      g.add(along(x, x + 14, h + 1.5, h + 1.5, m.metal));
+      g.add(along(x + 3.5, x + 5, h + 1.7, h + 1.7, m.dark));
+      g.add(along(x + 8.5, x + 10, h + 1.7, h + 1.7, m.dark));
+      return g;
+    }
+    case 'muzzle-tuner':
+      return along(x - 4, x + 12, h + 3, h + 3, m.metal);
+    case 'muzzle-snow-cap':
+      return along(x, x + 5, h + 1, h + 1, m.paster);
+    case 'muzzle-match-crown':
+      return along(x - 1, x, h + 0.4, h + 0.4, m.dark);
+    default:
+      return null;
+  }
+}
+
+function sights(id: string, s: Shape, muzzleX: number, m: Mats): THREE.Group {
+  const { a, e } = s;
+  const g = new THREE.Group();
+  const post = (x: number, yTop: number, yBottom: number): void => {
+    g.add(box(x, (yTop + yBottom) / 2, 2, yBottom - yTop, 2.5, m.metal));
+  };
+  const scope = (x0: number, x1: number, tube: number, bell: number): void => {
+    const len = x1 - x0;
+    const profile = [
+      new THREE.Vector2(0, 0),
+      new THREE.Vector2(bell, 0),
+      new THREE.Vector2(tube, 14),
+      new THREE.Vector2(tube, len - 18),
+      new THREE.Vector2(bell, len),
+      new THREE.Vector2(0, len),
+    ];
+    const geo = new THREE.LatheGeometry(profile, 20);
+    geo.rotateZ(-Math.PI / 2);
+    const mesh = new THREE.Mesh(geo, m.metal);
+    mesh.position.set(x0, 20, 0);
+    g.add(mesh);
+    // The two rings that hold it on the action.
+    g.add(rod(P(a + 14, AXIS - 7), P(a + 14, AXIS - 16), 2, m.metal));
+    g.add(rod(P(e - 10, AXIS - 7), P(e - 10, AXIS - 16), 2, m.metal));
+  };
+  switch (id) {
+    case 'sights-iron':
+      post(muzzleX - 8, AXIS - 10, AXIS - 3);
+      post(e + 18, AXIS - 10, AXIS - 4);
+      break;
+    case 'sights-aperture':
+    case 'sights-biathlon': {
+      post(a + 8, AXIS - 15, AXIS - 7);
+      post(muzzleX - (id === 'sights-biathlon' ? 10 : 8), AXIS - 11, AXIS - 3);
+      if (id === 'sights-aperture') {
+        for (const [x, y, r] of [[a + 8, AXIS - 17, 3.5], [muzzleX - 8, AXIS - 13, 3]] as const) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.9, 8, 20), m.metal);
+          ring.rotation.y = Math.PI / 2; // you look through it along the barrel
+          ring.position.copy(P(x, y));
+          g.add(ring);
+        }
+      } else {
+        g.add(box(a + 8, AXIS - 18.5, 12, 9, 10, m.metal));
+        g.add(box(muzzleX - 10, AXIS - 14, 16, 8, 8, m.metal));
+      }
+      break;
+    }
+    case 'sights-low-scope':
+      scope(a + 2, e + 36, 4, 6);
+      break;
+    case 'sights-target-scope':
+      scope(a - 8, e + 90, 4.5, 8);
+      break;
+    case 'sights-long-scope':
+      scope(a - 4, e + 60, 5.5, 9);
+      g.add(box(a + 38, AXIS - 30, 8, 6, 8, m.metal)); // the turret
+      break;
+  }
+  return g;
+}
+
+function support(id: string, s: Shape, m: Mats, stockDepth: number): THREE.Group {
+  const fore = s.e + 36;
+  const g = new THREE.Group();
+  const side = -(stockDepth / 2 + 1.5); // slings run down the left side
+  switch (id) {
+    case 'support-bipod':
+      for (const z of [-12, 12]) g.add(rod(P(fore, AXIS + 8), P(fore - 4, AXIS + 38, z), 1.2, m.metal));
+      break;
+    case 'support-front-rest': {
+      const rest = extrude([[fore - 16, AXIS + 16], [fore + 16, AXIS + 16], [fore + 22, AXIS + 40], [fore - 22, AXIS + 40]], 24, m.rest);
+      g.add(rest);
+      break;
+    }
+    case 'support-carry-sling':
+      g.add(tube(P(26, AXIS + 24, side), [[P((26 + fore) / 2, AXIS + 58, side), P(fore, AXIS + 8, side)]], 1.4, m.strap));
+      break;
+    case 'support-shooting-sling':
+      g.add(tube(P(s.a - 10, AXIS + 20, side), [[P((s.a + fore) / 2, AXIS + 44, side), P(fore, AXIS + 8, side)]], 1.4, m.strap));
+      break;
+    case 'support-harness':
+      g.add(tube(P(30, AXIS - 8, side), [[P(60, AXIS - 44, side), P(100, AXIS - 6, side)]], 1.4, m.strap));
+      g.add(tube(P(s.e + 10, AXIS - 4, side), [[P(s.e + 40, AXIS - 40, side), P(fore + 20, AXIS - 3, side)]], 1.4, m.strap));
+      break;
+  }
+  return g;
+}
+
+/**
+ * The whole rifle as a three.js group, scaled to metres and centred: the
+ * middle of the rifle sits at x = 0, the barrel's centre line at y = 0.
+ */
+export function buildRifleModel(build: Build, palette: Palette = DEFAULT_PALETTE): THREE.Group {
+  const length = ACTION_LENGTH[build.layout] ?? 58;
+  const shape: Shape = { a: 110, e: 110 + length };
+  const m = materials(palette, build.parts.finish);
+
+  const inner = new THREE.Group();
+  const st = stock(build.parts.stock, shape, m);
+  inner.add(st.group);
+  inner.add(action(build.layout, shape, m));
+  const b = barrel(build.parts.barrel, shape, m);
+  inner.add(b.group);
+  const mz = muzzle(build.parts.muzzle, b.muzzleX, b.muzzleR, m);
+  if (mz) inner.add(mz);
+  inner.add(sights(build.parts.sights, shape, b.muzzleX, m));
+  inner.add(support(build.parts.support, shape, m, st.depth));
+  if (build.parts.finish === 'finish-sponsor' && build.parts.stock !== 'stock-chassis') {
+    // The sponsor's paster, glued on both sides of the butt.
+    for (const z of [-1, 1]) {
+      const paster = box(53, AXIS + 8, 26, 9, 0.6, m.paster, z * (st.depth / 2 + 0.3));
+      paster.rotation.z = (4 * Math.PI) / 180;
+      inner.add(paster);
+    }
+  }
+
+  // Centre it along its length, so it turns about its middle.
+  const bounds = new THREE.Box3().setFromObject(inner);
+  inner.position.x = -(bounds.min.x + bounds.max.x) / 2;
+
+  const outer = new THREE.Group();
+  outer.name = 'rifle';
+  outer.add(inner);
+  outer.scale.setScalar(UNIT_M);
+  return outer;
+}
+
+/** Frees the GPU memory a model used. Call it before throwing a model away. */
+export function disposeModel(root: THREE.Object3D): void {
+  const mats = new Set<THREE.Material>();
+  root.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      obj.geometry.dispose();
+      const mat = obj.material as THREE.Material | THREE.Material[];
+      (Array.isArray(mat) ? mat : [mat]).forEach((x) => mats.add(x));
+    }
+  });
+  mats.forEach((x) => {
+    // Free any picture painted on it too (the target cards).
+    if (x instanceof THREE.MeshStandardMaterial) x.map?.dispose();
+    x.dispose();
+  });
+}

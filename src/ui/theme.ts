@@ -32,6 +32,8 @@ export function applyTheme(theme: Theme): void {
   // Tints the phone's own status bar to match.
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   if (meta) meta.content = theme === 'dark' ? '#1c1d1a' : '#efe3c4';
+  // The 3D views listen for this to repaint the rifle in the new colours.
+  document.dispatchEvent(new Event('ppw:theme'));
 }
 
 /** Flips the theme, saves the choice and returns the new one. */
