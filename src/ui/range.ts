@@ -1,6 +1,7 @@
 // The Range screen: the rifle on the bench, a choice of test, and a log of
 // today's results. Each test lives in its own file (range-grouping.ts,
-// range-heat.ts) and gets a RangeContext to read and change the bench rifle.
+// range-heat.ts, range-proof.ts) and gets a RangeContext to read and change
+// the bench rifle.
 //
 // The sim decides every shot from a seed; this screen only picks a fresh
 // seed for each run.
@@ -9,15 +10,18 @@ import type { SlotId } from '../data';
 import { assembleRifle, buildProblems, type Build } from '../sim/rifle';
 import { mountGrouping } from './range-grouping';
 import { mountHeatString } from './range-heat';
+import { mountProof } from './range-proof';
 import type { RangeContext } from './range-shared';
 import { drawRifle } from './rifle-drawing';
-import { getWorkshop, loadDraft, saveDraft } from './state';
+import { getWorkshop, loadDraft, saveDraft, stampFor } from './state';
+import { loadLabel, proofKey } from '../sim/proof';
 
-type TestId = 'grouping' | 'heat';
+type TestId = 'grouping' | 'heat' | 'proof';
 
 const TESTS: { id: TestId; name: string }[] = [
   { id: 'grouping', name: 'Grouping' },
   { id: 'heat', name: 'Heat string' },
+  { id: 'proof', name: 'Proof bench' },
 ];
 
 /** This visit's results, newest first. Forgotten on reload until saves arrive. */
@@ -57,7 +61,6 @@ export function mountRange(root: HTMLElement): void {
           (t) =>
             `<label class="segmented__option"><input type="radio" name="r-test" value="${t.id}" ${t.id === currentTest ? 'checked' : ''}><span>${t.name}</span></label>`,
         ).join('')}
-        <label class="segmented__option"><input type="radio" name="r-test" value="proof" disabled><span>Proof bench · soon</span></label>
       </fieldset>
     </section>
 
@@ -78,7 +81,8 @@ export function mountRange(root: HTMLElement): void {
   const showRifle = (): void => {
     const rifle = assembleRifle(build);
     $('#r-rifle').innerHTML = drawRifle(build);
-    $('#r-rifle-note').textContent = `${rifle.layout.name}, ${rifle.bore.name}. Accuracy ${rifle.stats.accuracy}, stiffness ${rifle.stats.stiffness}, cooling ${rifle.stats.cooling}.`;
+    const proved = stampFor(proofKey(rifle));
+    $('#r-rifle-note').textContent = `${rifle.layout.name}, ${rifle.bore.name}. Accuracy ${rifle.stats.accuracy}, stiffness ${rifle.stats.stiffness}, cooling ${rifle.stats.cooling}, toughness ${rifle.stats.toughness}. ${proved === null ? 'No house proof yet.' : `House proof at ${loadLabel(proved)}.`}`;
   };
 
   const showLog = (): void => {
@@ -89,6 +93,9 @@ export function mountRange(root: HTMLElement): void {
       .join('');
   };
 
+  /** Tests that want to know when the bench rifle changes. Reset when a test is shown. */
+  let buildListeners: (() => void)[] = [];
+
   const ctx: RangeContext = {
     tier,
     money,
@@ -97,10 +104,16 @@ export function mountRange(root: HTMLElement): void {
       build = { ...build, parts: { ...build.parts, [slot]: partId } };
       saveDraft(build);
       showRifle();
+      buildListeners.forEach((fn) => fn());
+    },
+    onBuildChange: (fn: () => void) => {
+      buildListeners.push(fn);
     },
     log: (line: string) => {
       log.unshift(line);
       showLog();
+      // A test can change what the bench note says (a new proof stamp).
+      showRifle();
     },
     nextSeed: (kind: string) => {
       runs += 1;
@@ -110,13 +123,15 @@ export function mountRange(root: HTMLElement): void {
 
   const testRoot = $('#r-test');
   const showTest = (): void => {
+    buildListeners = [];
     if (currentTest === 'heat') mountHeatString(testRoot, ctx);
+    else if (currentTest === 'proof') mountProof(testRoot, ctx);
     else mountGrouping(testRoot, ctx);
   };
 
   for (const input of root.querySelectorAll<HTMLInputElement>('#r-tests input')) {
     input.addEventListener('change', () => {
-      if (!input.checked || input.value === 'proof') return;
+      if (!input.checked) return;
       currentTest = input.value as TestId;
       showTest();
     });

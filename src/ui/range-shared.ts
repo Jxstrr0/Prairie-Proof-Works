@@ -13,6 +13,8 @@ export interface RangeContext {
   getBuild(): Build;
   /** Swaps one part on the bench rifle (from a report card hint). */
   fitPart(slot: SlotId, partId: string): void;
+  /** Runs `fn` whenever the bench rifle changes (a hint's part is fitted). */
+  onBuildChange(fn: () => void): void;
   /** Adds a line to "Today's tests". */
   log(line: string): void;
   /** A fresh seed for each run. Only screens read the clock; the sim never does. */

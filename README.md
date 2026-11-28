@@ -20,6 +20,7 @@ You can edit most things right in the GitHub app or website.
 | Colours (light and dark) | `src/styles/theme.css` |
 | Layout and spacing | `src/styles/app.css` |
 | A name in the game | `docs/NAMES.md` first, then the code |
+| How tests behave (group sizes, heat, proof loads, grades) | `src/data/tuning.ts` |
 
 Every change goes on a branch with a pull request. The **Check** run
 (types, tests, build) must be green before it merges. Merging into `main`
