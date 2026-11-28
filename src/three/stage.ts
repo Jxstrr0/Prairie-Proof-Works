@@ -4,6 +4,7 @@
 // starts (and whenever a view notices its canvas has left the page).
 
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { disposeModel } from './rifle-model';
 
 export interface Stage {
@@ -26,7 +27,17 @@ export function sweepStages(): void {
   for (const stage of stages) if (!stage.alive()) stage.dispose();
 }
 
-export function createStage(container: HTMLElement, options: { aspect: number; fov: number; alpha: boolean }): Stage {
+export interface StageOptions {
+  aspect: number;
+  fov: number;
+  alpha: boolean;
+  /** Soft reflections of a plain room, so metal and glass shine (made once, when the view starts). */
+  reflections?: boolean;
+  /** Shadows from the sun (the range only: it draws once, so they cost little). */
+  shadows?: boolean;
+}
+
+export function createStage(container: HTMLElement, options: StageOptions): Stage {
   sweepStages();
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: options.alpha, powerPreference: 'low-power' });
   // Phones have very dense screens; twice is plenty and saves battery.
@@ -36,7 +47,24 @@ export function createStage(container: HTMLElement, options: { aspect: number; f
   canvas.className = 'stage-canvas';
   container.replaceChildren(canvas);
 
+  if (options.shadows) {
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  }
+
   const scene = new THREE.Scene();
+  let envMap: THREE.Texture | null = null;
+  if (options.reflections) {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    envMap = pmrem.fromScene(room, 0.04).texture;
+    scene.environment = envMap;
+    scene.environmentIntensity = 0.55;
+    room.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.geometry.dispose();
+    });
+    pmrem.dispose();
+  }
   const camera = new THREE.PerspectiveCamera(options.fov, options.aspect, 0.05, 1200);
 
   const size = (): void => {
@@ -70,6 +98,7 @@ export function createStage(container: HTMLElement, options: { aspect: number; f
       disposed = true;
       resize.disconnect();
       disposeModel(scene);
+      envMap?.dispose();
       renderer.dispose();
       stages.delete(stage);
     },

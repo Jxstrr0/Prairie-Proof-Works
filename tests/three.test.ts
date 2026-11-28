@@ -1,9 +1,12 @@
-// The 3D rifle is built from simple shapes. These checks build every rifle
-// in plain Node (no screen needed) and look for broken numbers.
+// The 3D rifle, built from simple code shapes and from the Blender parts
+// kit. These checks build every rifle in plain Node (no screen needed) and
+// look for broken numbers.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { LAYOUTS, PARTS } from '../src/data';
 import { starterBuild, type Build } from '../src/sim/rifle';
+import { parseKit, type Kit } from '../src/three/kit';
 import { buildRifleModel, disposeModel } from '../src/three/rifle-model';
 
 /** True if any vertex of the model is not a real number. */
@@ -66,5 +69,84 @@ describe('3D rifle', () => {
   it('turns about its middle', () => {
     const box = new THREE.Box3().setFromObject(buildRifleModel(starterBuild('lever', 'small')));
     expect(Math.abs(box.min.x + box.max.x)).toBeLessThan(0.01);
+  });
+});
+
+// ---- The models made in Blender (tools/blender/) ----
+// The game loads these .glb files; here they're read straight from disk.
+
+async function readKit(file: string): Promise<Kit> {
+  const buf = readFileSync(new URL(`../public/assets/models/${file}`, import.meta.url));
+  return parseKit(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer);
+}
+
+describe('3D rifle from the Blender parts kit', () => {
+  it('has a piece for every layout and every part you can see', async () => {
+    const kit = await readKit('rifle-parts.glb');
+    const missing: string[] = [];
+    for (const layout of LAYOUTS) if (!kit.has(`layout-${layout.id}`)) missing.push(layout.id);
+    for (const part of PARTS) {
+      if (['stock', 'barrel', 'muzzle', 'support'].includes(part.slot)) {
+        if (part.id !== 'muzzle-plain' && part.id !== 'support-none' && !kit.has(part.id)) missing.push(part.id);
+      }
+      if (part.slot === 'sights') {
+        const names = part.id.endsWith('scope') ? [part.id, `${part.id}-ring`] : [`${part.id}-front`, `${part.id}-rear`];
+        for (const n of names) if (!kit.has(n)) missing.push(n);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it('builds every layout and part from the kit, about 1.2 m long, turning about its middle', async () => {
+    const kit = await readKit('rifle-parts.glb');
+    const builds: Build[] = LAYOUTS.map((l) => starterBuild(l.id, l.bores[0] ?? 'small'));
+    for (const part of PARTS) {
+      const layout = part.layouts?.[0] ?? 'bolt-medium';
+      const base = starterBuild(layout, layout === 'straight-pull' ? 'small' : 'mid');
+      builds.push({ ...base, parts: { ...base.parts, [part.slot]: part.id } });
+    }
+    for (const build of builds) {
+      const model = buildRifleModel(build, undefined, kit);
+      const what = `${build.layout} ${Object.values(build.parts).join(' ')}`;
+      expect(model.userData.fromKit, what).toBe(true);
+      expect(hasBrokenNumbers(model), what).toBe(false);
+      const box = new THREE.Box3().setFromObject(model);
+      const s = box.getSize(new THREE.Vector3());
+      expect(s.x, what).toBeGreaterThan(1);
+      expect(s.x, what).toBeLessThan(1.5);
+      expect(Math.abs(box.min.x + box.max.x), what).toBeLessThan(0.01);
+      disposeModel(model);
+    }
+  });
+
+  it('stretches the stock to fit: a long bolt is longer than a short one', async () => {
+    const kit = await readKit('rifle-parts.glb');
+    const short = size(buildRifleModel(starterBuild('bolt-short', 'mid'), undefined, kit)).x;
+    const long = size(buildRifleModel(starterBuild('bolt-long', 'long'), undefined, kit)).x;
+    expect(long).toBeGreaterThan(short);
+  });
+
+  it('never changes the loaded kit (each rifle gets its own copy)', async () => {
+    const kit = await readKit('rifle-parts.glb');
+    const before = new THREE.Box3().setFromObject(kit.get('stock-hardwood')!).getSize(new THREE.Vector3());
+    disposeModel(buildRifleModel(starterBuild('bolt-short', 'mid'), undefined, kit));
+    const after = new THREE.Box3().setFromObject(kit.get('stock-hardwood')!).getSize(new THREE.Vector3());
+    expect(after.x).toBeCloseTo(before.x, 6);
+  });
+});
+
+describe('the Blender range', () => {
+  it('has the pieces the Range screen uses', async () => {
+    const kit = await readKit('range.glb');
+    for (const name of ['shelter', 'bench', 'sandbag-front', 'proof-wall', 'frames', 'cards', 'steel', 'berms', 'lane', 'flags', 'prairie']) {
+      expect(kit.has(name), name).toBe(true);
+    }
+  });
+
+  it('keeps the firing line where the rifle rests: the bench top is about 0.84 m up', async () => {
+    const kit = await readKit('range.glb');
+    const bench = new THREE.Box3().setFromObject(kit.get('bench')!);
+    expect(bench.max.y).toBeGreaterThan(0.82);
+    expect(bench.max.y).toBeLessThan(0.86);
   });
 });

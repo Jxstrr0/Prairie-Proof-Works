@@ -1,7 +1,11 @@
-// The rifle in 3D, built from simple shapes: an extruded stock outline,
-// a box or round action, a tapered barrel, a lathe-turned scope, and rods
-// and tubes for levers, bipods and slings. It follows the flat drawing in
-// src/ui/rifle-drawing.ts part for part, so the two always agree.
+// The rifle in 3D. Two ways to build it, both following the flat drawing
+// in src/ui/rifle-drawing.ts part for part, so they always agree:
+//
+// - From the parts kit modelled in Blender (tools/blender/rifle_parts.py,
+//   loaded by kit.ts): the normal way once the file has loaded.
+// - From simple shapes made here in code (an extruded stock outline, a box
+//   or round action, a tapered barrel, a lathe-turned scope, rods and
+//   tubes): the backup, shown while the kit loads or if it can't.
 //
 // Measurements are in "drawing units" (the flat drawing's numbers), then
 // the whole model is scaled to about 1.2 m long.
@@ -15,6 +19,7 @@
 import * as THREE from 'three';
 import { ACTION_LENGTH, BARREL } from '../ui/rifle-drawing';
 import type { Build } from '../sim/rifle';
+import { copyPiece, type Kit } from './kit';
 
 /** The drawing's barrel centre line (in its own y-down numbers). */
 const AXIS = 50;
@@ -47,23 +52,72 @@ export const DEFAULT_PALETTE: Palette = {
   paster: '#ffc629',
 };
 
-type Mats = Record<'wood' | 'walnut' | 'synthetic' | 'metal' | 'dark' | 'strap' | 'rest' | 'paster', THREE.Material>;
+type Mats = Record<'wood' | 'walnut' | 'synthetic' | 'metal' | 'dark' | 'strap' | 'rest' | 'paster' | 'rubber' | 'glass', THREE.Material>;
 
 function materials(palette: Palette, finish: string): Mats {
   const metalColour = finish === 'finish-satin' ? palette.satin : finish === 'finish-ceramic' ? palette.ceramic : palette.metal;
   const std = (colour: string, roughness: number, metalness = 0): THREE.MeshStandardMaterial =>
     new THREE.MeshStandardMaterial({ color: new THREE.Color(colour), roughness, metalness });
   const dark = new THREE.Color(metalColour).multiplyScalar(0.45);
+  const wood = std(palette.wood, 0.6);
+  const walnut = std(palette.walnut, 0.5);
+  // Wood grain (a picture drawn in code), only where there's a page to draw it on.
+  const grain = woodGrain();
+  if (grain) {
+    wood.map = grain;
+    walnut.map = grain;
+  }
   return {
-    wood: std(palette.wood, 0.65),
-    walnut: std(palette.walnut, 0.55),
+    wood,
+    walnut,
     synthetic: std(palette.synthetic, 0.85),
     metal: std(metalColour, finish === 'finish-ceramic' ? 0.6 : 0.35, 0.55),
     dark: new THREE.MeshStandardMaterial({ color: dark, roughness: 0.5, metalness: 0.4 }),
     strap: std(palette.strap, 0.9),
     rest: std(palette.rest, 0.85),
     paster: std(palette.paster, 0.9),
+    rubber: std('#1c1c1b', 0.95),
+    glass: new THREE.MeshStandardMaterial({ color: 0x1d3347, roughness: 0.08, metalness: 0.3 }),
   };
+}
+
+let grainTexture: THREE.CanvasTexture | null = null;
+
+/**
+ * A pale wood-grain picture, drawn once on a small canvas: streaks that
+ * run along the stock. It only darkens, so the theme's wood colour still
+ * shows through. Shared by every rifle, so it's never freed (see disposeModel).
+ */
+function woodGrain(): THREE.CanvasTexture | null {
+  if (grainTexture) return grainTexture;
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  // A fixed little number stream, so the grain looks the same every time.
+  let seed = 7;
+  const next = (): number => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  for (let y = 0; y < 256; y++) {
+    // Slow waves plus a little noise: light and dark bands of growth rings.
+    const wave = Math.sin(y * 0.21) * 0.5 + Math.sin(y * 0.057 + 1.3) * 0.35 + (next() - 0.5) * 0.5;
+    const shade = Math.round(222 + wave * 26);
+    for (let x = 0; x < 64; x += 8) {
+      const v = Math.max(170, Math.min(255, shade + Math.round((next() - 0.5) * 10)));
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(x, y, 8, 1);
+    }
+  }
+  grainTexture = new THREE.CanvasTexture(canvas);
+  grainTexture.colorSpace = THREE.SRGBColorSpace;
+  grainTexture.wrapS = THREE.RepeatWrapping;
+  grainTexture.wrapT = THREE.RepeatWrapping;
+  grainTexture.userData.shared = true;
+  return grainTexture;
 }
 
 /** A point from the flat drawing (y down) to the model (y up). */
@@ -367,15 +421,140 @@ function support(id: string, s: Shape, m: Mats, stockDepth: number): THREE.Group
   return g;
 }
 
-/**
- * The whole rifle as a three.js group, scaled to metres and centred: the
- * middle of the rifle sits at x = 0, the barrel's centre line at y = 0.
- */
-export function buildRifleModel(build: Build, palette: Palette = DEFAULT_PALETTE): THREE.Group {
+// ---------------------------------------------------------------- from the Blender kit
+
+/** The top of each action, where a rear aperture sight stands (drawing units up). */
+const ACTION_TOP: Record<string, number> = {
+  'bolt-short': 9.2,
+  'bolt-medium': 9.2,
+  'bolt-long': 9.2,
+  'straight-pull': 9.2,
+  'semi-auto': 9.2,
+  'benchrest-special': 11,
+};
+
+/** How thick each stock is at the butt, so slings hang just beside it. */
+const STOCK_DEPTH: Record<string, number> = { 'stock-walnut': 10, 'stock-chassis': 8 };
+
+/** Where each scope starts, from the front of the grip (the kit's x = 0). */
+const SCOPE_START: Record<string, number> = { 'sights-low-scope': 2, 'sights-target-scope': -8, 'sights-long-scope': -4 };
+
+/** Stocks and slings are modelled for a 64-long action; parts ahead of here stretch to fit. */
+const STRETCH_FROM = 124;
+const NOMINAL_E = 174;
+
+/** The barrel's radius at a point along it (for standing sights on it). */
+function barrelRadius(id: string, e: number, x: number): number {
+  const b = BARREL[id] ?? { length: 155, thick: 6, taper: 0.8 };
+  const r0 = b.thick / 2;
+  const r1 = r0 * b.taper;
+  const t = Math.min(1, Math.max(0, (x - e - 16) / (b.length - 16)));
+  return r0 + (r1 - r0) * t;
+}
+
+function kitMaterial(name: string, m: Mats): THREE.Material {
+  return (m as Record<string, THREE.Material>)[name] ?? m.metal;
+}
+
+/** Side-on texture positions for wood, so the grain runs along the stock. */
+function grainUVs(geo: THREE.BufferGeometry): void {
+  const pos = geo.getAttribute('position');
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    uv[i * 2] = pos.getX(i) / 96;
+    uv[i * 2 + 1] = (pos.getY(i) + pos.getZ(i) * 0.6) / 48;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+
+interface Place {
+  x?: number;
+  y?: number;
+  z?: number;
+  /** Scale across and up (muzzle devices fit the barrel). */
+  girth?: number;
+  /** Stretch everything ahead of the grip by this much. */
+  stretch?: number;
+}
+
+function addPiece(parent: THREE.Group, kit: Kit, name: string, m: Mats, at: Place = {}): void {
+  for (const mesh of copyPiece(kit, name)) {
+    const geo = mesh.geometry;
+    if (at.stretch && at.stretch !== 1) {
+      const pos = geo.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        if (x > STRETCH_FROM) pos.setX(i, STRETCH_FROM + (x - STRETCH_FROM) * at.stretch);
+      }
+    }
+    if (at.girth) geo.scale(1, at.girth, at.girth);
+    geo.translate(at.x ?? 0, at.y ?? 0, at.z ?? 0);
+    const matName = (mesh.material as THREE.Material).name;
+    if (matName === 'wood' || matName === 'walnut') grainUVs(geo);
+    mesh.material = kitMaterial(matName, m);
+    parent.add(mesh);
+  }
+}
+
+/** True if the kit has every piece this build needs. */
+function kitHas(kit: Kit, build: Build): boolean {
+  const p = build.parts;
+  const names = [p.stock, `layout-${build.layout}`, p.barrel];
+  if (p.muzzle !== 'muzzle-plain') names.push(p.muzzle);
+  if (p.support !== 'support-none') names.push(p.support);
+  if (p.sights.endsWith('scope')) names.push(p.sights, `${p.sights}-ring`);
+  else names.push(`${p.sights}-front`, `${p.sights}-rear`);
+  return names.every((n) => kit.has(n));
+}
+
+function kitRifle(build: Build, m: Mats, kit: Kit): THREE.Group {
+  const p = build.parts;
+  const length = ACTION_LENGTH[build.layout] ?? 58;
+  const a = 110;
+  const e = a + length;
+  const stretch = (e + 48 - STRETCH_FROM) / (NOMINAL_E + 48 - STRETCH_FROM);
+  const g = new THREE.Group();
+
+  addPiece(g, kit, p.stock, m, { stretch });
+  addPiece(g, kit, `layout-${build.layout}`, m);
+  addPiece(g, kit, p.barrel, m, { x: e });
+
+  const b = BARREL[p.barrel] ?? { length: 155, thick: 6, taper: 0.8 };
+  const muzzleX = e + b.length;
+  const muzzleR = (b.thick * b.taper) / 2;
+  if (p.muzzle !== 'muzzle-plain') addPiece(g, kit, p.muzzle, m, { x: muzzleX, girth: muzzleR / 3 });
+
+  if (p.sights.endsWith('scope')) {
+    addPiece(g, kit, p.sights, m, { x: a + (SCOPE_START[p.sights] ?? 0) });
+    for (const x of [a + 14, e - 10]) addPiece(g, kit, `${p.sights}-ring`, m, { x });
+  } else {
+    const frontX = muzzleX - (p.sights === 'sights-biathlon' ? 10 : 8);
+    addPiece(g, kit, `${p.sights}-front`, m, { x: frontX, y: barrelRadius(p.barrel, e, frontX) - 0.3 });
+    if (p.sights === 'sights-iron') addPiece(g, kit, 'sights-iron-rear', m, { x: e + 18, y: barrelRadius(p.barrel, e, e + 18) - 0.3 });
+    else addPiece(g, kit, `${p.sights}-rear`, m, { x: a + 8, y: ACTION_TOP[build.layout] ?? 7 });
+  }
+
+  const fore = e + 36;
+  const side = -((STOCK_DEPTH[p.stock] ?? 12) / 2 + 1.5); // slings run down the left side
+  switch (p.support) {
+    case 'support-bipod':
+    case 'support-front-rest':
+      addPiece(g, kit, p.support, m, { x: fore });
+      break;
+    case 'support-carry-sling':
+    case 'support-shooting-sling':
+    case 'support-harness':
+      addPiece(g, kit, p.support, m, { stretch, z: side });
+      break;
+  }
+  return g;
+}
+
+// ---------------------------------------------------------------- the whole rifle
+
+function codeRifle(build: Build, m: Mats): { inner: THREE.Group; depth: number } {
   const length = ACTION_LENGTH[build.layout] ?? 58;
   const shape: Shape = { a: 110, e: 110 + length };
-  const m = materials(palette, build.parts.finish);
-
   const inner = new THREE.Group();
   const st = stock(build.parts.stock, shape, m);
   inner.add(st.group);
@@ -386,10 +565,30 @@ export function buildRifleModel(build: Build, palette: Palette = DEFAULT_PALETTE
   if (mz) inner.add(mz);
   inner.add(sights(build.parts.sights, shape, b.muzzleX, m));
   inner.add(support(build.parts.support, shape, m, st.depth));
+  return { inner, depth: st.depth };
+}
+
+/**
+ * The whole rifle as a three.js group, scaled to metres and centred: the
+ * middle of the rifle sits at x = 0, the barrel's centre line at y = 0.
+ * Pass the Blender parts kit once it has loaded; without it (or if it's
+ * missing a piece) the rifle is built from code shapes.
+ */
+export function buildRifleModel(build: Build, palette: Palette = DEFAULT_PALETTE, kit: Kit | null = null): THREE.Group {
+  const m = materials(palette, build.parts.finish);
+  const fromKit = kit !== null && kitHas(kit, build);
+  let inner: THREE.Group;
+  let depth: number;
+  if (fromKit) {
+    inner = kitRifle(build, m, kit);
+    depth = STOCK_DEPTH[build.parts.stock] ?? 12;
+  } else {
+    ({ inner, depth } = codeRifle(build, m));
+  }
   if (build.parts.finish === 'finish-sponsor' && build.parts.stock !== 'stock-chassis') {
     // The sponsor's paster, glued on both sides of the butt.
     for (const z of [-1, 1]) {
-      const paster = box(53, AXIS + 8, 26, 9, 0.6, m.paster, z * (st.depth / 2 + 0.3));
+      const paster = box(53, AXIS + 8, 26, 9, 0.6, m.paster, z * (depth / 2 + 0.3));
       paster.rotation.z = (4 * Math.PI) / 180;
       inner.add(paster);
     }
@@ -401,6 +600,7 @@ export function buildRifleModel(build: Build, palette: Palette = DEFAULT_PALETTE
 
   const outer = new THREE.Group();
   outer.name = 'rifle';
+  outer.userData.fromKit = fromKit;
   outer.add(inner);
   outer.scale.setScalar(UNIT_M);
   return outer;
@@ -417,8 +617,9 @@ export function disposeModel(root: THREE.Object3D): void {
     }
   });
   mats.forEach((x) => {
-    // Free any picture painted on it too (the target cards).
-    if (x instanceof THREE.MeshStandardMaterial) x.map?.dispose();
+    // Free any picture painted on it too (the target cards), but not
+    // shared ones (the wood grain), which the next rifle uses again.
+    if (x instanceof THREE.MeshStandardMaterial && x.map && !x.map.userData.shared) x.map.dispose();
     x.dispose();
   });
 }

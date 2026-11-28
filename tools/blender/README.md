@@ -1,0 +1,54 @@
+# The Blender models
+
+The rifle parts and the range are modelled by the Python scripts in this
+folder, run in Blender with no window. Nothing here ships in the game:
+only the two `.glb` files the scripts make do, in `public/assets/models/`.
+
+| Script | Makes | What's in it |
+| --- | --- | --- |
+| `rifle_parts.py` | `rifle-parts.glb` | Every stock, action (one per layout), barrel, muzzle device, sight, scope (and its rings) and support, as separate named pieces. The game puts them together (`src/three/rifle-model.ts`). |
+| `range.py` | `range.glb` | The firing-line shelter, bench, sandbags, proof wall, paper frames and cards, steel plates on stands, berms, the mown lane, wind flags, distance posts, and the farmland beyond. |
+| `common.py` | | Shared shape helpers: outlines pushed out into rounded solids, lathe-turned round parts, tubes, straps, bevelled boxes, boolean cuts. |
+
+Everything is made from those simple steps, so there are no outside
+models or pictures to credit (see `CREDITS.md`). Designs are made up: no
+real maker's look, model or markings, and targets are plain paper and
+steel shapes only.
+
+## Rebuilding the files
+
+You need Blender 4.2 or newer and Node (for `gltfpack`, which squeezes
+the files small). From the repo's top folder:
+
+```sh
+blender -b -P tools/blender/rifle_parts.py -- /tmp/rifle-raw.glb
+npx gltfpack -i /tmp/rifle-raw.glb -o public/assets/models/rifle-parts.glb -cc -kn -km
+
+blender -b -P tools/blender/range.py -- /tmp/range-raw.glb
+npx gltfpack -i /tmp/range-raw.glb -o public/assets/models/range.glb -cc -kn -km -vpf
+```
+
+`-kn -km` keep the piece and material names (the game finds parts and
+swaps in theme colours by name). `-vpf` keeps the range's positions
+exact, because it stretches hundreds of metres. Then run `npm run check`:
+the tests open both files and build every rifle from them.
+
+## Rules the game relies on
+
+- **Piece names** match the game's ids: stocks, barrels, muzzles and
+  supports use the part id (`stock-walnut`), actions are
+  `layout-<layout id>`, iron and aperture sights are `<id>-front` and
+  `<id>-rear`, scopes are `<id>` plus `<id>-ring`. A test checks every
+  part has its piece.
+- **Material names** pick the theme colour: `wood`, `walnut`,
+  `synthetic`, `metal` (follows the finish), `dark`, `rubber`, `glass`,
+  `strap`, `rest`, `paster`. The colours set in Blender are only for
+  previews. The range keeps its Blender colours, except `card`, which the
+  game paints with target rings.
+- **Where pieces sit** is written at the top of `rifle_parts.py`. The
+  top of each action (for rear sights) and the stock thickness (for
+  slings) are copied in `rifle-model.ts` (`ACTION_TOP`, `STOCK_DEPTH`);
+  change both together.
+- **Keep it light for phones.** The whole parts kit is about 63,000
+  triangles (one rifle shows about 10,000) and the range about 17,000.
+  The scripts print the counts.

@@ -1,17 +1,21 @@
 # The 3D
 
-The rifle and the range in 3D, drawn with three.js. Everything is made in
-code from simple shapes, so there are no model or picture files to credit.
-This code only downloads when a 3D view is shown, so Lite mode (Shop tab,
-Settings) never loads it.
+The rifle and the range in 3D, drawn with three.js. The shapes are
+modelled in Blender (`tools/blender/`, see its README) and loaded from
+two files in `public/assets/models/`. Simple shapes made in code stand in
+while those load, or if they can't. This code only downloads when a 3D
+view is shown, so Lite mode (Shop tab, Settings) never loads it.
 
 | File | What's in it |
 | --- | --- |
-| `rifle-model.ts` | Builds the rifle from its parts: an extruded stock outline, the action, a tapered barrel, scope, muzzle device, bipod or sling. Follows the flat drawing (`src/ui/rifle-drawing.ts`) part for part, so change both together. |
+| `kit.ts` | Loads the Blender files (`rifle-parts.glb`, `range.glb`) once, and hands out copies of their pieces. |
+| `rifle-model.ts` | Puts the rifle together from its parts: from the Blender kit (stock, action, barrel, muzzle device, sights, support, each moved into place; stocks and slings stretch to fit the action's length), or from code shapes as a backup. Follows the flat drawing (`src/ui/rifle-drawing.ts`) part for part, so change both together. |
 | `turntable.ts` | The Build screen's slowly turning rifle. Drag sideways or use the arrow keys to turn it. Stays still with "reduce motion" on. |
-| `range-scene.ts` | The Range screen: the bench under the firing-line roof, the proof wall, paper targets at 50 m, steel plates (plain circles, squares, diamonds), berms, clouds and a gradient sky. Draws once, not every frame. |
-| `stage.ts` | What every 3D view shares: the canvas, sizing, colours from the theme, and freeing old views so a phone doesn't run out. |
+| `range-scene.ts` | The Range screen: the Blender range (shelter, bench, proof wall, paper frames at 50 m, steel plates, berms, flags, farmland), the rifle on the bench (on a sandbag, or standing on its bipod or front rest), and the code-made ground, sky and clouds. Draws once, not every frame, with sun shadows around the bench. |
+| `stage.ts` | What every 3D view shares: the canvas, sizing, soft room reflections for metal and glass, colours from the theme, and freeing old views so a phone doesn't run out. |
 
 Colours for the rifle come from the CSS variables in
 `src/styles/theme.css` (`--wood`, `--metal` and so on), so a theme switch
-repaints it. The range's own colours are at the top of `range-scene.ts`.
+repaints it; the Blender material names say which colour goes where. The
+wood grain is a small picture drawn in code. The range's own colours are
+set in `tools/blender/range.py`.

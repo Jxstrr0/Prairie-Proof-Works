@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import type { Build } from '../sim/rifle';
+import { loadKit, RIFLE_PARTS, type Kit } from './kit';
 import { buildRifleModel, disposeModel } from './rifle-model';
 import { createStage, readPalette, reducedMotion } from './stage';
 
@@ -19,7 +20,7 @@ export interface Turntable {
 }
 
 export function mountTurntable(container: HTMLElement, build: Build): Turntable {
-  const stage = createStage(container, { aspect: 2.1, fov: 32, alpha: true });
+  const stage = createStage(container, { aspect: 2.1, fov: 32, alpha: true, reflections: true });
   const { scene, camera, canvas } = stage;
   camera.position.set(0, 0.28, 1.3);
   camera.lookAt(0, -0.02, 0);
@@ -38,13 +39,17 @@ export function mountTurntable(container: HTMLElement, build: Build): Turntable 
   scene.add(pivot);
   let model: THREE.Group | null = null;
   let angle = 0.35;
+  let current = build;
+  // The Blender parts kit: code shapes show until it arrives, then it takes over.
+  let kit: Kit | null = null;
 
   const show = (b: Build): void => {
+    current = b;
     if (model) {
       pivot.remove(model);
       disposeModel(model);
     }
-    model = buildRifleModel(b, readPalette());
+    model = buildRifleModel(b, readPalette(), kit);
     pivot.add(model);
     pivot.rotation.y = angle;
     stage.render();
@@ -130,5 +135,10 @@ export function mountTurntable(container: HTMLElement, build: Build): Turntable 
 
   show(build);
   loop();
+  void loadKit(RIFLE_PARTS).then((k) => {
+    if (!k || !stage.alive()) return;
+    kit = k;
+    show(current);
+  });
   return { show };
 }
