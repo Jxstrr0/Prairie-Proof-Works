@@ -15,6 +15,7 @@ import { CALLS, MATCH_TYPES, RIVAL_SHOOTERS, SHOOTERS } from '../src/data/matche
 import { RIVALS } from '../src/data/rivals';
 import { GLOSSARY, LESSONS, TOUR } from '../src/data/help';
 import { SEASON } from '../src/data/season';
+import { SPONSORS } from '../src/data/sponsors';
 
 describe('data tables', () => {
   it('pass every check in validate.ts', () => {
@@ -75,6 +76,7 @@ describe('ground rules for names and text', () => {
     ...TOUR.flatMap((t) => [t.title, t.text]),
     ...LESSONS.flatMap((l) => [l.title, ...l.paragraphs]),
     ...GLOSSARY.flatMap((g) => [g.term, g.meaning]),
+    ...SPONSORS.flatMap((x) => [x.name, x.blurb]),
   ];
 
   const banned: [RegExp, string][] = [

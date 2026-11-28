@@ -11,6 +11,7 @@
 import { BORES, LAYOUTS, PARTS, SLOTS, WORKSHOP, type Tier } from '../data';
 import { MATCH_TYPES, SHOOTERS } from '../data/matches';
 import { SEASON } from '../data/season';
+import { SPONSORS } from '../data/sponsors';
 import { newCareer, type Career, type PastSeason, type SeasonResult } from '../sim/career';
 import type { MatchState, Medal } from '../sim/match';
 import { assembleRifle, type Build } from '../sim/rifle';
@@ -104,6 +105,7 @@ function cleanResult(value: unknown): SeasonResult | null {
     display: String(value.display ?? ''),
     fee: num(value.fee, 0),
     purse: num(value.purse, 0),
+    sponsorPay: num(value.sponsorPay, 0),
     skipped: value.skipped === true,
     placings,
   };
@@ -128,6 +130,7 @@ export function cleanCareer(value: unknown): Career | null {
     shopHours: Math.max(0, num(value.shopHours, fresh.shopHours)),
     tier: (tier >= 0 && tier < WORKSHOP.length ? tier : 0) as Tier,
     shooterId: SHOOTERS.some((s) => s.id === value.shooterId) ? String(value.shooterId) : null,
+    sponsorId: SPONSORS.some((s) => s.id === value.sponsorId) ? String(value.sponsorId) : null,
     results: Array.isArray(value.results) ? value.results.map(cleanResult).filter((r): r is SeasonResult => r !== null) : [],
     pastSeasons: Array.isArray(value.pastSeasons) ? value.pastSeasons.map(cleanPast).filter((p): p is PastSeason => p !== null) : [],
   };

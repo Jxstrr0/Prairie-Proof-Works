@@ -1,12 +1,23 @@
 // The Shop screen's own pieces: the shop's books (money, shop time, what
-// you own, the next match), the workshop and its upgrades, the saves
-// (saves.ts) and the settings card.
+// you own, the next match), your sponsor, the workshop and its upgrades,
+// the saves (saves.ts) and the settings card.
 
 import { buzz, canBuzz, getVolume, hapticsOn, play, setHaptics, setVolume } from '../audio/sound';
 import { BORES, LAYOUTS, PARTS, WORKSHOP, type Tier } from '../data';
 import { SHOOTERS, getMatchType } from '../data/matches';
+import { SPONSORS, getSponsor, type Sponsor } from '../data/sponsors';
 import { PLAYER_ID } from '../data/rivals';
-import { buildUpgrade, nextMatch, nextUpgrade, seasonStandings, shopTimeLabel } from '../sim/career';
+import {
+  buildUpgrade,
+  medalsThisSeason,
+  nextMatch,
+  nextUpgrade,
+  seasonOver,
+  seasonStandings,
+  shopTimeLabel,
+  signSponsor,
+  sponsorOpen,
+} from '../sim/career';
 import { ordinal, pointsLabel } from '../sim/rivals';
 import { dollars } from '../sim/rifle';
 import { dateLabel } from './calendar';
@@ -28,6 +39,7 @@ function booksHtml(): string {
         <div><dt>Shop time left</dt><dd>${shopTimeLabel(career.shopHours)}</dd></div>
         <div><dt>Next match</dt><dd>${m ? `${m.name}, ${dateLabel(m)} (${getMatchType(m.type).name})` : 'Season over'}</dd></div>
         <div><dt>Shooter</dt><dd>${shooter ? shooter.name : 'Not hired yet'}</dd></div>
+        <div><dt>Sponsor</dt><dd>${getSponsor(career.sponsorId)?.name ?? 'None yet'}</dd></div>
         <div><dt>Points race</dt><dd>${ordinal(mine?.place ?? table.length)} of ${table.length}, ${pointsLabel(mine?.points ?? 0)}</dd></div>
         <div><dt>Workshop</dt><dd>${WORKSHOP[career.tier]?.name ?? ''}</dd></div>
         <div><dt>Season</dt><dd>${career.season}</dd></div>
@@ -35,6 +47,72 @@ function booksHtml(): string {
       <p class="small pencil">Range tests take shop time and cost range fees. Shop time resets after each match, about a day per week until the next one.</p>
       <p class="small"><a href="#calendar">Open the calendar</a></p>
     </section>`;
+}
+
+/** "$25 a match, $40 more for a medal" */
+function paysLine(s: Sponsor): string {
+  return `${dollars(s.perMatch)} a match, ${dollars(s.perMedal)} more for a medal`;
+}
+
+/** What a sponsor wants before signing: "2 medals this season, or top 3 last season". */
+function wantsLine(s: Sponsor): string {
+  const medals = `${s.medals} ${s.medals === 1 ? 'medal' : 'medals'} this season`;
+  return s.lastPlace ? `${medals}, or ${s.lastPlace === 1 ? 'Builder of the Year' : `top ${s.lastPlace}`} last season` : medals;
+}
+
+/** Your sponsor, or the ones that would sign with you now. */
+function sponsorHtml(): string {
+  const career = getCareer();
+  const signed = getSponsor(career.sponsorId);
+  if (signed) {
+    return `<section class="card" id="s-sponsor">
+      <h2 class="card__heading" tabindex="-1">Sponsor</h2>
+      <p><strong>${signed.name}</strong> <span class="paster">Signed</span></p>
+      <p class="pencil small">${signed.blurb} Pays ${paysLine(signed)}, to the end of season ${career.season}. Their paster is on your rifle case.</p>
+    </section>`;
+  }
+  if (seasonOver(career)) {
+    return `<section class="card" id="s-sponsor">
+      <h2 class="card__heading" tabindex="-1">Sponsor</h2>
+      <p class="pencil">Sponsors sign at the start of a season. Start the next one on the Calendar.</p>
+    </section>`;
+  }
+  const row = (s: Sponsor, open: boolean): string => `<li class="upgrade">
+        <p><strong>${s.name}</strong> <span class="paster${open ? '' : ' paster--quiet'}">${open ? 'Will sign' : 'Not yet'}</span></p>
+        <p class="pencil small">${s.blurb} Pays ${paysLine(s)}.${open ? '' : ` Wants ${wantsLine(s)}.`}</p>
+        ${open ? `<p><button type="button" class="button button--quiet" data-sponsor="${s.id}">Sign with ${s.name}</button></p>` : ''}
+      </li>`;
+  const open = SPONSORS.filter((s) => sponsorOpen(career, s));
+  const later = SPONSORS.filter((s) => !sponsorOpen(career, s));
+  const medals = medalsThisSeason(career);
+  return `<section class="card" id="s-sponsor">
+      <h2 class="card__heading" tabindex="-1">Sponsor</h2>
+      <p class="pencil small">One sponsor at a time, signed to the end of the season. You have ${medals} ${medals === 1 ? 'medal' : 'medals'} this season.</p>
+      <ol class="upgrades">${open.map((s) => row(s, true)).join('')}</ol>
+      ${
+        later.length
+          ? `<details class="lesson"><summary>${later.length} bigger ${later.length === 1 ? 'sponsor wants' : 'sponsors want'} results first</summary>
+        <ol class="upgrades">${later.map((s) => row(s, false)).join('')}</ol>
+      </details>`
+          : ''
+      }
+    </section>`;
+}
+
+/** The Sign buttons: sign, then redraw the books and the sponsor card. */
+function wireSponsor(root: HTMLElement): void {
+  for (const button of root.querySelectorAll<HTMLButtonElement>('[data-sponsor]')) {
+    button.addEventListener('click', () => {
+      const next = signSponsor(getCareer(), button.dataset.sponsor ?? '');
+      if (!next) return;
+      setCareer(next);
+      const books = root.querySelector('#s-books');
+      if (books) books.outerHTML = booksHtml();
+      const card = root.querySelector('#s-sponsor');
+      if (card) card.outerHTML = sponsorHtml();
+      root.querySelector<HTMLElement>('#s-sponsor .card__heading')?.focus();
+    });
+  }
 }
 
 /** "Off", "70%" */
@@ -81,6 +159,7 @@ export function mountShop(root: HTMLElement): void {
   (hero ?? root).insertAdjacentHTML(
     where,
     `${booksHtml()}
+    ${sponsorHtml()}
     ${workshopHtml()}
     <div id="s-saves"></div>
     <section class="card">
@@ -106,6 +185,7 @@ export function mountShop(root: HTMLElement): void {
     </section>`,
   );
   wireUpgrade(root);
+  wireSponsor(root);
   // The saves card and backup reminder read the saves first, so they arrive a moment later.
   const saves = root.querySelector<HTMLElement>('#s-saves');
   if (saves) void mountSaves(saves);

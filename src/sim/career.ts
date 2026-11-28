@@ -3,7 +3,7 @@
 //
 // Money is spent when you buy parts for a build (parts you already own
 // are free to fit again), on range fees, proof shots and entry fees. It
-// comes in from purses. Shop time is spent on range tests; between two
+// comes in from purses and your sponsor (data/sponsors.ts). Shop time is spent on range tests; between two
 // matches you get a few shop days, about one per week of the gap.
 //
 // Everything returns a new Career; nothing here changes the one passed in.
@@ -12,6 +12,7 @@ import { LAYOUTS, PARTS, SLOTS, STARTING_MONEY, UNLOCKS, WORKSHOP, type Tier, ty
 import { PLAYER_ID } from '../data/rivals';
 import type { Medal } from './match';
 import { SEASON, SHOP, type SeasonMatch } from '../data/season';
+import { getSponsor, type Sponsor } from '../data/sponsors';
 import type { Build } from './rifle';
 import { raceMatch, standings, type Placing } from './rivals';
 
@@ -23,6 +24,8 @@ export interface SeasonResult {
   display: string;
   fee: number;
   purse: number;
+  /** What your sponsor paid for this match (0 with no sponsor, or skipped). */
+  sponsorPay: number;
   skipped: boolean;
   /** Everyone's finish at this match, winner first (the points race). */
   placings: Placing[];
@@ -50,6 +53,8 @@ export interface Career {
   tier: Tier;
   /** Your hired shooter, or null before you hire one. */
   shooterId: string | null;
+  /** Your sponsor this season, or null. Contracts run to the end of the season. */
+  sponsorId: string | null;
   results: SeasonResult[];
   pastSeasons: PastSeason[];
 }
@@ -69,6 +74,7 @@ export function newCareer(): Career {
     shopHours: SHOP.daysBeforeOpener * SHOP.hoursPerDay,
     tier: 0,
     shooterId: null,
+    sponsorId: null,
     results: [],
     pastSeasons: [],
   };
@@ -205,6 +211,31 @@ export function purseFor(m: SeasonMatch, medal: Medal): number {
   return medal ? Math.round(m.purse * SHOP.medalShare[medal]) : 0;
 }
 
+/** Medals won so far this season. */
+export function medalsThisSeason(career: Career): number {
+  return career.results.filter((r) => r.medal).length;
+}
+
+/** Whether a sponsor will sign with you now: enough medals this season, or a good finish last season. */
+export function sponsorOpen(career: Career, sponsor: Sponsor): boolean {
+  const last = career.pastSeasons[career.pastSeasons.length - 1];
+  const byPlace = sponsor.lastPlace > 0 && last !== undefined && last.yourPlace <= sponsor.lastPlace;
+  return medalsThisSeason(career) >= sponsor.medals || byPlace;
+}
+
+/** Signs a sponsor for the rest of the season. Null if you already have one, or they won't sign yet. */
+export function signSponsor(career: Career, sponsorId: string): Career | null {
+  const sponsor = getSponsor(sponsorId);
+  if (!sponsor || career.sponsorId || seasonOver(career) || !sponsorOpen(career, sponsor)) return null;
+  return { ...career, sponsorId };
+}
+
+/** What your sponsor pays for a match you entered. */
+export function sponsorPayFor(career: Career, medal: Medal): number {
+  const sponsor = getSponsor(career.sponsorId);
+  return sponsor ? sponsor.perMatch + (medal ? sponsor.perMedal : 0) : 0;
+}
+
 /** Your score at a match, from matchResult. */
 export interface YourScore {
   medal: Medal;
@@ -213,15 +244,16 @@ export interface YourScore {
   total: number;
 }
 
-/** Records the next match's result (entry already paid), places everyone and pays out the purse. */
+/** Records the next match's result (entry already paid), places everyone and pays out the purse and the sponsor. */
 export function finishMatch(career: Career, score: YourScore): Career {
   const m = nextMatch(career);
   if (!m) return career;
   const purse = purseFor(m, score.medal);
+  const sponsorPay = sponsorPayFor(career, score.medal);
   const placings = raceMatch(m, career.season, career.next, { builderId: PLAYER_ID, ...score });
   return advance(
-    { ...career, money: career.money + purse },
-    { matchId: m.id, medal: score.medal, display: score.display, fee: m.fee, purse, skipped: false, placings },
+    { ...career, money: career.money + purse + sponsorPay },
+    { matchId: m.id, medal: score.medal, display: score.display, fee: m.fee, purse, sponsorPay, skipped: false, placings },
   );
 }
 
@@ -230,7 +262,7 @@ export function skipMatch(career: Career): Career {
   const m = nextMatch(career);
   if (!m) return career;
   const placings = raceMatch(m, career.season, career.next, null);
-  return advance(career, { matchId: m.id, medal: null, display: 'Skipped', fee: 0, purse: 0, skipped: true, placings });
+  return advance(career, { matchId: m.id, medal: null, display: 'Skipped', fee: 0, purse: 0, sponsorPay: 0, skipped: true, placings });
 }
 
 /** This season's points table so far. */
@@ -238,7 +270,7 @@ export function seasonStandings(career: Career): ReturnType<typeof standings> {
   return standings(career.results.map((r) => r.placings));
 }
 
-/** Starts the next season: same shop, money and parts, fresh calendar. Notes who won the last one. */
+/** Starts the next season: same shop, money and parts, fresh calendar, no sponsor yet. Notes who won the last one. */
 export function startNextSeason(career: Career): Career {
   const table = seasonStandings(career);
   const mine = table.find((row) => row.builderId === PLAYER_ID);
@@ -254,6 +286,7 @@ export function startNextSeason(career: Career): Career {
     next: 0,
     results: [],
     pastSeasons: [...career.pastSeasons, past],
+    sponsorId: null,
     shopHours: SHOP.daysBeforeOpener * SHOP.hoursPerDay,
   };
 }
