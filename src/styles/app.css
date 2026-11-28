@@ -403,6 +403,182 @@ textarea {
   color: var(--ink);
 }
 
+/* Buttons sit on a hard ink shadow, like a stamp block, and press down
+ * into it when tapped. (Quiet buttons get a fainter one.) */
+.button {
+  box-shadow: 0 3px 0 var(--press);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.button--quiet {
+  box-shadow: 0 2px 0 var(--rule);
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--press);
+}
+
+.button--quiet:active:not(:disabled) {
+  box-shadow: 0 0 0 var(--rule);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button {
+    transition: transform 60ms ease, box-shadow 60ms ease;
+  }
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+  box-shadow: none;
+}
+
+/* For a step that can't be undone (delete, replace): alarm red, always with the word. */
+.button--alarm {
+  background: var(--alarm);
+  color: var(--paper-raised);
+}
+
+/* ---------- Picker (src/ui/picker.ts) ---------- */
+
+/* The button that stands in for a drop-down: name, price and a chevron. */
+.picker {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.5rem 0.5rem 0.5rem 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper);
+  box-shadow: inset 0 -3px 0 var(--paper-sunk);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.picker:active {
+  background: var(--paper-sunk);
+}
+
+.picker__value {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+}
+
+.picker__name {
+  font-weight: 700;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.picker__price {
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+
+.picker__chevron {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  stroke-width: 2.4;
+}
+
+.picker__list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* One row in the sheet: a ring mark, then the name, price and stat line. */
+.picker__option {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 52px;
+  padding: 0.625rem 0.75rem;
+  border: 2px solid var(--rule);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.picker__option:active {
+  background: var(--paper-sunk);
+}
+
+.picker__option--chosen {
+  border-color: var(--ink);
+  background: var(--paper-sunk);
+}
+
+/* Locked rows: dashed, pencil-grey, with a "Needs ..." paster. */
+.picker__option--locked {
+  border-style: dashed;
+  color: var(--pencil);
+  cursor: not-allowed;
+}
+
+/* A target ring: empty, or a highlighter bull with an ink centre when chosen. */
+.picker__mark {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.15rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.picker__option--chosen .picker__mark {
+  background: radial-gradient(circle, var(--ink) 0 22%, var(--hi) 26%);
+  border-color: var(--ink);
+}
+
+.picker__option--locked .picker__mark {
+  border-style: dashed;
+}
+
+.picker__words {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.picker__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+}
+
+.picker__detail {
+  font-size: 0.875rem;
+}
+
+.picker__tag {
+  justify-self: start;
+  margin-top: 0.25rem;
+}
+
 /* ---------- Stats and meters ---------- */
 
 .stats {
@@ -784,15 +960,113 @@ a.button {
 
 /* ---------- Proof bench ---------- */
 
-.proof-slider {
-  width: 100%;
-  min-height: 44px;
-  accent-color: var(--hi);
+/* ---------- Sliders (src/ui/slider.ts) ----------
+ * An ink track that fills up to a highlighter knob with an ink centre,
+ * like a bull. --fill (0 to 1) is set by the script; --knob is the knob's
+ * size, shared with the scale marks underneath so they line up. */
+
+.slider,
+.slider-scale {
+  --knob: 1.75rem;
 }
 
-.proof-slider:focus-visible {
+.slider {
+  --fill: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.slider:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+
+.slider:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* The filled part ends under the knob's centre. */
+.slider::-webkit-slider-runnable-track {
+  height: 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--ink) 0 calc(var(--knob) / 2 + var(--fill) * (100% - var(--knob))),
+    var(--paper) 0
+  );
+}
+
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: var(--knob);
+  height: var(--knob);
+  /* Centred on the track: (track inside height - knob) / 2. */
+  margin-top: calc((0.75rem - 4px - var(--knob)) / 2);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--ink) 0 18%, var(--hi) 22%);
+  box-shadow: 0 2px 0 var(--press);
+}
+
+.slider::-moz-range-track {
+  height: 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
+}
+
+.slider::-moz-range-progress {
+  height: 0.75rem;
+  border-radius: 999px 0 0 999px;
+  background: var(--ink);
+}
+
+.slider::-moz-range-thumb {
+  width: var(--knob);
+  height: var(--knob);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--ink) 0 18%, var(--hi) 22%);
+  box-shadow: 0 2px 0 var(--press);
+}
+
+/* Marks under a slider, like the house proof line. --at is 0 to 1. */
+.slider-scale {
+  position: relative;
+  height: 1.5rem;
+}
+
+.slider-mark {
+  position: absolute;
+  top: 0;
+  left: calc(var(--knob) / 2 + var(--at) * (100% - var(--knob)));
+  transform: translateX(-50%);
+  padding-top: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* A little tick up to the track. */
+.slider-mark::before {
+  content: '';
+  position: absolute;
+  top: -0.2rem;
+  left: 50%;
+  width: 2px;
+  height: 0.5rem;
+  background: var(--ink);
 }
 
 .gauge-frame,
@@ -958,21 +1232,87 @@ a.button {
   display: flex;
   gap: 0.75rem;
   align-items: flex-start;
+  justify-content: space-between;
   min-height: 44px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.card__heading + .check {
+  margin-top: 0.75rem;
+}
+
+.check__words {
+  flex: 1;
+  min-width: 0;
+}
+
+/* An on/off switch: a pill with a knob, and the word On or Off under it. */
+.switch {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 0.1rem;
+}
+
+.switch input {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  width: 3.25rem;
+  height: 1.875rem;
+  margin: 0;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper-sunk);
   cursor: pointer;
 }
 
-.check input {
-  flex: none;
-  width: 1.5rem;
-  height: 1.5rem;
-  margin: 0.15rem 0 0;
-  accent-color: var(--hi);
+.switch input::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper-raised);
 }
 
-.check input:focus-visible {
+.switch input:checked {
+  background: var(--hi);
+}
+
+.switch input:checked::before {
+  left: calc(100% - 1.375rem - 2px);
+  background: radial-gradient(circle, var(--ink) 0 22%, var(--paper-raised) 26%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .switch input,
+  .switch input::before {
+    transition: left 140ms ease, background-color 140ms ease;
+  }
+}
+
+.switch input:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
+}
+
+.switch__word {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.switch__word::before {
+  content: 'Off';
+}
+
+.switch input:checked + .switch__word::before {
+  content: 'On';
 }
 
 /* ---------- Match day ---------- */
@@ -1002,11 +1342,26 @@ a.button {
 }
 
 .call input {
+  -webkit-appearance: none;
+  appearance: none;
   flex: none;
   width: 1.25rem;
   height: 1.25rem;
   margin: 0.15rem 0 0;
-  accent-color: var(--hi);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  cursor: pointer;
+}
+
+/* Chosen: a highlighter bull with an ink centre (and the row gets an ink border). */
+.call input:checked {
+  background: radial-gradient(circle, var(--ink) 0 22%, var(--hi) 26%);
+}
+
+.call input:disabled {
+  border-style: dashed;
+  opacity: 0.5;
 }
 
 .call input:focus-visible {
@@ -1270,6 +1625,60 @@ textarea {
 
 .sheet::backdrop {
   background: rgb(0 0 0 / 0.45);
+}
+
+/* A bottom sheet: pinned to the bottom edge, where a thumb can reach it,
+ * with a little grab bar drawn on top. Used for pickers and questions. */
+.sheet--bottom {
+  width: 100%;
+  max-width: 40rem;
+  max-height: min(80dvh, 40rem);
+  margin: auto auto 0;
+  padding: 1.25rem 1rem calc(1rem + env(safe-area-inset-bottom));
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  box-shadow: 0 -6px 20px -8px rgb(0 0 0 / 0.4);
+}
+
+.sheet--bottom::before {
+  content: '';
+  position: absolute;
+  top: 0.45rem;
+  left: 50%;
+  width: 2.5rem;
+  height: 4px;
+  margin-left: -1.25rem;
+  border-radius: 2px;
+  background: var(--rule);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet--bottom[open] {
+    animation: sheet-up 180ms ease-out;
+  }
+
+  .sheet--bottom[open]::backdrop {
+    animation: sheet-fade 180ms ease-out;
+  }
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(40%); opacity: 0.4; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes sheet-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* A question: the safe answer on the left, the go-ahead on the right. */
+.confirm__buttons {
+  margin-top: 1rem;
+}
+
+.confirm__buttons .button {
+  flex: 1 1 8rem;
 }
 
 .sheet__top {

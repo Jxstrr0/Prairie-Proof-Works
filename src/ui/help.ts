@@ -3,10 +3,11 @@
 //
 // The tour shows once, on a player's first visit; "Take the tour again"
 // in the help dialog replays it. Seen is stored under `ppw.tour` ("1").
-// Both use the browser's own <dialog>, which keeps keyboard focus inside
-// and closes with Escape.
+// Both are sheets (src/ui/sheet.ts): the browser's own <dialog>, which
+// keeps keyboard focus inside and closes with Escape.
 
 import { GLOSSARY, LESSONS, TOUR } from '../data/help';
+import { openDialog } from './sheet';
 
 const TOUR_KEY = 'ppw.tour';
 
@@ -24,18 +25,6 @@ function markTourSeen(): void {
   } catch {
     // Private mode: it may show again next visit.
   }
-}
-
-/** A <dialog> added to the page, removed again when it closes. */
-function openDialog(className: string, html: string, label: string): HTMLDialogElement {
-  const dialog = document.createElement('dialog');
-  dialog.className = `sheet ${className}`;
-  dialog.setAttribute('aria-label', label);
-  dialog.innerHTML = html;
-  document.body.append(dialog);
-  dialog.addEventListener('close', () => dialog.remove());
-  dialog.showModal();
-  return dialog;
 }
 
 /** The first-run tour: one step per screen, with the screen shown behind it. */
