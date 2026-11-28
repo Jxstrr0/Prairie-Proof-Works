@@ -27,12 +27,15 @@ export const TUNING = {
   heat: {
     /** Heat added by one shot from a mid bore (bores scale it by heatPerShot). */
     perShot: 10,
+    /** A heavy, cool-running rifle (cooling 100) takes this share of that heat per shot; cooling 0 takes the first. */
+    perShotWorst: 1.3,
+    perShotBest: 0.55,
     /** Seconds for the heat to halve, for cooling 0 and cooling 100. */
     halfLifeWorstS: 150,
     halfLifeBestS: 40,
     /** Heat where the zero starts to walk, for the worst and best rifle. */
     walkStartWorst: 15,
-    walkStartBest: 70,
+    walkStartBest: 90,
     /** How far the zero walks (mm) per heat point past the walk start, for a floppy rifle. */
     walkMmPerPoint: 0.3,
     /** How much stiffness (at 100) cuts the walk. */
@@ -66,5 +69,19 @@ export const TUNING = {
     lowStat: 45,
     /** Seconds between shots in the grouping test: slow, careful fire. */
     groupingSecondsBetween: 30,
+  },
+
+  /** The heat string: shots in a row until the zero walks off or it jams. */
+  heatString: {
+    /** The most shots in one string. */
+    maxShots: 40,
+    /** The range officer calls the string when a shot's zero has walked this far (mm). */
+    walkLimitMm: 3,
+    /** Paces to pick from, and the shots held for grades A, B, C and D at each. */
+    paces: [
+      { id: 'rapid', name: 'Rapid', seconds: 3, gradeShots: [14, 10, 7, 5] },
+      { id: 'steady', name: 'Steady', seconds: 10, gradeShots: [30, 18, 10, 6] },
+      { id: 'slow', name: 'Slow', seconds: 16, gradeShots: [40, 26, 14, 8] },
+    ],
   },
 } as const;

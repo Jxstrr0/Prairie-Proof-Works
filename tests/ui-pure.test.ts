@@ -4,6 +4,9 @@ import { LAYOUTS, PARTS, SLOTS, getPart } from '../src/data';
 import { starterBuild, type Build } from '../src/sim/rifle';
 import { statChanges } from '../src/ui/build';
 import { describeBuild, drawRifle } from '../src/ui/rifle-drawing';
+import { drawHeatTrace } from '../src/ui/heat-trace';
+import { assembleRifle } from '../src/sim/rifle';
+import { runHeatString } from '../src/sim/heat-string';
 
 describe('rifle drawing', () => {
   it('draws every layout without a broken number', () => {
@@ -44,5 +47,16 @@ describe('part notes', () => {
   it('list a part’s stat changes in words', () => {
     expect(statChanges(getPart('barrel-heavy'))).toBe('+8 accuracy · +10 stiffness · +8 cooling · +4 toughness · −10 handling');
     expect(statChanges(getPart('action-as-built'))).toBe('No stat changes');
+  });
+});
+
+describe('heat trace', () => {
+  it('draws the shots shown, labels its lines, and has no broken numbers', () => {
+    const r = runHeatString(assembleRifle(starterBuild('bolt-medium', 'mid')), 'rapid', 4);
+    const svg = drawHeatTrace(r, 3);
+    expect(svg.match(/class="trace-dot"/g)).toHaveLength(3);
+    expect(svg).toMatch(/walk point/);
+    expect(svg).toMatch(/off the bull/);
+    expect(svg).not.toMatch(/NaN|undefined|Infinity/);
   });
 });

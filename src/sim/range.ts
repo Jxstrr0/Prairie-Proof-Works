@@ -48,7 +48,8 @@ export function heatProfile(rifle: Rifle): HeatProfile {
   const angle = (createStream(hashString(JSON.stringify(rifle.build)), 'walk-dir').next() - 0.5) * (Math.PI * 2) / 3;
 
   return {
-    perShot: h.perShot * rifle.bore.heatPerShot,
+    // More cooling (heavier, fluted barrels) means each shot heats it less.
+    perShot: h.perShot * rifle.bore.heatPerShot * lerp(h.perShotWorst, h.perShotBest, unit(cooling)),
     halfLifeS: lerp(h.halfLifeWorstS, h.halfLifeBestS, unit(cooling)),
     walkStart: lerp(h.walkStartWorst, h.walkStartBest, coolStiff),
     walkMmPerPoint: h.walkMmPerPoint * (1 - h.stiffWalkCut * unit(stiffness)),
