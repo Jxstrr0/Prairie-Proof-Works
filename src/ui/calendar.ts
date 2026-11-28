@@ -20,7 +20,7 @@
 
 import { buzz, play } from '../audio/sound';
 import { SECOND_SHOOTER, SHOOTERS, getMatchType } from '../data/matches';
-import { MONTHS, SEASON, TROPHIES, getTrophy, type SeasonMatch } from '../data/season';
+import { MONTHS, SEASON, TROPHIES, type SeasonMatch } from '../data/season';
 import { getSponsor } from '../data/sponsors';
 import {
   hireShooter,
@@ -45,7 +45,6 @@ import {
   invited,
   trophiesIn,
   type Career,
-  type TrophyWon,
 } from '../sim/career';
 import { cleanSki, matchProblems, matchResult, startMatch, type MatchState } from '../sim/match';
 import { formFor } from '../sim/form';
@@ -61,6 +60,7 @@ import { ordinal, pointsLabel, shopName, type Placing } from '../sim/rivals';
 import { PLAYER_ID } from '../data/rivals';
 import { getCareer, getLive, getWorkshop, loadDraft, setCareer, setLive, stampFor } from './state';
 import { hasVenueView, mountVenueView } from './venue-view';
+import { trophyListHtml } from './trophies';
 
 
 /** A finished match whose results card hasn't been dismissed yet. */
@@ -207,18 +207,6 @@ function showHire(holder: HTMLElement, career: Career): void {
     render(holder);
     holder.querySelector<HTMLElement>('.card__heading')?.focus();
   });
-}
-
-/** Trophies as a list: name, what it's for, and who shot it. */
-export function trophyListHtml(list: readonly TrophyWon[]): string {
-  if (!list.length) return '';
-  return `<ul class="trophies">${list
-    .map((t) => {
-      const trophy = getTrophy(t.id);
-      const shooter = SHOOTERS.find((s) => s.id === t.shooterId);
-      return `<li><strong>${trophy.name}</strong><br><span class="pencil small">${trophy.blurb}${shooter ? ` Shot by ${shooter.name}.` : ''}</span></li>`;
-    })
-    .join('')}</ul>`;
 }
 
 /** "a, b and c" */

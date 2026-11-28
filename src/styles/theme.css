@@ -40,6 +40,13 @@
   --strap: #8a5a2b;
   --rest: #8d8a80;
 
+  /* Trophies (the Standings tab's cabinet). */
+  --trophy-gold: #c99a2e;
+  --trophy-gold-shine: #f1d27a;
+  --trophy-silver: #a9adb1;
+  --trophy-silver-shine: #e6e8ea;
+  --trophy-plinth: #5a3d28;
+
   color-scheme: light;
 }
 
@@ -68,6 +75,13 @@
   --metal-ceramic: #7d8692;
   --strap: #b07a45;
   --rest: #6f6c64;
+
+  /* Trophies (the Standings tab's cabinet). */
+  --trophy-gold: #d9ab3e;
+  --trophy-gold-shine: #f7de92;
+  --trophy-silver: #b9bdc1;
+  --trophy-silver-shine: #eef0f1;
+  --trophy-plinth: #7a5538;
 
   color-scheme: dark;
 }
@@ -98,6 +112,12 @@
     --metal-ceramic: #7d8692;
     --strap: #b07a45;
     --rest: #6f6c64;
+    /* Trophies (the Standings tab's cabinet). */
+    --trophy-gold: #d9ab3e;
+    --trophy-gold-shine: #f7de92;
+    --trophy-silver: #b9bdc1;
+    --trophy-silver-shine: #eef0f1;
+    --trophy-plinth: #7a5538;
 
     color-scheme: dark;
   }

@@ -1,6 +1,6 @@
 // The Standings tab: the builders' points race for this season, the last
-// match's finishing order, the four rival shops, and past Builders of the
-// Year. Also the small finishing-order table the Calendar's results card
+// match's finishing order, your trophy cabinet (trophies.ts), the four
+// rival shops, and past Builders of the Year. Also the small finishing-order table the Calendar's results card
 // and season review reuse.
 
 import { RIVAL_SHOOTERS } from '../data/matches';
@@ -10,6 +10,7 @@ import { seasonOver, seasonStandings, type Career } from '../sim/career';
 import { ordinal, pointsLabel, shopName, type Placing } from '../sim/rivals';
 import { MEDAL_WORD } from './match';
 import { getCareer } from './state';
+import { cabinetHtml } from './trophies';
 
 /** "Prairie Proof Works (you)" for your row, the shop's name otherwise. */
 function nameFor(builderId: string): string {
@@ -72,6 +73,7 @@ export function mountStandings(root: HTMLElement): void {
         ? `<section class="card"><h2 class="card__heading">Last match</h2>${placingsTable(last.placings, lastMatch.name)}</section>`
         : ''
     }
+    ${cabinetHtml(career)}
     <section class="card">
       <h2 class="card__heading">The other shops</h2>
       <ul class="rivals">${RIVALS.map((r) => {
