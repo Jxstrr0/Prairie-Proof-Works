@@ -150,3 +150,25 @@ describe('the Blender range', () => {
     expect(bench.max.y).toBeLessThan(0.86);
   });
 });
+
+describe('the Blender winter venue', () => {
+  it('has the pieces the winter scene and match day use', async () => {
+    const kit = await readKit('winter.glb');
+    for (const name of ['firing-line', 'targets', 'backstop', 'backboard', 'fences', 'trail', 'buildings', 'lights', 'flags', 'woods', 'snowfield']) {
+      expect(kit.has(name), name).toBe(true);
+    }
+  });
+
+  it('keeps the same axes as the range: mats at the origin, target boards 50 m downrange', async () => {
+    const kit = await readKit('winter.glb');
+    const line = new THREE.Box3().setFromObject(kit.get('firing-line')!);
+    expect(line.max.y).toBeLessThan(1.3);
+    expect(line.min.z).toBeLessThan(0);
+    expect(line.max.z).toBeGreaterThan(0);
+    const targets = new THREE.Box3().setFromObject(kit.get('targets')!);
+    expect(targets.getCenter(new THREE.Vector3()).z).toBeCloseTo(-50, 0);
+    // Seven lanes, 2.5 m apart, the middle one at x = 0.
+    expect(targets.min.x).toBeCloseTo(-8.25, 1);
+    expect(targets.max.x).toBeCloseTo(8.25, 1);
+  });
+});

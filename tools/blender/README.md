@@ -1,13 +1,14 @@
 # The Blender models
 
-The rifle parts and the range are modelled by the Python scripts in this
+The rifle parts, the range and the winter venue are modelled by the Python scripts in this
 folder, run in Blender with no window. Nothing here ships in the game:
-only the two `.glb` files the scripts make do, in `public/assets/models/`.
+only the `.glb` files the scripts make do, in `public/assets/models/`.
 
 | Script | Makes | What's in it |
 | --- | --- | --- |
 | `rifle_parts.py` | `rifle-parts.glb` | Every stock, action (one per layout), barrel, muzzle device, sight, scope (and its rings) and support, as separate named pieces. The game puts them together (`src/three/rifle-model.ts`). |
 | `range.py` | `range.glb` | The firing-line shelter, bench, sandbags, proof wall, paper frames and cards, steel plates on stands, berms, the mown lane, wind flags, distance posts, and the farmland beyond. |
+| `winter.py` | `winter.glb` | The Snowfence Nordic Centre: shooting mats, five-circle target boards at 50 m (the piece `targets`), the snow backstop and backboard, slatted snow fences, the ski trail and penalty loop, timing hut, scoreboard, stand, floodlights, wind flags, spruce woods and drifts. |
 | `common.py` | | Shared shape helpers: outlines pushed out into rounded solids, lathe-turned round parts, tubes, straps, bevelled boxes, boolean cuts. |
 
 Everything is made from those simple steps, so there are no outside
@@ -26,12 +27,15 @@ npx gltfpack -i /tmp/rifle-raw.glb -o public/assets/models/rifle-parts.glb -cc -
 
 blender -b -P tools/blender/range.py -- /tmp/range-raw.glb
 npx gltfpack -i /tmp/range-raw.glb -o public/assets/models/range.glb -cc -kn -km -vpf
+
+blender -b -P tools/blender/winter.py -- /tmp/winter-raw.glb
+npx gltfpack -i /tmp/winter-raw.glb -o public/assets/models/winter.glb -cc -kn -km -vpf
 ```
 
 `-kn -km` keep the piece and material names (the game finds parts and
-swaps in theme colours by name). `-vpf` keeps the range's positions
+swaps in theme colours by name). `-vpf` keeps the range's (and the winter venue's) positions
 exact, because it stretches hundreds of metres. Then run `npm run check`:
-the tests open both files and build every rifle from them.
+the tests open the files and build every rifle from them.
 
 ## Rules the game relies on
 
@@ -44,11 +48,16 @@ the tests open both files and build every rifle from them.
   `synthetic`, `metal` (follows the finish), `dark`, `rubber`, `glass`,
   `strap`, `rest`, `paster`. The colours set in Blender are only for
   previews. The range keeps its Blender colours, except `card`, which the
-  game paints with target rings.
+  game paints with target rings. The winter venue keeps its own too; only
+  `lamp` changes, glowing in the dark theme's evening race.
+- **Painted pieces stay apart.** Snow banks, trails and trees are
+  coloured per point. A piece that mixes painted and plain shapes turns
+  the plain ones black, so painted shapes get pieces of their own.
 - **Where pieces sit** is written at the top of `rifle_parts.py`. The
   top of each action (for rear sights) and the stock thickness (for
   slings) are copied in `rifle-model.ts` (`ACTION_TOP`, `STOCK_DEPTH`);
   change both together.
 - **Keep it light for phones.** The whole parts kit is about 63,000
-  triangles (one rifle shows about 10,000) and the range about 17,000.
+  triangles (one rifle shows about 10,000), the range about 17,000 and
+  the winter venue about 20,000.
   The scripts print the counts.

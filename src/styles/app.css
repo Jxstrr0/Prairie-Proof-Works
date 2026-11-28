@@ -1226,6 +1226,11 @@ a.button {
   border: 2px solid var(--ink);
 }
 
+/* The venue picture on the Calendar's next-match card. */
+.venue-view {
+  margin: 0.75rem 0;
+}
+
 /* ---------- Settings ---------- */
 
 .check {

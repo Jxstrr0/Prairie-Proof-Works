@@ -1,5 +1,5 @@
-// Loads the models made in Blender (tools/blender/): the rifle parts kit
-// and the range. Each is one .glb file in public/assets/models/, squeezed
+// Loads the models made in Blender (tools/blender/): the rifle parts kit,
+// the range and the winter venue. Each is one .glb file in public/assets/models/, squeezed
 // small with meshopt compression. They load once and are shared by every
 // 3D view after that.
 //
@@ -15,6 +15,7 @@ export type Kit = Map<string, THREE.Object3D>;
 
 export const RIFLE_PARTS = 'rifle-parts.glb';
 export const RANGE = 'range.glb';
+export const WINTER = 'winter.glb';
 
 /** Reads a .glb file that's already in memory. */
 export function parseKit(data: ArrayBuffer): Promise<Kit> {
