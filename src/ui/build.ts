@@ -190,7 +190,7 @@ export function mountBuild(root: HTMLElement): void {
     if (view) view.show(build);
     else view = mountRifleView($('#b-drawing'), build, 'turntable');
 
-    // Weight and cost meters: a bar plus words, so colour is never the only sign.
+    // Weight and cost meters: a bar plus a state word, so colour is never the only sign.
     // Cost counts only what you'd still have to buy; owned parts are free to fit.
     const money = getCareer().money;
     const shopping = toBuy(build, getCareer().owned);
@@ -286,10 +286,18 @@ export function mountBuild(root: HTMLElement): void {
   wireBuildCode(root);
 }
 
+/**
+ * One weight or budget meter: the words, an LED bar and a state word under it.
+ * Under 75% of the limit is "Room to spare", 75% up to the limit is "Getting
+ * close", and past it is the warning ("Over the limit", "Over budget"). The
+ * bar's colour follows the same three steps, so colour never works alone.
+ */
 function meterHtml(label: string, value: string, share: number, warning: string): string {
   const pct = Math.min(100, Math.round(share * 100));
+  const level = warning ? 'over' : share >= 0.75 ? 'close' : 'ok';
+  const word = warning || (level === 'close' ? 'Getting close' : 'Room to spare');
   return `
     <div class="stat__row"><span>${label}</span><span class="mono">${value}</span></div>
-    <div class="bar ${warning ? 'bar--over' : ''}" aria-hidden="true"><span style="width:${pct}%"></span></div>
-    ${warning ? `<p class="meter__warning">${warning}</p>` : ''}`;
+    <div class="bar bar--${level}" aria-hidden="true"><span style="width:${pct}%"></span></div>
+    <p class="meter__word meter__word--${level}">${word}</p>`;
 }

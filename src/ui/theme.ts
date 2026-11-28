@@ -29,9 +29,9 @@ export function currentTheme(): Theme {
 
 export function applyTheme(theme: Theme): void {
   document.documentElement.dataset.theme = theme;
-  // Tints the phone's own status bar to match.
+  // Tints the phone's own status bar to match the plum top bar (--bar).
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-  if (meta) meta.content = theme === 'dark' ? '#1c1d1a' : '#efe3c4';
+  if (meta) meta.content = theme === 'dark' ? '#3a1d48' : '#2d1638';
   // The 3D views listen for this to repaint the rifle in the new colours.
   document.dispatchEvent(new Event('ppw:theme'));
 }

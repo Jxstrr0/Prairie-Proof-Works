@@ -123,7 +123,7 @@ function seasonList(career: Career): string {
         : '';
     return `<li class="season__row${i === career.next ? ' season__row--next' : ''}">
       <span class="mono small">${dateLabel(m, true)}</span>
-      <span><strong>${m.name}</strong><br><span class="pencil small">${getMatchType(m.type).name} · ${m.range}</span></span>
+      <span><strong>${m.name}</strong><br><span class="pencil small"><span class="type-chip">${getMatchType(m.type).name}</span> ${m.range}</span></span>
       <span class="small">${status}</span>
     </li>`;
   }).join('');

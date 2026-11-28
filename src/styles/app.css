@@ -21,19 +21,9 @@ body {
   line-height: 1.5;
 }
 
-/* Faint ruled lines, like the back of a score book. Pure decoration. */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0 31px,
-    var(--rule) 31px 32px
-  );
-  opacity: 0.35;
-  z-index: -1;
+/* Links are coral (underlined, so they don't rely on colour). */
+a {
+  color: var(--coral);
 }
 
 .mono {
@@ -97,15 +87,19 @@ body::before {
   justify-content: space-between;
   gap: 0.75rem;
   padding: calc(0.5rem + env(safe-area-inset-top)) 1rem 0.5rem;
-  background: var(--paper);
-  border-bottom: 2px solid var(--ink);
+  /* The plum score bar, with a coral stripe along its bottom edge. */
+  background: var(--bar);
+  color: var(--on-bar);
+  box-shadow: inset 0 -4px 0 var(--coral);
 }
 
 .wordmark {
   margin: 0;
   font-weight: 800;
-  font-size: 1.125rem;
-  letter-spacing: 0.01em;
+  /* Spaced out like a scoreboard, but kept to one line at 360 px. */
+  font-size: min(1.125rem, 4.7vw);
+  letter-spacing: 0.05em;
+  white-space: nowrap;
   text-transform: uppercase;
 }
 
@@ -132,6 +126,17 @@ body::before {
   cursor: pointer;
 }
 
+/* On the plum top bar the round buttons are see-through. */
+.topbar .icon-button {
+  background: #ffffff14;
+  color: var(--on-bar);
+  border-color: #ffffff40;
+}
+
+.topbar :focus-visible {
+  outline-color: var(--hi);
+}
+
 /* ---------- Screen ---------- */
 
 .screen {
@@ -145,6 +150,8 @@ body::before {
   font-size: clamp(1.75rem, 7vw, 2.25rem);
   font-weight: 800;
   line-height: 1.1;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
 }
 
 .screen__blurb {
@@ -195,18 +202,28 @@ body::before {
   margin: 0 0 1.25rem;
   padding: 1rem;
   background: var(--paper-raised);
-  border: 2px solid var(--ink);
-  border-radius: 4px;
+  border: 0;
+  border-top: 6px solid var(--card-top);
+  border-radius: 14px;
   box-shadow: var(--shadow);
+}
+
+/* In the dark a faint edge keeps cards apart from the page. */
+:root[data-theme='dark'] .card {
+  outline: 1px solid #ffffff12;
 }
 
 .card p {
   margin: 0.5rem 0 0;
 }
 
+/* Card headings read like scoreboard captions: small, coral, all caps. */
 .card__heading {
   margin: 0;
-  font-size: 1rem;
+  font-size: 0.9rem;
+  color: var(--coral);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
 }
 
 /* A glued-on paster label, slightly crooked. */
@@ -220,7 +237,7 @@ body::before {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  transform: rotate(-1.5deg);
+  border-radius: 999px;
 }
 
 /* ---------- Tab bar ---------- */
@@ -231,8 +248,8 @@ body::before {
   right: 0;
   bottom: 0;
   z-index: 5;
-  background: var(--paper-sunk);
-  border-top: 2px solid var(--ink);
+  background: var(--bar);
+  box-shadow: inset 0 4px 0 var(--coral);
   padding-bottom: env(safe-area-inset-bottom);
 }
 
@@ -252,7 +269,7 @@ body::before {
   gap: 0.125rem;
   min-height: 56px;
   padding: 0.4rem 2px 0.35rem;
-  color: var(--pencil);
+  color: var(--on-bar-quiet);
   /* Capped so five labels still fit at 360 px when the phone's text size
    * is turned up (the screens themselves grow with it). */
   font-size: min(0.75rem, 3.3vw);
@@ -273,16 +290,18 @@ body::before {
 }
 
 .tabbar__link[aria-current='page'] {
-  color: var(--ink);
+  color: var(--hi);
 }
 
-/* The current tab's label is marked with the highlighter
- * (dark text on yellow in both themes, so it stays readable). */
+/* The current tab is yellow and underlined, so it shows without colour too. */
 .tabbar__link[aria-current='page'] span {
-  background: var(--hi);
-  color: var(--on-hi);
-  padding: 0 0.3em;
-  border-radius: 2px;
+  text-decoration: underline 3px;
+  text-underline-offset: 4px;
+}
+
+.tabbar :focus-visible {
+  outline-color: var(--hi);
+  outline-offset: -3px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -329,7 +348,7 @@ textarea {
   min-height: 44px;
   padding: 0.5rem 0.625rem;
   border: 2px solid var(--ink);
-  border-radius: 4px;
+  border-radius: 10px;
   background: var(--paper);
   color: var(--ink);
   font: inherit;
@@ -364,7 +383,7 @@ textarea {
   min-height: 44px;
   padding: 0.25rem 0.5rem;
   border: 2px solid var(--ink);
-  border-radius: 4px;
+  border-radius: 999px;
   font-weight: 600;
   text-align: center;
   background: var(--paper);
@@ -388,9 +407,9 @@ textarea {
 
 .button {
   min-height: 44px;
-  padding: 0.5rem 1rem;
-  border: 2px solid var(--ink);
-  border-radius: 4px;
+  padding: 0.5rem 1.25rem;
+  border: 2px solid var(--hi);
+  border-radius: 999px;
   background: var(--hi);
   color: var(--on-hi);
   font: inherit;
@@ -401,6 +420,7 @@ textarea {
 .button--quiet {
   background: transparent;
   color: var(--ink);
+  border-color: var(--ink);
 }
 
 /* Buttons sit on a hard ink shadow, like a stamp block, and press down
@@ -438,6 +458,7 @@ textarea {
 /* For a step that can't be undone (delete, replace): alarm red, always with the word. */
 .button--alarm {
   background: var(--alarm);
+  border-color: var(--alarm);
   color: var(--paper-raised);
 }
 
@@ -452,7 +473,7 @@ textarea {
   min-height: 48px;
   padding: 0.5rem 0.5rem 0.5rem 0.75rem;
   border: 2px solid var(--ink);
-  border-radius: 4px;
+  border-radius: 10px;
   background: var(--paper);
   box-shadow: inset 0 -3px 0 var(--paper-sunk);
   color: var(--ink);
@@ -512,7 +533,7 @@ textarea {
   min-height: 52px;
   padding: 0.625rem 0.75rem;
   border: 2px solid var(--rule);
-  border-radius: 4px;
+  border-radius: 10px;
   background: var(--paper);
   color: var(--ink);
   font: inherit;
@@ -594,35 +615,74 @@ textarea {
   font-size: 0.9375rem;
 }
 
+/* Bars are LED blocks: a dark track, and a fill cut into blocks by a mask. */
 .bar {
-  height: 0.6rem;
-  border: 1.5px solid var(--ink);
-  border-radius: 2px;
-  background: var(--paper);
+  height: 1rem;
+  padding: 3px;
+  border-radius: 6px;
+  background: var(--led-off);
   overflow: hidden;
 }
 
 .bar span {
   display: block;
   height: 100%;
-  background: var(--ink);
+  border-radius: 3px;
+  /* Stat bars run coral to yellow. */
+  background: linear-gradient(90deg, var(--coral), var(--hi));
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 10px, transparent 10px 13px);
+  mask: repeating-linear-gradient(90deg, #000 0 10px, transparent 10px 13px);
+}
+
+/* The weight and budget meters: bigger, and coloured by how close they are
+ * to the limit. The word under each one says the same thing. */
+.meter .bar {
+  height: 1.3rem;
+}
+
+.bar--ok span {
+  background: var(--ok);
+}
+
+.bar--close span {
+  background: var(--close);
 }
 
 .bar--over span {
-  background: var(--alarm);
+  background: var(--over);
+}
+
+.meter__word {
+  display: inline-block;
+  margin: 0.35rem 0 0;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.meter__word--ok {
+  background: var(--ok);
+  color: var(--on-ok);
+}
+
+.meter__word--close {
+  background: var(--close);
+  color: var(--on-close);
+}
+
+.meter__word--over {
+  background: var(--over);
+  color: var(--on-over);
 }
 
 .meters {
   display: grid;
   gap: 0.75rem;
   margin-top: 0.75rem;
-}
-
-.meter__warning {
-  margin: 0.25rem 0 0;
-  color: var(--alarm);
-  font-weight: 700;
-  font-size: 0.875rem;
 }
 
 .problems {
@@ -754,6 +814,9 @@ a.button {
   margin: 0.75rem 0 0.5rem;
   font-family: var(--font-mono);
   font-weight: 600;
+  color: var(--coral);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .target-frame {
@@ -833,8 +896,9 @@ a.button {
   min-height: 1.5em;
   margin: 0.5rem 0 0;
   text-align: center;
-  font-size: 1.125rem;
+  font-size: 1.5rem;
   font-weight: 700;
+  color: var(--coral);
 }
 
 /* ---------- Report card ---------- */
@@ -852,11 +916,13 @@ a.button {
   place-items: center;
   width: 3.5rem;
   height: 3.5rem;
-  border: 3px solid var(--ink);
-  border-radius: 50%;
+  /* A coral score tile; the letter carries the grade, not the colour. */
+  border: 0;
+  border-radius: 12px;
+  background: var(--coral);
+  color: var(--on-over);
   font-size: 2rem;
   font-weight: 800;
-  transform: rotate(-8deg);
 }
 
 .report__headline {
@@ -1201,7 +1267,7 @@ a.button {
 
 .stage {
   position: relative;
-  border-radius: 4px;
+  border-radius: 10px;
   overflow: hidden;
 }
 
@@ -1375,7 +1441,7 @@ a.button {
   min-height: 44px;
   padding: 0.5rem 0.625rem;
   border: 2px solid var(--rule);
-  border-radius: 4px;
+  border-radius: 10px;
   cursor: pointer;
 }
 
@@ -1534,9 +1600,33 @@ a.button {
 }
 
 /* The next match gets a highlighter mark (and the word "Next"). */
+/* The next match is lit up as a plum block (and says "Next"). */
 .season__row--next {
-  box-shadow: inset 4px 0 0 var(--hi);
-  padding-left: 0.5rem;
+  margin: 0.25rem -0.5rem;
+  padding: 0.6rem 0.5rem;
+  border-radius: 10px;
+  background: var(--bar);
+  color: var(--on-bar);
+}
+
+.season__row--next .pencil {
+  color: var(--on-bar-quiet);
+}
+
+/* Each match type wears a chip with its name in it. */
+.type-chip {
+  display: inline-block;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--paper-sunk);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+
+.season__row--next .type-chip {
+  background: var(--hi);
+  color: var(--on-hi);
 }
 
 .report__purse {
@@ -1713,8 +1803,9 @@ textarea {
   width: min(36rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 3rem);
   padding: 1rem 1.25rem;
-  border: 2px solid var(--ink);
-  border-radius: 6px;
+  border: 0;
+  border-top: 6px solid var(--card-top);
+  border-radius: 14px;
   background: var(--paper-raised);
   color: var(--ink);
   overflow-y: auto;
