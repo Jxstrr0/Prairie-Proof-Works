@@ -1,0 +1,185 @@
+// The career: money in the bank, the parts you own, shop time before the
+// next match, your shooter, and the season's results so far.
+//
+// Money is spent when you buy parts for a build (parts you already own
+// are free to fit again), on range fees, proof shots and entry fees. It
+// comes in from purses. Shop time is spent on range tests; between two
+// matches you get a few shop days, about one per week of the gap.
+//
+// Everything returns a new Career; nothing here changes the one passed in.
+
+import { LAYOUTS, PARTS, SLOTS, STARTING_MONEY } from '../data';
+import type { Medal } from './match';
+import { SEASON, SHOP, type SeasonMatch } from '../data/season';
+import type { Build } from './rifle';
+
+export interface SeasonResult {
+  matchId: string;
+  /** Null for no medal. */
+  medal: Medal;
+  /** "142 of 150, 6 X", or "Skipped". */
+  display: string;
+  fee: number;
+  purse: number;
+  skipped: boolean;
+}
+
+export interface Career {
+  season: number;
+  /** Index in SEASON of the next match; SEASON.length once the season is over. */
+  next: number;
+  money: number;
+  /** Ids of the layouts and parts you own. */
+  owned: string[];
+  /** Shop hours left before the next match. */
+  shopHours: number;
+  /** Your hired shooter, or null before you hire one. */
+  shooterId: string | null;
+  results: SeasonResult[];
+}
+
+/** The cheap starter parts (the first option in each slot) and the break-open layout: yours on day one. */
+export function starterOwned(): string[] {
+  const parts = SLOTS.map((s) => PARTS.find((p) => p.slot === s.id)?.id).filter((id): id is string => Boolean(id));
+  return ['break-open', ...parts];
+}
+
+export function newCareer(): Career {
+  return {
+    season: 1,
+    next: 0,
+    money: STARTING_MONEY,
+    owned: starterOwned(),
+    shopHours: SHOP.daysBeforeOpener * SHOP.hoursPerDay,
+    shooterId: null,
+    results: [],
+  };
+}
+
+export interface Purchase {
+  id: string;
+  name: string;
+  cost: number;
+}
+
+/** What you'd have to buy to build this rifle: the layout and parts you don't own yet. */
+export function toBuy(build: Build, owned: readonly string[]): Purchase[] {
+  const list: Purchase[] = [];
+  const layout = LAYOUTS.find((l) => l.id === build.layout);
+  if (layout && !owned.includes(layout.id)) list.push({ id: layout.id, name: layout.name, cost: layout.cost });
+  for (const slot of SLOTS) {
+    const part = PARTS.find((p) => p.id === build.parts[slot.id]);
+    if (part && !owned.includes(part.id)) list.push({ id: part.id, name: part.name, cost: part.cost });
+  }
+  return list;
+}
+
+export function costToBuy(build: Build, owned: readonly string[]): number {
+  return toBuy(build, owned).reduce((a, p) => a + p.cost, 0);
+}
+
+/** Buys everything this build still needs. Null if there isn't the money. */
+export function buyBuild(career: Career, build: Build): Career | null {
+  const list = toBuy(build, career.owned);
+  const cost = list.reduce((a, p) => a + p.cost, 0);
+  if (cost > career.money) return null;
+  return { ...career, money: career.money - cost, owned: [...career.owned, ...list.map((p) => p.id)] };
+}
+
+/** A part destroyed (a burst barrel): it's gone and must be bought again. */
+export function scrapPart(career: Career, partId: string): Career {
+  return { ...career, owned: career.owned.filter((id) => id !== partId) };
+}
+
+/** Pays for a range test. Null if there isn't the shop time or the money. */
+export function spendOnTest(career: Career, hours: number, fee: number): Career | null {
+  if (hours > career.shopHours || fee > career.money) return null;
+  return { ...career, shopHours: career.shopHours - hours, money: career.money - fee };
+}
+
+export function nextMatch(career: Career): SeasonMatch | null {
+  return SEASON[career.next] ?? null;
+}
+
+export function seasonOver(career: Career): boolean {
+  return career.next >= SEASON.length;
+}
+
+export function hireShooter(career: Career, shooterId: string): Career {
+  return { ...career, shooterId };
+}
+
+/** Day of the season year, counting from 1 April, so January's biathlon comes last. */
+export function seasonDay(m: SeasonMatch): number {
+  const monthDays = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const fromApril = (m.month + 12 - 4) % 12; // April = 0 ... January = 9
+  let days = m.day;
+  for (let i = 0; i < fromApril; i++) days += monthDays[(3 + i) % 12] ?? 30;
+  return days;
+}
+
+/** Shop days between one match and the next: about one per week of the gap. */
+export function shopDaysBetween(a: SeasonMatch, b: SeasonMatch): number {
+  const weeks = Math.round((seasonDay(b) - seasonDay(a)) / 7);
+  return Math.min(SHOP.maxDays, Math.max(SHOP.minDays, weeks));
+}
+
+/** Moves on past the next match, recording what happened, and sets the shop time for the gap. */
+function advance(career: Career, result: SeasonResult): Career {
+  const done = SEASON[career.next];
+  const following = SEASON[career.next + 1];
+  const days = done && following ? shopDaysBetween(done, following) : 0;
+  return {
+    ...career,
+    next: career.next + 1,
+    results: [...career.results, result],
+    shopHours: days * SHOP.hoursPerDay,
+  };
+}
+
+export function canEnter(career: Career): boolean {
+  const m = nextMatch(career);
+  return Boolean(m) && (m?.fee ?? 0) <= career.money;
+}
+
+/** Pays the entry fee for the next match. Null if there isn't the money or the season is over. */
+export function payEntry(career: Career): Career | null {
+  const m = nextMatch(career);
+  if (!m || m.fee > career.money) return null;
+  return { ...career, money: career.money - m.fee };
+}
+
+/** What a medal pays at this match. */
+export function purseFor(m: SeasonMatch, medal: Medal): number {
+  return medal ? Math.round(m.purse * SHOP.medalShare[medal]) : 0;
+}
+
+/** Records the next match's result (entry already paid) and pays out the purse. */
+export function finishMatch(career: Career, medal: Medal, display: string): Career {
+  const m = nextMatch(career);
+  if (!m) return career;
+  const purse = purseFor(m, medal);
+  return advance({ ...career, money: career.money + purse }, { matchId: m.id, medal, display, fee: m.fee, purse, skipped: false });
+}
+
+/** Sits out the next match: no fee, no purse. */
+export function skipMatch(career: Career): Career {
+  const m = nextMatch(career);
+  if (!m) return career;
+  return advance(career, { matchId: m.id, medal: null, display: 'Skipped', fee: 0, purse: 0, skipped: true });
+}
+
+/** Starts the next season: same shop, money and parts, fresh calendar. */
+export function startNextSeason(career: Career): Career {
+  return { ...career, season: career.season + 1, next: 0, results: [], shopHours: SHOP.daysBeforeOpener * SHOP.hoursPerDay };
+}
+
+/** "2 days 5 h", "6 h", "no time" */
+export function shopTimeLabel(hours: number): string {
+  if (hours <= 0) return 'no shop time';
+  const days = Math.floor(hours / SHOP.hoursPerDay);
+  const rest = hours % SHOP.hoursPerDay;
+  const d = days ? `${days} ${days === 1 ? 'day' : 'days'}` : '';
+  const h = rest ? `${rest} h` : '';
+  return [d, h].filter(Boolean).join(' ');
+}

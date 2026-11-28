@@ -19,7 +19,8 @@ import {
 } from '../data';
 import { assembleRifle, buildProblems, dollars, refitBuild, starterBuild, type Build } from '../sim/rifle';
 import { mountRifleView, type RifleView } from './rifle-view';
-import { getWorkshop, loadDraft, saveDraft } from './state';
+import { getCareer, getWorkshop, loadDraft, saveDraft, setCareer } from './state';
+import { buyBuild, toBuy } from '../sim/career';
 
 /** The workshop level's name, for "needs ..." notes on locked choices. */
 function tierName(tier: Tier): string {
@@ -40,8 +41,10 @@ function kg(n: number): string {
 }
 
 export function mountBuild(root: HTMLElement): void {
-  const { tier, money } = getWorkshop();
+  const { tier } = getWorkshop();
   let build: Build = loadDraft();
+  /** A price, or "owned" for something already in the shop. */
+  const price = (id: string, cost: number): string => (getCareer().owned.includes(id) ? 'owned' : dollars(cost));
   let view: RifleView | null = null;
 
   root.insertAdjacentHTML(
@@ -62,7 +65,7 @@ export function mountBuild(root: HTMLElement): void {
         <select id="b-layout">
           ${LAYOUTS.map(
             (l) =>
-              `<option value="${l.id}" ${l.unlockTier > tier ? 'disabled' : ''}>${l.name} · ${dollars(l.cost)}${
+              `<option value="${l.id}" ${l.unlockTier > tier ? 'disabled' : ''}>${l.name} · ${price(l.id, l.cost)}${
                 l.unlockTier > tier ? ` (needs ${tierName(l.unlockTier)})` : ''
               }</option>`,
           ).join('')}
@@ -96,7 +99,7 @@ export function mountBuild(root: HTMLElement): void {
       ).join('')}
     </section>
 
-    <section class="card" aria-live="polite" id="b-status"></section>
+    <section class="card" aria-live="polite" id="b-status" tabindex="-1"></section>
 
     <p><button type="button" class="button button--quiet" id="b-reset">Start over with starter parts</button></p>
     `,
@@ -120,7 +123,7 @@ export function mountBuild(root: HTMLElement): void {
       select.innerHTML = options
         .map(
           (p) =>
-            `<option value="${p.id}" ${p.unlockTier > tier ? 'disabled' : ''}>${p.name} · ${dollars(p.cost)}${
+            `<option value="${p.id}" ${p.unlockTier > tier ? 'disabled' : ''}>${p.name} · ${price(p.id, p.cost)}${
               p.unlockTier > tier ? ` (needs ${tierName(p.unlockTier)})` : ''
             }</option>`,
         )
@@ -159,8 +162,12 @@ export function mountBuild(root: HTMLElement): void {
     else view = mountRifleView($('#b-drawing'), build, 'turntable');
 
     // Weight and cost meters: a bar plus words, so colour is never the only sign.
+    // Cost counts only what you'd still have to buy; owned parts are free to fit.
+    const money = getCareer().money;
+    const shopping = toBuy(build, getCareer().owned);
+    const newCost = shopping.reduce((a, p) => a + p.cost, 0);
     const overWeight = rifle.weightKg > bore.weightLimitKg;
-    const overBudget = rifle.cost > money;
+    const overBudget = newCost > money;
     $('#b-weight').innerHTML = meterHtml(
       'Weight',
       `${kg(rifle.weightKg)} of ${kg(bore.weightLimitKg)}`,
@@ -168,9 +175,9 @@ export function mountBuild(root: HTMLElement): void {
       overWeight ? 'Over the limit' : '',
     );
     $('#b-cost').innerHTML = meterHtml(
-      'Cost',
-      `${dollars(rifle.cost)} of ${dollars(money)}`,
-      rifle.cost / money,
+      'To buy',
+      `${dollars(newCost)} of ${dollars(money)} in the bank`,
+      money > 0 ? newCost / money : newCost > 0 ? 1.1 : 0,
       overBudget ? 'Over budget' : '',
     );
 
@@ -182,12 +189,29 @@ export function mountBuild(root: HTMLElement): void {
       </div>`,
     ).join('');
 
-    const problems = buildProblems(build, tier, money);
+    const problems = buildProblems(build, tier, money, getCareer().owned);
     $('#b-status').innerHTML = problems.length
       ? `<h2 class="card__heading"><span class="paster paster--alarm">Not ready</span></h2><ul class="problems">${problems
           .map((p) => `<li>${p}</li>`)
           .join('')}</ul>`
-      : `<h2 class="card__heading"><span class="paster">Ready</span></h2><p>This rifle can go on the range. <a href="#range">Take it to the range</a>.</p>`;
+      : shopping.length
+        ? `<h2 class="card__heading"><span class="paster">To buy</span></h2>
+           <ul class="problems">${shopping.map((p) => `<li>${p.name}: ${dollars(p.cost)}</li>`).join('')}</ul>
+           <p><button type="button" class="button button--wide" id="b-buy">Buy them for ${dollars(newCost)}</button></p>`
+        : `<h2 class="card__heading"><span class="paster">Ready</span></h2><p>You own every part. <a href="#range">Take it to the range</a>.</p>`;
+    root.querySelector('#b-buy')?.addEventListener('click', () => {
+      const bought = buyBuild(getCareer(), build);
+      if (!bought) return;
+      setCareer(bought);
+      fillSlotOptions();
+      refresh();
+      root.querySelector<HTMLElement>('#b-status')?.focus();
+    });
+    // Layout prices change to "owned" after buying.
+    for (const option of layoutSelect.options) {
+      const l = LAYOUTS.find((x) => x.id === option.value);
+      if (l) option.textContent = `${l.name} · ${price(l.id, l.cost)}${l.unlockTier > tier ? ` (needs ${tierName(l.unlockTier)})` : ''}`;
+    }
 
     saveDraft(build);
   };

@@ -11,7 +11,7 @@
 // The state is a plain object: playStage returns a new one, so a match can
 // be replayed exactly from the same seed and calls.
 
-import { getMatchType, getShooter, type CallId, type MatchType, type MatchTypeId, type StageSpec } from '../data/matches';
+import { getMatchType, getShooter, type CallId, type MatchType, type MatchTypeId, type StageScoring, type StageSpec } from '../data/matches';
 import { TUNING } from '../data/tuning';
 import type { StatId, Tier } from '../data';
 import { coolFor, fireString, heatProfile } from './range';
@@ -30,9 +30,31 @@ export interface MatchShot {
   fired: boolean;
 }
 
+/** One stage's rules: its own if it has them (mixed finals), else the match's. */
+export interface StageRules {
+  scoring: StageScoring;
+  ringScale: number;
+  secondsBetween: number;
+  splitS: number;
+  missPenaltyS: number;
+}
+
+export function stageRules(type: MatchType, spec: StageSpec): StageRules {
+  return {
+    scoring: spec.scoring ?? (type.scoring === 'points' ? 'rings' : type.scoring),
+    ringScale: spec.ringScale ?? type.ringScale ?? 1,
+    secondsBetween: spec.secondsBetween ?? type.secondsBetween,
+    splitS: spec.splitS ?? type.splitS,
+    missPenaltyS: spec.missPenaltyS ?? type.missPenaltyS,
+  };
+}
+
 export interface StageResult {
   index: number;
   spec: StageSpec;
+  rules: StageRules;
+  /** The stage as points out of 100 (used to add up the mixed finals). */
+  outOf100: number;
   call: CallId;
   /** The wind on this stage (km/h) after any lull. */
   windKmh: number;
@@ -86,10 +108,15 @@ export function forecast(state: MatchState, index = state.stages.length): Foreca
   return { windKmh, gust: type.gust, word };
 }
 
-/** The calls open before the next stage. */
+/** The calls open before the next stage. Lulls are for paper and silhouettes, pushing the pace for timed stages. */
 export function availableCalls(state: MatchState): CallId[] {
   const type = matchType(state);
-  return ['steady', ...type.calls.filter((c) => c !== 'rest' || state.restsLeft > 0)];
+  const spec = type.stages[state.stages.length];
+  const timed = spec ? stageRules(type, spec).scoring === 'time' : false;
+  return [
+    'steady',
+    ...type.calls.filter((c) => (c === 'rest' ? state.restsLeft > 0 : c === 'push' ? timed : c === 'lull' ? !timed : true)),
+  ];
 }
 
 /** How skilled this shooter is at this match type, 0 to 1. */
@@ -97,11 +124,11 @@ export function shooterSkill(typeId: MatchTypeId, shooterId: string): number {
   return getShooter(shooterId).bestAt === typeId ? TUNING.match.skillBest : TUNING.match.skillBase;
 }
 
-/** A shooter's time per shot in a timed match. */
-export function splitTime(type: MatchType, rifle: Rifle, call: CallId): number {
+/** A shooter's time per shot on a timed stage, from the stage's base split. */
+export function splitTime(baseSplitS: number, rifle: Rifle, call: CallId): number {
   const m = TUNING.match;
   return (
-    type.splitS *
+    baseSplitS *
     lerp(m.cycleSplit[0], m.cycleSplit[1], unit(rifle.layout.cycle)) *
     lerp(m.handlingSplit[0], m.handlingSplit[1], unit(rifle.stats.handling)) *
     (call === 'push' ? m.pushSplit : 1)
@@ -117,7 +144,8 @@ export function playStage(state: MatchState, call: CallId): MatchState {
   const spec = type.stages[index];
   if (!spec) return state;
   const rifle = state.rifle;
-  const timed = type.scoring === 'time';
+  const rules = stageRules(type, spec);
+  const timed = rules.scoring === 'time';
   const usedCall: CallId = availableCalls(state).includes(call) ? call : 'steady';
 
   // Wind: each 100 m multiplies its push; a lull cuts it.
@@ -129,7 +157,7 @@ export function playStage(state: MatchState, call: CallId): MatchState {
   const startHeat = usedCall === 'rest' ? 0 : state.heat;
   // Holding for a lull: the wait runs the stage clock down, so the shots
   // come quickly once the wind drops, and the barrel heats faster.
-  const split = timed ? splitTime(type, rifle, usedCall) : type.secondsBetween * (usedCall === 'lull' ? m.lullPace : 1);
+  const split = timed ? splitTime(rules.splitS, rifle, usedCall) : rules.secondsBetween * (usedCall === 'lull' ? m.lullPace : 1);
   const toFire = spec.shots;
 
   const string = fireString(rifle, {
@@ -155,7 +183,7 @@ export function playStage(state: MatchState, call: CallId): MatchState {
   const hold = createStream(`${state.seed}|stage-${index}`, 'shooter');
 
   const hole = holeSize(rifle);
-  const ringScale = type.ringScale ?? 1;
+  const ringScale = rules.ringScale;
   const plateR = spec.plateMm ? (spec.plateMm / 2) * (50 / spec.distanceM) : 0;
   const shots: MatchShot[] = [];
   for (let i = 0; i < spec.shots; i++) {
@@ -167,7 +195,7 @@ export function playStage(state: MatchState, call: CallId): MatchState {
     const x = (s.x - meanDrift) * cold + misread + wobble * hold.normal();
     const y = s.y * cold + wobble * hold.normal();
     let score: number;
-    if (type.scoring === 'rings') score = scoreCard([{ x: x / ringScale, y: y / ringScale }], hole / ringScale).total;
+    if (rules.scoring === 'rings') score = scoreCard([{ x: x / ringScale, y: y / ringScale }], hole / ringScale).total;
     else score = Math.hypot(x, y) - hole / 2 <= plateR ? 1 : 0;
     shots.push({ x, y, score, fired: true });
   }
@@ -179,7 +207,7 @@ export function playStage(state: MatchState, call: CallId): MatchState {
   let timeS = 0;
   if (timed) {
     const ski = spec.skiS ? spec.skiS * (1 + m.skiPerKg * Math.max(0, rifle.weightKg - m.skiLightKg)) : 0;
-    timeS = ski + fired * split + (type.scoring === 'time' ? misses * type.missPenaltyS : 0) + (jammed ? m.jamClearS : 0);
+    timeS = ski + fired * split + misses * rules.missPenaltyS + (jammed ? m.jamClearS : 0);
   }
 
   // What was said on the line.
@@ -198,16 +226,28 @@ export function playStage(state: MatchState, call: CallId): MatchState {
     shots,
     points,
     timeS: Math.round(timeS * 10) / 10,
-    misses: type.scoring === 'rings' ? 0 : misses,
+    misses: rules.scoring === 'rings' ? 0 : misses,
+    rules,
+    outOf100: 0,
     jammed,
     lines,
   };
+  result.outOf100 = stagePoints(result);
   return {
     ...state,
     heat: heatAfter,
     restsLeft: state.restsLeft - (usedCall === 'rest' ? 1 : 0),
     stages: [...state.stages, result],
   };
+}
+
+/** A stage as points out of 100: share of rings or plates, or par time against the time taken. */
+export function stagePoints(stage: Pick<StageResult, 'rules' | 'spec' | 'points' | 'timeS'>): number {
+  const { rules, spec } = stage;
+  if (rules.scoring === 'rings') return Math.round((stage.points / (spec.shots * 10)) * 100);
+  if (rules.scoring === 'plates') return Math.round((stage.points / spec.shots) * 100);
+  const par = spec.parS ?? spec.shots * rules.splitS;
+  return stage.timeS > 0 ? Math.round(Math.min(100, (100 * par) / stage.timeS)) : 0;
 }
 
 export type Medal = 'gold' | 'silver' | 'bronze' | null;
@@ -237,6 +277,9 @@ export function matchResult(state: MatchState, tier: Tier, money: number): Match
   } else if (type.scoring === 'plates') {
     total = stages.reduce((a, s) => a + s.points, 0);
     display = `${total} of ${maxShots} plates`;
+  } else if (type.scoring === 'points') {
+    total = stages.reduce((a, s) => a + s.outOf100, 0);
+    display = `${total} of ${type.stages.length * 100} points`;
   } else {
     total = stages.reduce((a, s) => a + s.points, 0);
     const hole = holeSize(state.rifle);
@@ -263,6 +306,9 @@ export function matchResult(state: MatchState, tier: Tier, money: number): Match
   if (type.scoring !== 'rings') {
     const misses = stages.reduce((a, x) => a + x.misses, 0);
     notes.push(misses === 0 ? 'Not one miss. Clean.' : `${misses} ${misses === 1 ? 'miss' : 'misses'}${type.scoring === 'time' ? `, ${misses * type.missPenaltyS} s in penalties` : ''}.`);
+  }
+  if (type.scoring === 'points') {
+    notes.push(stages.map((x) => `${x.spec.name} ${x.outOf100}`).join(' · ') + ' (points out of 100 each).');
   }
   if (shooter.bestAt === type.id) notes.push(`${shooter.name.split(' ')[0]} is at their best in this one.`);
 

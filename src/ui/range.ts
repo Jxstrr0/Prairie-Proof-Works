@@ -13,7 +13,10 @@ import { mountHeatString } from './range-heat';
 import { mountProof } from './range-proof';
 import type { RangeContext } from './range-shared';
 import { mountRifleView, type RifleView } from './rifle-view';
-import { getWorkshop, loadDraft, saveDraft, stampFor } from './state';
+import { getCareer, getWorkshop, loadDraft, saveDraft, setCareer, stampFor } from './state';
+import { scrapPart, shopTimeLabel, spendOnTest, toBuy } from '../sim/career';
+import { dollars } from '../sim/rifle';
+import { getPart } from '../data';
 import { loadLabel, proofKey } from '../sim/proof';
 
 type TestId = 'grouping' | 'heat' | 'proof';
@@ -34,7 +37,11 @@ export function mountRange(root: HTMLElement): void {
   const { tier, money } = getWorkshop();
   let build: Build = loadDraft();
 
-  const problems = buildProblems(build, tier, money);
+  const unpaid = toBuy(build, getCareer().owned);
+  const problems = [
+    ...buildProblems(build, tier, money, getCareer().owned),
+    ...(unpaid.length ? [`Not bought yet: ${unpaid.map((p) => p.name.toLowerCase()).join(', ')}. Buy them on the Build screen.`] : []),
+  ];
   if (problems.length > 0) {
     root.insertAdjacentHTML(
       'beforeend',
@@ -55,6 +62,7 @@ export function mountRange(root: HTMLElement): void {
       <h2 class="card__heading">On the bench</h2>
       <div class="rifle-frame" id="r-rifle"></div>
       <p class="field__note pencil" id="r-rifle-note"></p>
+      <p class="field__note mono small" id="r-shop" aria-live="polite"></p>
       <fieldset class="field segmented" id="r-tests">
         <legend class="field__label">Test</legend>
         ${TESTS.map(
@@ -83,6 +91,8 @@ export function mountRange(root: HTMLElement): void {
     const rifle = assembleRifle(build);
     if (view) view.show(build);
     else view = mountRifleView($('#r-rifle'), build, 'range');
+    const career = getCareer();
+    $('#r-shop').textContent = `Shop time before the next match: ${shopTimeLabel(career.shopHours)} · bank ${dollars(career.money)}`;
     const proved = stampFor(proofKey(rifle));
     $('#r-rifle-note').textContent = `${rifle.layout.name}, ${rifle.bore.name}. Accuracy ${rifle.stats.accuracy}, stiffness ${rifle.stats.stiffness}, cooling ${rifle.stats.cooling}, toughness ${rifle.stats.toughness}. ${proved === null ? 'No house proof yet.' : `House proof at ${loadLabel(proved)}.`}`;
   };
@@ -104,12 +114,36 @@ export function mountRange(root: HTMLElement): void {
     getBuild: () => build,
     fitPart: (slot: SlotId, partId: string) => {
       build = { ...build, parts: { ...build.parts, [slot]: partId } };
+      // A hint's part is bought on the spot (the hint only names parts you can afford).
+      const career = getCareer();
+      const part = getPart(partId);
+      if (!career.owned.includes(partId) && part.cost <= career.money) {
+        setCareer({ ...career, money: career.money - part.cost, owned: [...career.owned, partId] });
+      }
       saveDraft(build);
       showRifle();
       buildListeners.forEach((fn) => fn());
     },
     onBuildChange: (fn: () => void) => {
       buildListeners.push(fn);
+    },
+    pay: (hours: number, fee: number) => {
+      const career = getCareer();
+      if (hours > career.shopHours) return 'Out of shop time: the next match is up. Head to the Calendar.';
+      if (fee > career.money) return `Not enough money for the range fees (${dollars(fee)}).`;
+      const paid = spendOnTest(career, hours, fee);
+      if (!paid) return 'Can’t pay for that test.';
+      setCareer(paid);
+      showRifle();
+      return null;
+    },
+    blocked: () => {
+      const missing = toBuy(build, getCareer().owned);
+      return missing.length ? `Buy a new ${missing.map((p) => p.name.toLowerCase()).join(', ')} on the Build screen first.` : null;
+    },
+    scrap: (partId: string) => {
+      setCareer(scrapPart(getCareer(), partId));
+      showRifle();
     },
     log: (line: string) => {
       log.unshift(line);

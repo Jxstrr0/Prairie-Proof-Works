@@ -1,13 +1,41 @@
-// The Shop screen's own pieces. For now that's the settings card; money,
-// shop days and upgrades arrive with the match calendar (PR 10) and the
-// growing workshop (PR 12).
+// The Shop screen's own pieces: the shop's books (money, shop time, what
+// you own, the next match) and the settings card. Workshop upgrades arrive
+// with the growing workshop (PR 12).
 
+import { SHOOTERS, getMatchType } from '../data/matches';
+import { nextMatch, shopTimeLabel } from '../sim/career';
+import { dollars } from '../sim/rifle';
+import { dateLabel } from './calendar';
 import { isLite, setLite } from './settings';
+import { getCareer } from './state';
+
+/** The shop's books: what's in the bank and what's coming up. */
+function booksHtml(): string {
+  const career = getCareer();
+  const m = nextMatch(career);
+  const shooter = SHOOTERS.find((s) => s.id === career.shooterId);
+  return `<section class="card">
+      <h2 class="card__heading">The books</h2>
+      <dl class="facts">
+        <div><dt>Bank</dt><dd class="mono">${dollars(career.money)}</dd></div>
+        <div><dt>Shop time left</dt><dd>${shopTimeLabel(career.shopHours)}</dd></div>
+        <div><dt>Next match</dt><dd>${m ? `${m.name}, ${dateLabel(m)} (${getMatchType(m.type).name})` : 'Season over'}</dd></div>
+        <div><dt>Shooter</dt><dd>${shooter ? shooter.name : 'Not hired yet'}</dd></div>
+        <div><dt>Season</dt><dd>${career.season}</dd></div>
+      </dl>
+      <p class="small pencil">Range tests take shop time and cost range fees. Shop time resets after each match, about a day per week until the next one.</p>
+      <p class="small"><a href="#calendar">Open the calendar</a></p>
+    </section>`;
+}
 
 export function mountShop(root: HTMLElement): void {
-  root.insertAdjacentHTML(
-    'beforeend',
-    `<section class="card">
+  // Under the target picture, above the version line.
+  const hero = root.querySelector('.hero');
+  const where: InsertPosition = hero ? 'afterend' : 'beforeend';
+  (hero ?? root).insertAdjacentHTML(
+    where,
+    `${booksHtml()}
+    <section class="card">
       <h2 class="card__heading">Settings</h2>
       <label class="check">
         <input type="checkbox" id="s-lite" ${isLite() ? 'checked' : ''}>
