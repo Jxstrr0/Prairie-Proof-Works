@@ -31,6 +31,7 @@ function firstName(shooterId: string): string {
 export function growthNewsText(news: GrowthNews): string {
   const who = firstName(news.shooterId);
   if (news.kind === 'first') return `${who}’s first match for Prairie Proof Works.`;
+  if (news.kind === 'firstMedal') return `${who}’s first medal for the shop.`;
   if (news.kind === 'level') {
     const top = news.level >= TOP ? ' That’s the top level.' : '';
     return `${who} is up to level ${news.level} at ${getMatchType(news.typeId).name.toLowerCase()} (${starsText(news.level)}).${top}`;

@@ -43,6 +43,8 @@ import { matchProblems, matchResult, startMatch, type MatchState } from '../sim/
 import { formFor } from '../sim/form';
 import { growCareer, type GrowthNews } from '../sim/growth';
 import { growthNewsHtml, historyLine, yourShootersHtml } from './shooters';
+import { banterAfterMatch, banterSeasonEnd, storyBeats } from '../sim/story';
+import { banterHtml, beatsHtml } from './story';
 import { proofKey } from '../sim/proof';
 import { assembleRifle, buildProblems, dollars } from '../sim/rifle';
 import { MEDAL_WORD, resultsHtml, showStage } from './match';
@@ -218,7 +220,12 @@ function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
   const problems = entryProblems(career, m);
   const rifle = assembleRifle(loadDraft());
   const sponsor = getSponsor(career.sponsorId);
+  // Sat out the last match? The winner has a word about it.
+  const last = career.results[career.results.length - 1];
+  const lastName = SEASON.find((x) => x.id === last?.matchId)?.name ?? 'the last match';
+  const skippedWord = last?.skipped ? banterHtml(banterAfterMatch(last.placings, `s${career.season}-${last.matchId}`), `After ${lastName}`) : '';
   holder.innerHTML = `
+    ${skippedWord ? `<section class="card">${skippedWord}</section>` : ''}
     <section class="card">
       <p class="small mono">Next match · ${dateLabel(m)}</p>
       <h2 class="card__heading" tabindex="-1">${m.name}</h2>
@@ -310,7 +317,9 @@ function showFinished(holder: HTMLElement, f: Finished): void {
        ${placingsTable(record.placings, 'Finishing order')}`
     : '';
   const sponsorLine = record?.sponsorPay ? ` · ${getSponsor(career.sponsorId)?.name ?? 'Sponsor'}: ${dollars(record.sponsorPay)}` : '';
-  const extra = `${growthNewsHtml(f.news)}${race}<p class="report__purse"><strong>${f.purse ? `Purse: ${dollars(f.purse)}` : 'No purse this time'}</strong>${sponsorLine} · bank ${dollars(career.money)}${
+  // Your shooter's words at a big moment, and a rival's word in the pits.
+  const pits = record ? banterHtml(banterAfterMatch(record.placings, `s${career.season}-${f.match.id}`)) : '';
+  const extra = `${growthNewsHtml(f.news)}${beatsHtml(storyBeats(f.news))}${race}${pits}<p class="report__purse"><strong>${f.purse ? `Purse: ${dollars(f.purse)}` : 'No purse this time'}</strong>${sponsorLine} · bank ${dollars(career.money)}${
     following ? ` · ${shopTimeLabel(career.shopHours)} in the shop before ${following.name}` : ''
   }</p>`;
   // The PA chime, and the crowd for a medal.
@@ -344,6 +353,7 @@ function showReview(holder: HTMLElement, career: Career): void {
     <section class="card">
       <h2 class="card__heading" tabindex="-1">Season ${career.season} is over</h2>
       ${winnerLine}
+      ${banterHtml(banterSeasonEnd(seasonStandings(career), `s${career.season}-end`), 'At the season dinner')}
       <p class="pencil">Entered ${entered.length} of ${SEASON.length} matches: ${count('gold')} gold, ${count('silver')} silver, ${count('bronze')} bronze.</p>
       ${pointsTable(career)}
       <dl class="facts">

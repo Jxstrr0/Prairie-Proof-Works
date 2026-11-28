@@ -16,6 +16,8 @@ import { RIVALS } from '../src/data/rivals';
 import { GLOSSARY, LESSONS, TOUR } from '../src/data/help';
 import { SEASON } from '../src/data/season';
 import { SPONSORS } from '../src/data/sponsors';
+import { TRAITS } from '../src/data/growth';
+import { BANTER, BEATS } from '../src/data/story';
 
 describe('data tables', () => {
   it('pass every check in validate.ts', () => {
@@ -77,6 +79,9 @@ describe('ground rules for names and text', () => {
     ...LESSONS.flatMap((l) => [l.title, ...l.paragraphs]),
     ...GLOSSARY.flatMap((g) => [g.term, g.meaning]),
     ...SPONSORS.flatMap((x) => [x.name, x.blurb]),
+    ...TRAITS.flatMap((t) => [t.name, t.blurb]),
+    ...Object.values(BANTER).flatMap((moments) => Object.values(moments).flat()),
+    ...Object.values(BEATS).flatMap((beats) => Object.values(beats)),
   ];
 
   const banned: [RegExp, string][] = [
