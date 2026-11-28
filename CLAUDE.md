@@ -81,9 +81,14 @@ engineering game:
 - `src/data/`: every tuning number, in tables.
 - `src/ui/`: screens and the phone shell (tabs: Shop, Build, Range,
   Calendar, Standings; `#shop` etc. in the address).
-- `src/styles/theme.css`: every colour as a CSS variable. Light "match
-  book" (manila, black rings, pencil, pasters, highlighter `#FFC629` only
-  for the player's own marks and buttons) and dark "indoor range".
+- `src/styles/theme.css`: every colour as a CSS variable. The
+  "Scoreboard" look (Kelbo, 28 Nov 2026; it replaced "Match book" in
+  1.10): plum top and tab bars (`--bar`) with a coral stripe, coral card
+  headings and calls (`--coral`), rounded cards, LED-block meters, and
+  the target-yellow `#FFC629` (`--hi`) for the player's own marks and
+  buttons. Light is card stock under the plum bars; dark is a plum night
+  match. Targets stay manila paper. Meters change colour by state
+  (`--ok`, `--close`, `--over`) and always show the word too.
   Colour never carries meaning alone; pair it with a word.
 - Fonts: Bricolage Grotesque and Red Hat Mono (OFL), self-hosted through
   the `@fontsource-variable` packages.

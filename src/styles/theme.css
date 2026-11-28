@@ -1,9 +1,11 @@
-/* The "Match book" look: every colour and font in one place.
+/* The "Scoreboard" look: every colour and font in one place.
  *
- * Light (the main look): a manila target card, black ring lines, pencil
- * notes, glued-on pasters, and one target-yellow highlighter (#FFC629)
- * kept for the player's own marks and buttons.
- * Dark ("indoor range"): concrete and cardboard under the lane lights.
+ * Plum score bars top and bottom, coral for headings and calls, and the
+ * target-yellow (#FFC629) for the player's own marks and buttons. Meters
+ * are LED blocks that change colour as a limit gets close, always with a
+ * word ("Room to spare", "Getting close", "Over").
+ * Light: bright card stock under plum bars. Dark: a plum night match.
+ * (It replaced the "Match book" manila look in 1.10.)
  *
  * src/ui/theme.ts sets data-theme on <html>. Before that, the phone's own setting
  * (prefers-color-scheme) picks, so both are handled below.
@@ -14,21 +16,35 @@
   --font-body: 'Bricolage Grotesque Variable', system-ui, sans-serif;
   --font-mono: 'Red Hat Mono Variable', ui-monospace, monospace;
 
-  /* Light: match book */
-  --paper: #efe3c4;          /* manila card, the page background */
-  --paper-raised: #f7efd9;   /* a fresh card laid on top */
-  --paper-sunk: #e2d3ab;     /* the tab bar and wells */
-  --ink: #1b1a17;            /* ring lines and main text */
-  --pencil: #57534a;         /* notes and secondary text */
-  --rule: #1b1a1733;         /* faint ruled lines */
-  --paster: #c9a76b;         /* glued-on paster patches */
-  --on-paster: #1b1a17;
+  /* Light: card stock under the plum score bars */
+  --paper: #f4ede3;          /* the page background */
+  --paper-raised: #fffaf3;   /* cards */
+  --paper-sunk: #e9dfd1;     /* wells and meter tracks */
+  --ink: #26132c;            /* main text (plum-black) */
+  --pencil: #5e4d63;         /* notes and secondary text */
+  --rule: #26132c1f;         /* faint lines */
+  --paster: #2d1638;         /* label chips */
+  --on-paster: #ffc629;
   --hi: #ffc629;             /* the highlighter: player's marks and buttons */
-  --on-hi: #1b1a17;
-  --alarm: #a3231b;          /* bursts and cease-fires, always with a word */
-  --focus: #1b1a17;
-  --shadow: 0 1px 0 #1b1a1722, 0 6px 16px -10px #1b1a1766;
-  --press: #1b1a17;          /* the hard shadow under buttons and knobs */
+  --on-hi: #26132c;
+  --alarm: #b8321f;          /* bursts and cease-fires, always with a word */
+  --focus: #26132c;
+  --shadow: 0 12px 26px -16px #2d163880;
+  --press: #26132c;          /* the hard shadow under buttons and knobs */
+
+  /* Scoreboard parts */
+  --bar: #2d1638;            /* the top bar and tab bar */
+  --on-bar: #fff3df;
+  --on-bar-quiet: #d9c5dd;   /* tab labels that aren't chosen */
+  --coral: #c8432b;          /* headings, calls, the stripe under the bars */
+  --card-top: #2d1638;       /* the thick edge on top of each card */
+  --led-off: #e9dfd1;        /* the empty part of a meter */
+  --ok: #2d1638;             /* meter: room to spare */
+  --on-ok: #fff3df;
+  --close: #e08a00;          /* meter: getting close */
+  --on-close: #26132c;
+  --over: #b8321f;           /* meter: over the limit */
+  --on-over: #ffffff;
 
   /* The rifle drawing */
   --wood: #a8743f;
@@ -50,22 +66,35 @@
   color-scheme: light;
 }
 
-/* Dark: indoor range */
+/* Dark: a plum night match */
 :root[data-theme='dark'] {
-  --paper: #1c1d1a;
-  --paper-raised: #272824;
-  --paper-sunk: #141513;
-  --ink: #ece4cf;
-  --pencil: #b4ad9c;
-  --rule: #ece4cf2e;
-  --paster: #7a6744;
-  --on-paster: #f4ecd6;
+  --paper: #170c1c;
+  --paper-raised: #241429;
+  --paper-sunk: #100813;
+  --ink: #f8ecdb;
+  --pencil: #c6b3c9;
+  --rule: #f8ecdb1c;
+  --paster: #ffc629;
+  --on-paster: #26132c;
   --hi: #ffc629;
-  --on-hi: #1b1a17;
-  --alarm: #ff8a7a;
+  --on-hi: #26132c;
+  --alarm: #ff7c5f;
   --focus: #ffc629;
-  --shadow: 0 1px 0 #00000055, 0 8px 18px -10px #000000aa;
+  --shadow: 0 12px 26px -14px #000000;
   --press: #000000;
+
+  --bar: #3a1d48;
+  --on-bar: #fff3df;
+  --on-bar-quiet: #d9c5dd;
+  --coral: #ff7c5f;
+  --card-top: #ff7c5f;
+  --led-off: #0c060f;
+  --ok: #ffc629;
+  --on-ok: #26132c;
+  --close: #ff9a3d;
+  --on-close: #26132c;
+  --over: #ff7c5f;
+  --on-over: #26132c;
 
   --wood: #b88250;
   --wood-walnut: #8a5a38;
@@ -89,20 +118,33 @@
 /* Before the script runs: follow the phone, unless a theme is already set. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --paper: #1c1d1a;
-    --paper-raised: #272824;
-    --paper-sunk: #141513;
-    --ink: #ece4cf;
-    --pencil: #b4ad9c;
-    --rule: #ece4cf2e;
-    --paster: #7a6744;
-    --on-paster: #f4ecd6;
+    --paper: #170c1c;
+    --paper-raised: #241429;
+    --paper-sunk: #100813;
+    --ink: #f8ecdb;
+    --pencil: #c6b3c9;
+    --rule: #f8ecdb1c;
+    --paster: #ffc629;
+    --on-paster: #26132c;
     --hi: #ffc629;
-    --on-hi: #1b1a17;
-    --alarm: #ff8a7a;
+    --on-hi: #26132c;
+    --alarm: #ff7c5f;
     --focus: #ffc629;
-    --shadow: 0 1px 0 #00000055, 0 8px 18px -10px #000000aa;
+    --shadow: 0 12px 26px -14px #000000;
     --press: #000000;
+
+    --bar: #3a1d48;
+    --on-bar: #fff3df;
+    --on-bar-quiet: #d9c5dd;
+    --coral: #ff7c5f;
+    --card-top: #ff7c5f;
+    --led-off: #0c060f;
+    --ok: #ffc629;
+    --on-ok: #26132c;
+    --close: #ff9a3d;
+    --on-close: #26132c;
+    --over: #ff7c5f;
+    --on-over: #26132c;
 
     --wood: #b88250;
     --wood-walnut: #8a5a38;

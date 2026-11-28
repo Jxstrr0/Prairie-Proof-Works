@@ -93,7 +93,10 @@ shops). This game changes two and keeps one:
 
 ## 6. The look and sound
 
-- **Look: "Match book".** Manila target card, black ring lines, pencil
+- **Look: "Scoreboard"** since 1.10 (Kelbo, 28 Nov 2026): plum bars,
+  coral and canola, rounded cards, LED-block meters with a state word.
+  The original look below was "Match book":
+- **Look (first): "Match book".** Manila target card, black ring lines, pencil
   notes, glued-on pasters, one target-yellow highlighter (`#FFC629`) for
   the player's own marks and buttons. Light first, with a dark "indoor
   range" mode. Traces always pair a colour with a word. Different from
