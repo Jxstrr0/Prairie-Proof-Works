@@ -1,7 +1,7 @@
 {
   "name": "prairie-proof-works",
   "private": true,
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Prairie Proof Works: build a sport rifle, break it on the range, tune it, win the season. A Longlight Interactive game.",
   "type": "module",
   "scripts": {

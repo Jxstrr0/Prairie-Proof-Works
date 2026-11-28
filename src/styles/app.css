@@ -1153,3 +1153,33 @@ a.button {
   padding: 0.5rem 0;
   border-bottom: 1px dashed var(--rule);
 }
+
+/* ---------- Workshop ---------- */
+
+.upgrades {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.upgrade {
+  padding: 0.5rem 0;
+  border-bottom: 1px dashed var(--rule);
+}
+
+.upgrade p {
+  margin: 0.15rem 0;
+}
+
+/* The next upgrade gets the highlighter mark (and the word "Next"). */
+.upgrade--next {
+  box-shadow: inset 4px 0 0 var(--hi);
+  padding-left: 0.5rem;
+}
+
+/* A paster not yet earned: an outline instead of the glued-on fill. */
+.paster--quiet {
+  background: transparent;
+  color: var(--ink);
+  border: 1px dashed var(--ink);
+}

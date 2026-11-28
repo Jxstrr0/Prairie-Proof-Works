@@ -24,6 +24,15 @@ export const TUNING = {
     windMmPerKmh: 1.1,
   },
 
+  /** The extra grouping-test lanes the workshop unlocks. */
+  lanes: {
+    /** The cold chamber at −30: spread grows by up to this share, less with a high weather stat (as on match day). */
+    coldSpread: 0.6,
+    /** The long-range lease: wind across the lane (km/h) and how gusty it is (0 to 1). */
+    windKmh: 20,
+    gust: 0.4,
+  },
+
   heat: {
     /** Heat added by one shot from a mid bore (bores scale it by heatPerShot). */
     perShot: 10,

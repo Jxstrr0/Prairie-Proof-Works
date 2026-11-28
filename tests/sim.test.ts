@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LAYOUTS } from '../src/data';
 import { createStream, hashString } from '../src/sim/random';
 import { assembleRifle, buildProblems, dollars, refitBuild, starterBuild, type Build } from '../src/sim/rifle';
-import { coldSpread, coolFor, fireString, groupSize, heatProfile } from '../src/sim/range';
+import { coldFactor, coldSpread, coolFor, fireString, groupSize, heatProfile } from '../src/sim/range';
 import { PACES, gradeHeatString, heatStringReport, runHeatString } from '../src/sim/heat-string';
 
 /** A well-built mid-bore bolt rifle with match parts. */
@@ -241,5 +241,23 @@ describe('heat string', () => {
     const report = heatStringReport(r, rifle, 0, 2500);
     expect(report.headline).toMatch(/Held \d+ shots?/);
     expect(report.hint).not.toBeNull();
+  });
+});
+
+describe('the workshop lanes', () => {
+  const rifle = assembleRifle(starterBuild('bolt-short', 'mid'));
+  const fire = (opts: { cold?: boolean; windKmh?: number }) => fireString(rifle, { shots: 10, secondsBetween: 60, seed: 'lane', ...opts });
+
+  it('opens the group up at −30, less for a weatherproof rifle', () => {
+    expect(fire({ cold: true }).group).toBeGreaterThan(fire({}).group);
+    const tough = { ...rifle, stats: { ...rifle.stats, weather: 100 } };
+    expect(coldFactor(tough)).toBe(1);
+    expect(coldFactor(rifle)).toBeGreaterThan(1);
+  });
+
+  it('pushes the shots sideways in the wind', () => {
+    const still = fire({}).shots.reduce((a, s) => a + s.x, 0);
+    const windy = fire({ windKmh: 20 }).shots.reduce((a, s) => a + s.x, 0);
+    expect(windy - still).toBeGreaterThan(50);
   });
 });

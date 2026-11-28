@@ -2,7 +2,8 @@
 // the bull or the action jams. Shows the holes walking on the card and the
 // heat trace building shot by shot, then the report card.
 
-import { SHOP } from '../data/season';
+import { UNLOCKS } from '../data';
+import { testHours } from '../sim/career';
 import { PACES, heatStringReport, runHeatString, type PaceId } from '../sim/heat-string';
 import { holeSize } from '../sim/report';
 import { assembleRifle } from '../sim/rifle';
@@ -21,6 +22,11 @@ export function mountHeatString(root: HTMLElement, ctx: RangeContext): void {
     <section class="card">
       <h2 class="card__heading">Heat string</h2>
       <p class="field__note pencil">Shot after shot until the heat walks the zero off the bull or jams the action. The longer it holds, the better.</p>
+      <p class="field__note small">${
+        ctx.tier >= UNLOCKS.heatChamber
+          ? `In the heat chamber: ${testHours('heat', ctx.tier)} h a string.`
+          : `Outside, waiting on the barrel: ${testHours('heat', ctx.tier)} h a string. The heat chamber (Shop) makes it ${testHours('heat', UNLOCKS.heatChamber)} h.`
+      }</p>
       <fieldset class="field segmented" id="h-pace">
         <legend class="field__label">Pace</legend>
         ${PACES.map(
@@ -65,7 +71,7 @@ export function mountHeatString(root: HTMLElement, ctx: RangeContext): void {
     const rifle = assembleRifle(ctx.getBuild());
     const result = runHeatString(rifle, pace, ctx.nextSeed('heat'));
     // Shop time and range fees for every shot fired.
-    const stop = ctx.blocked() ?? ctx.pay(SHOP.testHours.heat, result.string.shots.length * rifle.bore.shotCost);
+    const stop = ctx.blocked() ?? ctx.pay(testHours('heat', ctx.tier), result.string.shots.length * rifle.bore.shotCost);
     if (stop) {
       call.textContent = stop;
       firing = false;

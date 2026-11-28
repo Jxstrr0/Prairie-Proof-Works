@@ -8,7 +8,7 @@
 //
 // Everything returns a new Career; nothing here changes the one passed in.
 
-import { LAYOUTS, PARTS, SLOTS, STARTING_MONEY } from '../data';
+import { LAYOUTS, PARTS, SLOTS, STARTING_MONEY, UNLOCKS, WORKSHOP, type Tier, type WorkshopTier } from '../data';
 import { PLAYER_ID } from '../data/rivals';
 import type { Medal } from './match';
 import { SEASON, SHOP, type SeasonMatch } from '../data/season';
@@ -46,6 +46,8 @@ export interface Career {
   owned: string[];
   /** Shop hours left before the next match. */
   shopHours: number;
+  /** Your workshop level (0 the garage bay ... 5 the machine shop). */
+  tier: Tier;
   /** Your hired shooter, or null before you hire one. */
   shooterId: string | null;
   results: SeasonResult[];
@@ -65,6 +67,7 @@ export function newCareer(): Career {
     money: STARTING_MONEY,
     owned: starterOwned(),
     shopHours: SHOP.daysBeforeOpener * SHOP.hoursPerDay,
+    tier: 0,
     shooterId: null,
     results: [],
     pastSeasons: [],
@@ -101,9 +104,42 @@ export function buyBuild(career: Career, build: Build): Career | null {
   return { ...career, money: career.money - cost, owned: [...career.owned, ...list.map((p) => p.id)] };
 }
 
-/** A part destroyed (a burst barrel): it's gone and must be bought again. */
+/**
+ * A part destroyed (a burst barrel): it's gone and must be bought again.
+ * With the machine shop, a barrel is remade on the spot for part of its
+ * price, if there's the money.
+ */
 export function scrapPart(career: Career, partId: string): Career {
+  const part = PARTS.find((p) => p.id === partId);
+  const remake = part && part.slot === 'barrel' && career.tier >= UNLOCKS.machineShop ? Math.round(part.cost * SHOP.remakeShare) : null;
+  if (remake !== null && remake <= career.money) return { ...career, money: career.money - remake };
   return { ...career, owned: career.owned.filter((id) => id !== partId) };
+}
+
+/** The next workshop upgrade, or null at the machine shop. */
+export function nextUpgrade(career: Career): WorkshopTier | null {
+  return WORKSHOP.find((w) => w.tier === career.tier + 1) ?? null;
+}
+
+/** Builds the next workshop upgrade. Null if there isn't one or there isn't the money. */
+export function buildUpgrade(career: Career): Career | null {
+  const up = nextUpgrade(career);
+  if (!up || up.cost > career.money) return null;
+  return { ...career, tier: up.tier, money: career.money - up.cost };
+}
+
+export type TestId = 'grouping' | 'heat' | 'proof';
+
+/** Shop hours a range test takes at your workshop level. */
+export function testHours(test: TestId, tier: Tier): number {
+  if (test === 'heat' && tier < UNLOCKS.heatChamber) return SHOP.awayHours.heat;
+  if (test === 'proof' && tier < UNLOCKS.proofBench) return SHOP.awayHours.proof;
+  return SHOP.testHours[test];
+}
+
+/** What one proof shot costs: at home with the proof bench, at the club without. */
+export function proofFee(tier: Tier): number {
+  return tier >= UNLOCKS.proofBench ? SHOP.proofFee : SHOP.clubProofFee;
 }
 
 /** Pays for a range test. Null if there isn't the shop time or the money. */

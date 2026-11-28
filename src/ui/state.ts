@@ -24,9 +24,9 @@ export function setCareer(next: Career): void {
   career = next;
 }
 
-/** The workshop level (upgrades arrive in PR 12) and the money in the bank. */
+/** The workshop level and the money in the bank. */
 export function getWorkshop(): Readonly<Workshop> {
-  return { tier: 0, money: career.money };
+  return { tier: career.tier, money: career.money };
 }
 
 /** The first rifle a new player sees on the bench. */

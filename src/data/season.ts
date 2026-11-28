@@ -42,10 +42,15 @@ export const SHOP = {
   daysBeforeOpener: 4,
   minDays: 1,
   maxDays: 4,
-  /** Hours each range test takes. */
-  testHours: { grouping: 1, heat: 2, proof: 1 },
-  /** The proof bench's fee for one proof shot, in $. */
+  /** Hours each range test takes in your own workshop. */
+  testHours: { grouping: 1, heat: 1, proof: 1 },
+  /** Hours they take before you have the heat chamber or proof bench (outside, or at the club). */
+  awayHours: { heat: 3, proof: 3 },
+  /** One proof shot on your own bench, and at the club's, in $. */
   proofFee: 40,
+  clubProofFee: 90,
+  /** With the machine shop, a burst barrel is remade for this share of its price. */
+  remakeShare: 0.5,
   /** Silver and bronze pay this share of the purse. */
   medalShare: { gold: 1, silver: 0.6, bronze: 0.35 },
 } as const;

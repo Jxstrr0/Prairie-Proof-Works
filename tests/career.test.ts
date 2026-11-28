@@ -1,9 +1,13 @@
 // The career: buying parts, shop time, entry fees, purses and the season.
 import { describe, expect, it } from 'vitest';
-import { LAYOUTS, PARTS, STARTING_MONEY } from '../src/data';
+import { LAYOUTS, PARTS, STARTING_MONEY, UNLOCKS, WORKSHOP } from '../src/data';
 import { SEASON, SHOP } from '../src/data/season';
 import {
+  buildUpgrade,
   buyBuild,
+  nextUpgrade,
+  proofFee,
+  testHours,
   costToBuy,
   finishMatch,
   hireShooter,
@@ -138,7 +142,7 @@ describe('career', () => {
     const bought = buyBuild(c, build);
     expect(bought).not.toBeNull();
     if (!bought) return;
-    const proved = spendOnTest(bought, SHOP.testHours.proof, SHOP.proofFee);
+    const proved = spendOnTest(bought, testHours('proof', bought.tier), proofFee(bought.tier));
     expect(proved).not.toBeNull();
     expect(proved && payEntry(proved)).not.toBeNull();
     expect(LAYOUTS.find((l) => l.id === 'bolt-short')).toBeDefined();
@@ -149,5 +153,39 @@ describe('career', () => {
     expect(shopTimeLabel(6)).toBe('6 h');
     expect(shopTimeLabel(8)).toBe('1 day');
     expect(shopTimeLabel(21)).toBe('2 days 5 h');
+  });
+
+  it('builds workshop upgrades in order, if there’s the money', () => {
+    const c = newCareer();
+    expect(c.tier).toBe(0);
+    expect(nextUpgrade(c)?.tier).toBe(1);
+    const up = buildUpgrade(c);
+    expect(up?.tier).toBe(1);
+    expect(up?.money).toBe(c.money - (WORKSHOP[1]?.cost ?? 0));
+    expect(buildUpgrade({ ...c, money: 0 })).toBeNull();
+    const top = { ...c, tier: 5 as const, money: 99999 };
+    expect(nextUpgrade(top)).toBeNull();
+    expect(buildUpgrade(top)).toBeNull();
+    // Each level costs more than the last.
+    for (let i = 2; i < WORKSHOP.length; i++) expect(WORKSHOP[i]?.cost ?? 0).toBeGreaterThan(WORKSHOP[i - 1]?.cost ?? 0);
+  });
+
+  it('makes heat strings and proof shots quicker and cheaper with the right upgrade', () => {
+    expect(testHours('heat', 0)).toBeGreaterThan(testHours('heat', UNLOCKS.heatChamber));
+    expect(testHours('proof', UNLOCKS.heatChamber)).toBeGreaterThan(testHours('proof', UNLOCKS.proofBench));
+    expect(proofFee(0)).toBeGreaterThan(proofFee(UNLOCKS.proofBench));
+    expect(testHours('grouping', 0)).toBe(testHours('grouping', 5));
+  });
+
+  it('remakes a burst barrel for half price with the machine shop', () => {
+    const build = starterBuild('break-open', 'small');
+    const barrel = build.parts.barrel;
+    const price = PARTS.find((p) => p.id === barrel)?.cost ?? 0;
+    const shop = { ...newCareer(), tier: UNLOCKS.machineShop };
+    const after = scrapPart(shop, barrel);
+    expect(after.owned).toContain(barrel);
+    expect(after.money).toBe(shop.money - Math.round(price * SHOP.remakeShare));
+    // No money for the remake: it's scrapped as usual.
+    expect(scrapPart({ ...shop, money: 0 }, barrel).owned).not.toContain(barrel);
   });
 });
