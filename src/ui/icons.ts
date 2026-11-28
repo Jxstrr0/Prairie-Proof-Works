@@ -3,7 +3,7 @@
 
 import type { TabId } from './tabs';
 
-const PATHS: Record<TabId | 'sun' | 'moon', string> = {
+const PATHS: Record<TabId | 'sun' | 'moon' | 'help', string> = {
   // A garage: roof, walls and a roll-up door.
   shop: 'M3 10.5 12 4l9 6.5V20H3z M7 20v-6h10v6 M7 16.5h10',
   // A wrench.
@@ -17,6 +17,8 @@ const PATHS: Record<TabId | 'sun' | 'moon', string> = {
   standings: 'M9 8h6v12H9z M3 13h6v7H3z M15 11h6v9h-6z',
   // Sun (switch to light).
   sun: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 2.5v2 M12 19.5v2 M2.5 12h2 M19.5 12h2 M5.3 5.3l1.4 1.4 M17.3 17.3l1.4 1.4 M5.3 18.7l1.4-1.4 M17.3 6.7l1.4-1.4',
+  // A question mark (help).
+  help: 'M9.2 9a2.9 2.9 0 1 1 4.1 2.6c-.8.4-1.3 1.1-1.3 2v.6 M12 17.6v.2',
   // Moon (switch to dark).
   moon: 'M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z',
 };
