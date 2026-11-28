@@ -24,7 +24,7 @@ You can edit most things right in the GitHub app or website.
 | A name in the game | `docs/NAMES.md` first, then the code |
 | How tests behave (group sizes, heat, proof loads, grades) | `src/data/tuning.ts` |
 | The 3D rifle, range and sky | `src/three/` (see its README) |
-| Match types, medal lines and shooters | `src/data/matches.ts` |
+| Match types, medal lines, shooters and the second shooter (fee, when it opens) | `src/data/matches.ts` |
 | Season dates, entry fees, purses and shop time | `src/data/season.ts` |
 | Rival shops, how strong they are, points per place | `src/data/rivals.ts` |
 | Sponsors, what they pay and what they want first | `src/data/sponsors.ts` |

@@ -249,6 +249,20 @@ export const SHOOTERS: readonly Shooter[] = [
   { id: 'priya', name: 'Priya Bains', bestAt: 'silhouette', line: 'Methodical; counts every plate out loud.' },
 ];
 
+/**
+ * The second shooter: hired later in a career for a signing fee. With two
+ * on the books you pick who goes on the line for each match, so the right
+ * specialist can shoot it. Both stay on from season to season.
+ */
+export const SECOND_SHOOTER = {
+  /** Paid once, to hire them. */
+  signingFee: 500,
+  /** Opens from this season on... */
+  fromSeason: 2,
+  /** ...or sooner, with this many medals this season. */
+  medals: 3,
+} as const;
+
 export function getMatchType(id: MatchTypeId): MatchType {
   const t = MATCH_TYPES.find((m) => m.id === id);
   if (!t) throw new Error(`Unknown match type: ${id}`);
