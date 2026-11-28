@@ -78,10 +78,13 @@ describe('career', () => {
     expect(spendOnTest({ ...c, money: 10 }, 1, 30)).toBeNull();
   });
 
-  it('lists the season in date order, with the winter biathlon last', () => {
+  it('lists the season in date order: the winter biathlon, then the championship last', () => {
     const days = SEASON.map(seasonDay);
     expect([...days].sort((a, b) => a - b)).toEqual(days);
-    expect(SEASON[SEASON.length - 1]?.type).toBe('biathlon');
+    expect(SEASON[SEASON.length - 2]?.type).toBe('biathlon');
+    expect(SEASON[SEASON.length - 1]?.type).toBe('championship');
+    // Only the championship is by invitation.
+    expect(SEASON.filter((m) => m.invite).map((m) => m.id)).toEqual([SEASON[SEASON.length - 1]?.id]);
     expect(new Set(SEASON.map((m) => m.id)).size).toBe(SEASON.length);
     for (const m of SEASON) expect(m.purse).toBeGreaterThan(m.fee * 4);
   });

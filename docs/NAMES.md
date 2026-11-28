@@ -72,7 +72,7 @@ range.
 | **Windrow Range** | Long, open and windy. The long-range lease you unlock later is here. |
 | **Old Brickyard Range** | Steel plates in a dug-out pit. Silhouettes and speed steel. |
 | **Rail Spur Rifle Club** | A grain-elevator backdrop and a dusty lever-match stage. |
-| **Snowfence Nordic Centre** | Ski trails and a 50 m range. Winter biathlon only. |
+| **Snowfence Nordic Centre** | Ski trails, snow fences, floodlights and a 50 m range. The winter biathlon and the championship. |
 
 ### Matches
 
@@ -89,6 +89,19 @@ range.
 | September | **Crosswind Classic** | Long range | Windrow Range |
 | October | **First Frost Finals** | Mixed (a stage of each summer type) | Sightline Gun Club |
 | January | **Snowfence Biathlon** | Biathlon | Snowfence Nordic Centre |
+| February | **Hoarfrost Championship** (by invitation) | Championship (a stage of each kind, in the cold) | Snowfence Nordic Centre |
+
+### The championship
+
+**Proposed 28 Nov 2026, waiting for Kelbo's OK** (picked as the recommended
+option on his decision card; easy to swap).
+
+| Name | What it is |
+| --- | --- |
+| **Hoarfrost Championship** | The season-ending match in late February at the Snowfence Nordic Centre, under the floodlights. By invitation: the top three shops in the points race. |
+| **The Hoarfrost Cup** | The championship winner's trophy. |
+| **Finalist's Plate** | For the rest of the championship podium. |
+| **Cold Barrel Award** | For a clean ski-and-shoot stage at the championship. |
 
 Silhouette plates are plain shapes (circles, squares, diamonds), never
 animals or people.

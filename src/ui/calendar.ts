@@ -7,7 +7,10 @@
 //     in a career a second shooter can be hired here; with two, you pick
 //     who goes on the line for each match.
 //  3. Match day itself (match.ts), then the results card with the purse.
-//  4. When the season is done, a review and "Start the next season".
+//  4. Last of all, the Hoarfrost Championship (by invitation: the top
+//     three shops in the points race). No points, just trophies. If you're
+//     not invited, you watch it from the stand.
+//  5. When the season is done, a review and "Start the next season".
 //
 // After each match the shooter who shot it grows (sim/growth.ts): the
 // results card says when they level up or pick up a trait, and the
@@ -17,7 +20,7 @@
 
 import { buzz, play } from '../audio/sound';
 import { SECOND_SHOOTER, SHOOTERS, getMatchType } from '../data/matches';
-import { MONTHS, SEASON, type SeasonMatch } from '../data/season';
+import { MONTHS, SEASON, TROPHIES, type SeasonMatch } from '../data/season';
 import { getSponsor } from '../data/sponsors';
 import {
   hireShooter,
@@ -38,9 +41,12 @@ import {
   seasonStandings,
   costToBuy,
   sponsorPayFor,
+  championshipField,
+  invited,
+  trophiesIn,
   type Career,
 } from '../sim/career';
-import { matchProblems, matchResult, startMatch, type MatchState } from '../sim/match';
+import { cleanSki, matchProblems, matchResult, startMatch, type MatchState } from '../sim/match';
 import { formFor } from '../sim/form';
 import { growCareer, type GrowthNews } from '../sim/growth';
 import { growthNewsHtml, historyLine, yourShootersHtml } from './shooters';
@@ -54,6 +60,7 @@ import { ordinal, pointsLabel, shopName, type Placing } from '../sim/rivals';
 import { PLAYER_ID } from '../data/rivals';
 import { getCareer, getLive, getWorkshop, loadDraft, setCareer, setLive, stampFor } from './state';
 import { hasVenueView, mountVenueView } from './venue-view';
+import { trophyListHtml } from './trophies';
 
 
 /** A finished match whose results card hasn't been dismissed yet. */
@@ -109,7 +116,7 @@ function seasonList(career: Career): string {
     const result = career.results.find((r) => r.matchId === m.id);
     const status = result
       ? result.skipped
-        ? 'Skipped'
+        ? result.display || 'Skipped'
         : `${placeOf(result.placings)}${result.medal ? `, ${MEDAL_WORD[result.medal].toLowerCase()}` : ''}${result.purse ? `, ${dollars(result.purse)}` : ''}`
       : i === career.next
         ? 'Next'
@@ -202,6 +209,25 @@ function showHire(holder: HTMLElement, career: Career): void {
   });
 }
 
+/** "a, b and c" */
+function andList(items: readonly string[]): string {
+  return items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+/** The championship's invitation: who's in, and whether you are. Empty for other matches. */
+function inviteHtml(career: Career, m: SeasonMatch): string {
+  if (!m.invite) return '';
+  const field = championshipField(career);
+  const yourPlace = seasonStandings(career).find((row) => row.builderId === PLAYER_ID)?.place ?? 5;
+  const names = andList(field.map((id) => (id === PLAYER_ID ? 'you' : shopName(id))));
+  const trophies = andList(TROPHIES.map((t) => t.name.replace(/^The /, 'the ')));
+  return invited(career)
+    ? `<p><span class="paster">Invited</span></p>
+       <p class="pencil">You finished ${ordinal(yourPlace)} in the Grid Road Series, so you’re in. The top ${m.invite} shops shoot it: ${names}. No points, just trophies: ${trophies} (see Help for what each is for).</p>`
+    : `<p><span class="paster paster--alarm">Invitation only</span></p>
+       <p class="pencil">Only the top ${m.invite} shops in the Series points race shoot it, and you finished ${ordinal(yourPlace)}. You’ll watch from the stand while ${names} shoot for the Hoarfrost Cup. Next season, finish in the top ${m.invite}.</p>`;
+}
+
 /** Why the rifle on the bench can't enter this match (empty if it can). */
 function entryProblems(career: Career, m: SeasonMatch): string[] {
   const build = loadDraft();
@@ -219,7 +245,9 @@ function entryProblems(career: Career, m: SeasonMatch): string[] {
 /** Step 2: the next match, and enter or skip. */
 function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
   const type = getMatchType(m.type);
-  const problems = entryProblems(career, m);
+  // Not invited to the championship: nothing to fix, just watch it.
+  const watching = !invited(career);
+  const problems = watching ? [] : entryProblems(career, m);
   const rifle = assembleRifle(loadDraft());
   const sponsor = getSponsor(career.sponsorId);
   // Sat out the last match? The winner has a word about it.
@@ -233,6 +261,14 @@ function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
       <h2 class="card__heading" tabindex="-1">${m.name}</h2>
       <p class="pencil">${type.name} at ${m.range}. ${type.blurb}</p>
       ${hasVenueView(m.range) ? '<div class="venue-view" id="c-venue"></div>' : ''}
+      ${inviteHtml(career, m)}
+      ${
+        watching
+          ? `<p class="button-row"><button type="button" class="button" id="c-skip">Watch from the stand</button></p>
+    </section>
+    ${yourShootersHtml(career)}
+    ${seasonList(career)}`
+          : `
       <dl class="facts">
         <div><dt>Entry fee</dt><dd class="mono">${dollars(m.fee)}</dd></div>
         <div><dt>Gold pays</dt><dd class="mono">${dollars(purseFor(m, 'gold'))}</dd></div>
@@ -258,7 +294,8 @@ function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
     </section>
     ${secondShooterHtml(career)}
     ${yourShootersHtml(career)}
-    ${seasonList(career)}`;
+    ${seasonList(career)}`
+      }`;
 
   const venue = holder.querySelector<HTMLElement>('#c-venue');
   if (venue) mountVenueView(venue, m.range, loadDraft());
@@ -303,7 +340,8 @@ function playLive(holder: HTMLElement, m: SeasonMatch, state: MatchState): void 
       const result = matchResult(done, tier, money);
       const purse = purseFor(m, result.medal);
       // Pay out and place everyone, then the shooter grows from the match.
-      const paid = finishMatch(getCareer(), { medal: result.medal, display: result.display, total: result.total });
+      // (At the championship, trophies too: who shot it, and whether the ski stage was clean.)
+      const paid = finishMatch(getCareer(), { medal: result.medal, display: result.display, total: result.total }, done.shooterId, cleanSki(done));
       const grown = growCareer(paid, done, result.medal);
       setCareer(grown.career);
       setLive(null);
@@ -319,9 +357,15 @@ function showFinished(holder: HTMLElement, f: Finished): void {
   const following = nextMatch(career);
   const record = career.results.find((r) => r.matchId === f.match.id);
   const mine = record?.placings.find((p) => p.builderId === PLAYER_ID);
+  // The championship scores no points: it hands out trophies instead.
+  const won = f.match.invite ? trophiesIn(career, career.season) : [];
   const race = record && mine
-    ? `<p class="report__purse"><strong>${ordinal(mine.place)} of ${record.placings.length}</strong> · +${pointsLabel(mine.points)} in the builders’ race</p>
-       ${placingsTable(record.placings, 'Finishing order')}`
+    ? f.match.invite
+      ? `<p class="report__purse"><strong>${ordinal(mine.place)} of ${record.placings.length}</strong> at the championship</p>
+         ${won.length ? `<p class="report__headline">${won.some((t) => t.id === 'cup') ? 'Champions! Gord’s voice cracks on the PA.' : 'Silverware for the shop.'}</p>${trophyListHtml(won)}` : ''}
+         ${placingsTable(record.placings, 'Finishing order')}`
+      : `<p class="report__purse"><strong>${ordinal(mine.place)} of ${record.placings.length}</strong> · +${pointsLabel(mine.points)} in the builders’ race</p>
+         ${placingsTable(record.placings, 'Finishing order')}`
     : '';
   const sponsorLine = record?.sponsorPay ? ` · ${getSponsor(career.sponsorId)?.name ?? 'Sponsor'}: ${dollars(record.sponsorPay)}` : '';
   // Your shooter's words at a big moment, and a rival's word in the pits.
@@ -343,6 +387,17 @@ function showFinished(holder: HTMLElement, f: Finished): void {
   });
 }
 
+/** How the championship went, for the season review: who won, and your trophies. */
+function championshipLine(career: Career): string {
+  const result = career.results.find((r) => SEASON.find((m) => m.id === r.matchId)?.invite);
+  if (!result) return '';
+  const champ = SEASON.find((m) => m.id === result.matchId);
+  const winner = result.placings[0];
+  const yours = trophiesIn(career, career.season);
+  const who = winner ? (winner.builderId === PLAYER_ID ? 'you' : shopName(winner.builderId)) : 'nobody';
+  return `<p class="pencil">${champ?.name ?? 'The championship'}: won by ${who}.${yours.length ? ' Your trophies this season:' : ''}</p>${trophyListHtml(yours)}`;
+}
+
 /** Step 4: the season is over. Medals, money, and on to the next one. */
 function showReview(holder: HTMLElement, career: Career): void {
   const entered = career.results.filter((r) => !r.skipped);
@@ -360,6 +415,7 @@ function showReview(holder: HTMLElement, career: Career): void {
     <section class="card">
       <h2 class="card__heading" tabindex="-1">Season ${career.season} is over</h2>
       ${winnerLine}
+      ${championshipLine(career)}
       ${banterHtml(banterSeasonEnd(seasonStandings(career), `s${career.season}-end`), 'At the season dinner')}
       <p class="pencil">Entered ${entered.length} of ${SEASON.length} matches: ${count('gold')} gold, ${count('silver')} silver, ${count('bronze')} bronze.</p>
       ${pointsTable(career)}

@@ -189,7 +189,8 @@ export function playStage(state: MatchState, call: CallId): MatchState {
   if (spec.skiS && posture === 'standing') wobble *= 1 + (m.heartStanding - 1) * coldTrait;
   if (usedCall === 'push') wobble *= 1 + (m.pushWobble - 1) * traitEffect(form, 'pushWobble');
   if (spec.plateMm) wobble *= traitEffect(form, 'plateWobble');
-  if (type.id === 'mixed') wobble *= traitEffect(form, 'finalsWobble');
+  // Big-match nerve: the season finals and the championship.
+  if (type.id === 'mixed' || type.id === 'championship') wobble *= traitEffect(form, 'finalsWobble');
   const cold = type.cold ? 1 + m.coldSpread * (1 - unit(rifle.stats.weather)) * coldTrait : 1;
   // They hold off for the average wind, and misjudge a share of it.
   const meanDrift = windHere * TUNING.group.windMmPerKmh * rifle.bore.windDrift;
@@ -333,6 +334,12 @@ export function matchResult(state: MatchState, tier: Tier, money: number): Match
   else if (type.scoring === 'time' || type.stages.some((x) => x.posture === 'standing')) stat = 'handling';
   const hint = medal === 'gold' ? null : suggestPart(state.rifle, stat, tier, money);
   return { total, display, medal, headline, notes, hint };
+}
+
+/** True if every ski-and-shoot stage was shot clean: no misses, no jams (the championship's Cold Barrel Award). False with none. */
+export function cleanSki(state: MatchState): boolean {
+  const ski = state.stages.filter((x) => x.spec.skiS);
+  return ski.length > 0 && ski.every((x) => x.misses === 0 && !x.jammed);
 }
 
 /** Why this rifle can't enter this match, in plain words. Empty means it can. */

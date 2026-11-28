@@ -126,6 +126,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   { term: 'Bedding', meaning: 'How the action sits in the stock. Good bedding helps accuracy and stiffness.' },
   { term: 'Bore class', meaning: 'Small bore, Mid bore or Long range. It sets the weight limit, heat per shot, wind drift and kick. Game classes, not real sizes.' },
   { term: 'Builder of the Year', meaning: 'The shop with the most points at the end of the season.' },
+  { term: 'Championship', meaning: 'The Hoarfrost Championship, in February at the Snowfence Nordic Centre, closes the season. Only the top three shops in the points race are invited. Five stages, one of each kind, all in the cold. No points, just trophies: the Hoarfrost Cup for the winner, a Finalist’s Plate for the rest of the podium, and the Cold Barrel Award for a clean ski-and-shoot stage.' },
   { term: 'Cease fire', meaning: 'The range officer’s call to stop shooting. Everyone unloads and steps back.' },
   { term: 'Cooling', meaning: 'How quickly the barrel sheds heat between shots.' },
   { term: 'Entry fee', meaning: 'What it costs to enter a match. Skipping is free.' },

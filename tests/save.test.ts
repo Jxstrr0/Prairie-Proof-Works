@@ -1,6 +1,7 @@
 // Save codes, build codes and backup files: round trips, and broken or
 // edited input never gets into the game.
 import { describe, expect, it } from 'vitest';
+import { SEASON } from '../src/data/season';
 import {
   BUILD_PREFIX,
   SAVE_PREFIX,
@@ -78,7 +79,7 @@ describe('save codes', () => {
       shooterId: 'someone',
       results: [{ matchId: 'nope' }, { matchId: 'thaw-opener', medal: 'platinum', placings: [{ builderId: 'you', place: 1 }] }],
     });
-    expect(career?.next).toBe(11);
+    expect(career?.next).toBe(SEASON.length);
     expect(career?.money).toBe(newCareer().money);
     expect(career?.owned).toEqual(['bolt-short']);
     expect(career?.tier).toBe(0);
@@ -86,8 +87,14 @@ describe('save codes', () => {
     expect(career?.results).toHaveLength(1);
     expect(career?.results[0]?.medal).toBeNull();
     expect(career?.pastSeasons).toEqual([]);
-    // Older saves have no second shooter.
+    // Older saves have no second shooter, and no trophies.
     expect(career?.secondShooterId).toBeNull();
+    expect(career?.trophies).toEqual([]);
+  });
+
+  it('keep known trophies and drop made-up ones', () => {
+    const career = cleanCareer({ trophies: [{ id: 'cup', season: 2, shooterId: 'jo' }, { id: 'golden-goose', season: 1 }, 'cup'] });
+    expect(career?.trophies).toEqual([{ id: 'cup', season: 2, shooterId: 'jo' }]);
   });
 
   it('keep a second shooter, but never the same one twice or a made-up one', () => {
