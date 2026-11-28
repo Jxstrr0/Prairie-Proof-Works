@@ -285,3 +285,263 @@ body::before {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- Forms ---------- */
+
+.field {
+  display: block;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.field__label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: 700;
+  font-size: 0.9375rem;
+}
+
+.field__note {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+}
+
+select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.625rem;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem; /* 16px or more stops phones zooming in on tap */
+}
+
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.segmented legend {
+  width: 100%;
+}
+
+.segmented__option {
+  position: relative;
+  flex: 1 1 6rem;
+}
+
+.segmented__option input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+}
+
+.segmented__option span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0.25rem 0.5rem;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  font-weight: 600;
+  text-align: center;
+  background: var(--paper);
+}
+
+/* The chosen bore is marked with the highlighter. */
+.segmented__option input:checked + span {
+  background: var(--hi);
+  color: var(--on-hi);
+}
+
+.segmented__option input:disabled + span {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+.segmented__option input:focus-visible + span {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.button {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--hi);
+  color: var(--on-hi);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.button--quiet {
+  background: transparent;
+  color: var(--ink);
+}
+
+/* ---------- Stats and meters ---------- */
+
+.stats {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.stat__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+}
+
+.bar {
+  height: 0.6rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+.bar--over span {
+  background: var(--alarm);
+}
+
+.meters {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.meter__warning {
+  margin: 0.25rem 0 0;
+  color: var(--alarm);
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+
+.problems {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.paster--alarm {
+  background: var(--alarm);
+  color: var(--paper-raised);
+}
+
+/* ---------- The rifle drawing ---------- */
+
+.rifle-frame {
+  /* Ruled like a page in the build book. */
+  background-image: repeating-linear-gradient(to bottom, transparent 0 15px, var(--rule) 15px 16px);
+  border-bottom: 2px solid var(--ink);
+  margin: -0.25rem -0.25rem 0;
+}
+
+.rifle-drawing {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.rifle-drawing * {
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.rifle-wood {
+  fill: var(--wood);
+  stroke: var(--ink);
+  stroke-width: 1.2;
+}
+
+.rifle-wood--walnut {
+  fill: var(--wood-walnut);
+}
+
+.rifle-synthetic {
+  fill: var(--synthetic);
+  stroke: var(--ink);
+  stroke-width: 1.2;
+}
+
+.rifle-chassis {
+  fill: none;
+  stroke: var(--metal-ceramic);
+  stroke-width: 5;
+}
+
+.rifle-metal {
+  fill: var(--metal);
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+
+.rifle-metal--satin {
+  fill: var(--metal-satin);
+}
+
+.rifle-metal--ceramic {
+  fill: var(--metal-ceramic);
+}
+
+.rifle-hole {
+  fill: var(--paper-raised);
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+
+.rifle-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+
+.rifle-line--thick {
+  stroke-width: 3;
+}
+
+.rifle-ring {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+
+.rifle-flute,
+.rifle-cut {
+  fill: none;
+  stroke: var(--paper-raised);
+  stroke-width: 0.9;
+}
+
+.rifle-paster {
+  fill: var(--hi);
+  stroke: var(--ink);
+  stroke-width: 0.8;
+}
+
+.rifle-strap {
+  fill: none;
+  stroke: var(--strap);
+  stroke-width: 3;
+}
+
+.rifle-rest {
+  fill: var(--rest);
+  stroke: var(--ink);
+  stroke-width: 1.2;
+}

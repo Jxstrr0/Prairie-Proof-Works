@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LAYOUTS } from '../src/data';
 import { createStream, hashString } from '../src/sim/random';
-import { assembleRifle, buildProblems, starterBuild, type Build } from '../src/sim/rifle';
+import { assembleRifle, buildProblems, dollars, refitBuild, starterBuild, type Build } from '../src/sim/rifle';
 import { coldSpread, coolFor, fireString, groupSize, heatProfile } from '../src/sim/range';
 
 /** A well-built mid-bore bolt rifle with match parts. */
@@ -181,5 +181,26 @@ describe('barrel heat', () => {
     const b = heatProfile(assembleRifle(matchBuild())).walkDir;
     expect(a).toEqual(b);
     expect(a.y).toBeGreaterThan(0.4); // mostly upward
+  });
+});
+
+describe('budget and refitting', () => {
+  it('flags a build that costs more than the bank holds', () => {
+    expect(buildProblems(starterBuild('break-open', 'small'), 0, 100).join(' ')).toMatch(/Over budget/);
+    expect(buildProblems(starterBuild('break-open', 'small'), 0, 5000)).toEqual([]);
+  });
+
+  it('writes money the same way everywhere', () => {
+    expect(dollars(1250)).toBe('$1,250');
+    expect(dollars(0)).toBe('$0');
+    expect(dollars(-40)).toBe('−$40');
+  });
+
+  it('keeps parts that still fit when the layout changes', () => {
+    const start = starterBuild('straight-pull', 'small');
+    const before: Build = { ...start, parts: { ...start.parts, stock: 'stock-biathlon', barrel: 'barrel-heavy' } };
+    const after = refitBuild(before, 'bolt-short', 'small', 5);
+    expect(after.parts.barrel).toBe('barrel-heavy');
+    expect(after.parts.stock).toBe('stock-hardwood'); // the biathlon stock only fits the straight-pull
   });
 });
