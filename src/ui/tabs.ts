@@ -40,8 +40,7 @@ export const TABS: readonly Tab[] = [
     id: 'calendar',
     label: 'Calendar',
     title: 'Grid Road Series',
-    blurb: 'About ten matches from April to October, plus a winter biathlon.',
-    coming: 'Match dates, entry fees and purses will appear here.',
+    blurb: 'About ten matches from April to October, plus a winter biathlon. Practise any match type here for now.',
   },
   {
     id: 'standings',

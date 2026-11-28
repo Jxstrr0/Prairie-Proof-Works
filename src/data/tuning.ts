@@ -101,4 +101,48 @@ export const TUNING = {
     /** Heaviest load held for grades A, B and C (C is the house standard). Under it is a D; a burst is an F. */
     gradeLoads: [1.45, 1.35, 1.25],
   },
+
+  /**
+   * Match day. Shots are worked out as if on a 50 m card (targets further
+   * out are bigger, so a 50 m-sized miss is a miss at any distance), then
+   * the shooter's own wobble and the wind are added.
+   */
+  match: {
+    /** The shooter's hold wobble (mm on a 50 m card, one standard deviation) for each position. */
+    wobbleMm: { bench: 1.2, prone: 2.4, standing: 16 },
+    /** Shooter skill, 0 to 1: everyone's base, and in the match type they're best at. */
+    skillBase: 0.55,
+    skillBest: 0.85,
+    /** Wobble is cut by this share of the skill. */
+    skillCut: 0.6,
+    /** Prone and standing wobble grow this much with poor handling. */
+    handlingWobble: 0.8,
+    /** Standing straight after skiing: the heart is pounding. */
+    heartStanding: 1.3,
+    /** Each stage's wind is the match's typical wind times something in this range. */
+    windRange: [0.5, 1.5],
+    /** How much each 100 m of distance multiplies the wind's push. */
+    windPer100m: 0.5,
+    /** Shooters hold off for the average wind; this share of it they misjudge (cut by skill). */
+    windReadError: 0.5,
+    /** Seconds between stages, when the barrel cools a little. */
+    resetS: 90,
+    restsPerMatch: 2,
+    /** Holding for a lull leaves this share of the wind, and the shots come this much closer together. */
+    lullWind: 0.35,
+    lullPace: 0.25,
+    /** Pushing the pace: splits shrink to this share, wobble grows by this much. */
+    pushSplit: 0.75,
+    pushWobble: 1.4,
+    /** Split time multipliers: slow to fast cycling, poor to good handling. */
+    cycleSplit: [1.3, 0.75],
+    handlingSplit: [1.15, 0.9],
+    /** Seconds lost clearing a jam in a timed match. */
+    jamClearS: 15,
+    /** In the cold, spread grows by up to this share for a rifle with no weather proofing. */
+    coldSpread: 0.6,
+    /** Ski time grows by this share for each kg over the light rifle weight. */
+    skiPerKg: 0.04,
+    skiLightKg: 4,
+  },
 } as const;

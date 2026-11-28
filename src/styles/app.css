@@ -958,3 +958,112 @@ a.button {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
+
+/* ---------- Match day ---------- */
+
+.calls {
+  display: grid;
+  gap: 0.5rem;
+  border: 0;
+  padding: 0;
+  margin: 0.75rem 0 0;
+}
+
+.call {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  min-height: 44px;
+  padding: 0.5rem 0.625rem;
+  border: 2px solid var(--rule);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.call:has(input:checked) {
+  border-color: var(--ink);
+  background: var(--paper-sunk);
+}
+
+.call input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.15rem 0 0;
+  accent-color: var(--hi);
+}
+
+.call input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.plates {
+  width: min(100%, 22rem);
+  height: auto;
+}
+
+.plate {
+  fill: var(--ink);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+/* A plate knocked down: highlighter, because it's the player's own result. */
+.plate--down {
+  fill: var(--hi);
+}
+
+.plate-stand {
+  fill: none;
+  stroke: var(--pencil);
+  stroke-width: 2;
+}
+
+.plate-word {
+  fill: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.plate-word--miss {
+  fill: var(--alarm);
+}
+
+.results {
+  width: 100%;
+  margin-top: 0.75rem;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.results th,
+.results td {
+  padding: 0.35rem 0.25rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.results tfoot th,
+.results tfoot td {
+  border-bottom: 0;
+  border-top: 2px solid var(--ink);
+  font-weight: 700;
+}
+
+/* The medal, stamped on like the grade (wider, for the word). */
+.medal-stamp {
+  width: auto;
+  min-width: 3.5rem;
+  padding: 0 0.6rem;
+  border-radius: 999px;
+  font-size: 1.125rem;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
