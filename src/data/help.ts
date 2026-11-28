@@ -91,6 +91,14 @@ export const LESSONS: readonly Lesson[] = [
     ],
   },
   {
+    id: 'growth',
+    title: 'Shooters grow',
+    paragraphs: [
+      'Every match a shooter shoots for you counts towards a star at that kind of match, up to five. Each star steadies their hold and their wind reading a little. Open “Your shooters” on the Calendar to see them.',
+      'Shooters also pick up traits from what happens on the line: waiting out lulls, shooting in strong wind, clearing jams, winning medals, seasons with the shop. Each shooter has a signature trait they learn in half the time. The rival shooters grow a little each season too.',
+    ],
+  },
+  {
     id: 'money',
     title: 'Money and shop time',
     paragraphs: [
@@ -131,9 +139,11 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   { term: 'Purse', meaning: 'Prize money. Gold takes the full purse; silver and bronze take a share.' },
   { term: 'Range officer', meaning: 'Runs the line and makes the safety calls. At the proof bench, that’s Marg Halvorsen.' },
   { term: 'Second shooter', meaning: `A second shooter joins from season ${SECOND_SHOOTER.fromSeason}, or sooner after ${SECOND_SHOOTER.medals} medals in a season, for a one-off signing fee. With two, you pick who goes on the line for each match on the Calendar.` },
+  { term: 'Skill stars', meaning: 'A shooter’s level at one kind of match, up to five stars. They come from shooting that kind of match for you, and each one steadies the hold and the wind reading.' },
   { term: 'Shop time', meaning: 'Working hours before the next match. Range tests use it up.' },
   { term: 'Sponsor', meaning: 'A local business that pays a little for every match you enter, and more for a medal. One at a time, signed on the Shop screen to the end of the season. The bigger names want medals first.' },
   { term: 'Stiffness', meaning: 'How little the rifle flexes. Keeps groups tight as it heats and fights the zero walking.' },
+  { term: 'Trait', meaning: 'A knack a shooter picks up from what happens on the line, like Reads the wind or Jam drill. Each helps in one kind of moment. Their signature trait comes in half the time.' },
   { term: 'Toughness', meaning: 'How much the barrel and action can take. It decides what proof load the rifle holds.' },
   { term: 'Weather', meaning: 'How well the rifle copes with cold and wet. Matters at the winter biathlon.' },
   { term: 'Workshop level', meaning: 'Your shop’s size, from the garage bay to the machine shop. Each level unlocks parts and better testing.' },

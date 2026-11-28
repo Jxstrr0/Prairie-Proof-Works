@@ -17,6 +17,8 @@ import { SEASON, SHOP, type SeasonMatch } from '../data/season';
 import { getSponsor, type Sponsor } from '../data/sponsors';
 import type { Build } from './rifle';
 import { raceMatch, standings, type Placing } from './rivals';
+import { formFor, type Growth } from './form';
+import { shooterSkill } from './match';
 
 export interface SeasonResult {
   matchId: string;
@@ -61,6 +63,8 @@ export interface Career {
   sponsorId: string | null;
   results: SeasonResult[];
   pastSeasons: PastSeason[];
+  /** How each shooter who has shot for you has grown: skill levels and traits (sim/growth.ts). */
+  growth: Growth;
 }
 
 /** The cheap starter parts (the first option in each slot) and the break-open layout: yours on day one. */
@@ -82,6 +86,7 @@ export function newCareer(): Career {
     sponsorId: null,
     results: [],
     pastSeasons: [],
+    growth: {},
   };
 }
 
@@ -196,10 +201,15 @@ export function yourShooters(career: Career): Shooter[] {
     .filter((s): s is Shooter => s !== undefined);
 }
 
-/** Who should shoot a match of this type: the one who's best at it, else your first shooter. */
+/**
+ * Who should shoot a match of this type: the one with the most skill at it
+ * (their speciality, levels and traits all count), else your first shooter.
+ */
 export function bestShooterFor(career: Career, type: MatchTypeId): string | null {
   const team = yourShooters(career);
-  return (team.find((s) => s.bestAt === type) ?? team[0])?.id ?? null;
+  const skill = (id: string): number => shooterSkill(type, id, formFor(career.growth, id, type));
+  const best = team.reduce<Shooter | undefined>((a, s) => (!a || skill(s.id) > skill(a.id) ? s : a), undefined);
+  return best?.id ?? null;
 }
 
 /** "best at benchrest", for a shooter list. */

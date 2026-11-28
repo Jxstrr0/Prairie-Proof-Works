@@ -12,6 +12,8 @@ import { BORES, LAYOUTS, PARTS, SLOTS, WORKSHOP, type Tier } from '../data';
 import { MATCH_TYPES, SHOOTERS } from '../data/matches';
 import { SEASON } from '../data/season';
 import { SPONSORS } from '../data/sponsors';
+import { LEVELS, LEVEL_TYPES, TRAITS, type CounterId, type TraitId } from '../data/growth';
+import { NO_FORM, type Form, type Growth, type ShooterRecord } from '../sim/form';
 import { newCareer, type Career, type PastSeason, type SeasonResult } from '../sim/career';
 import type { MatchState, Medal } from '../sim/match';
 import { assembleRifle, type Build } from '../sim/rifle';
@@ -116,6 +118,38 @@ function cleanPast(value: unknown): PastSeason | null {
   return { season: num(value.season, 1), winnerId: String(value.winnerId ?? ''), yourPlace: num(value.yourPlace, 5), yourPoints: num(value.yourPoints, 0) };
 }
 
+const COUNTERS: readonly CounterId[] = ['windy', 'lulls', 'jams', 'timed', 'plates', 'cold', 'medals', 'seasons'];
+const count = (v: unknown): number => Math.max(0, Math.round(num(v, 0)));
+const traitList = (v: unknown): TraitId[] =>
+  Array.isArray(v) ? [...new Set(v.filter((id): id is TraitId => TRAITS.some((t) => t.id === id)))] : [];
+
+/** One shooter's growth: known match types, counters and traits only, no negative counts. */
+function cleanRecord(value: unknown): ShooterRecord {
+  const v = isObject(value) ? value : {};
+  const matches: ShooterRecord['matches'] = {};
+  const counts: ShooterRecord['counts'] = {};
+  const m = isObject(v.matches) ? v.matches : {};
+  const c = isObject(v.counts) ? v.counts : {};
+  for (const type of LEVEL_TYPES) if (count(m[type]) > 0) matches[type] = count(m[type]);
+  for (const id of COUNTERS) if (count(c[id]) > 0) counts[id] = count(c[id]);
+  const seasons = Array.isArray(v.seasons) ? [...new Set(v.seasons.map((s) => count(s)).filter((s) => s > 0))] : [];
+  return { matches, counts, traits: traitList(v.traits), seasons };
+}
+
+/** Every shooter's growth. (Saves from before 1.5 have none: everyone starts fresh.) */
+function cleanGrowth(value: unknown): Growth {
+  if (!isObject(value)) return {};
+  const growth: Growth = {};
+  for (const s of SHOOTERS) if (isObject(value[s.id])) growth[s.id] = cleanRecord(value[s.id]);
+  return growth;
+}
+
+/** A match's shooter form: a level from 0 to 5 and known traits. */
+function cleanForm(value: unknown): Form {
+  if (!isObject(value)) return NO_FORM;
+  return { level: Math.min(LEVELS.matches.length, count(value.level)), traits: traitList(value.traits) };
+}
+
 /** A career with every field checked; anything missing takes the new-career value. */
 export function cleanCareer(value: unknown): Career | null {
   if (!isObject(value)) return null;
@@ -136,6 +170,7 @@ export function cleanCareer(value: unknown): Career | null {
     sponsorId: SPONSORS.some((s) => s.id === value.sponsorId) ? String(value.sponsorId) : null,
     results: Array.isArray(value.results) ? value.results.map(cleanResult).filter((r): r is SeasonResult => r !== null) : [],
     pastSeasons: Array.isArray(value.pastSeasons) ? value.pastSeasons.map(cleanPast).filter((p): p is PastSeason => p !== null) : [],
+    growth: cleanGrowth(value.growth),
   };
 }
 
@@ -159,6 +194,7 @@ function cleanLive(value: unknown, career: Career): SaveData['live'] {
       restsLeft: num(state.restsLeft, 0),
       // Stages already shot are shown as they were; the sim only reads them back.
       stages: state.stages as MatchState['stages'],
+      form: cleanForm(state.form),
     },
   };
 }

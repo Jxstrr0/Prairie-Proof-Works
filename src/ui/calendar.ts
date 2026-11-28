@@ -8,6 +8,10 @@
 //  3. Match day itself (match.ts), then the results card with the purse.
 //  4. When the season is done, a review and "Start the next season".
 //
+// After each match the shooter who shot it grows (sim/growth.ts): the
+// results card says when they level up or pick up a trait, and the
+// "Your shooters" card (shooters.ts) shows their stars and traits.
+//
 // The career lives in state.ts, which the save system writes to the current slot.
 
 import { buzz, play } from '../audio/sound';
@@ -36,6 +40,9 @@ import {
   type Career,
 } from '../sim/career';
 import { matchProblems, matchResult, startMatch, type MatchState } from '../sim/match';
+import { formFor } from '../sim/form';
+import { growCareer, type GrowthNews } from '../sim/growth';
+import { growthNewsHtml, historyLine, yourShootersHtml } from './shooters';
 import { proofKey } from '../sim/proof';
 import { assembleRifle, buildProblems, dollars } from '../sim/rifle';
 import { MEDAL_WORD, resultsHtml, showStage } from './match';
@@ -46,7 +53,15 @@ import { getCareer, getLive, getWorkshop, loadDraft, setCareer, setLive, stampFo
 
 
 /** A finished match whose results card hasn't been dismissed yet. */
-let finished: { match: SeasonMatch; state: MatchState; purse: number } | null = null;
+let finished: Finished | null = null;
+
+interface Finished {
+  match: SeasonMatch;
+  state: MatchState;
+  purse: number;
+  /** Levels and traits the shooter picked up at this match. */
+  news: GrowthNews[];
+}
 
 /** "17 April", or "17 Apr" when short. */
 export function dateLabel(m: SeasonMatch, short = false): string {
@@ -107,14 +122,14 @@ function seasonList(career: Career): string {
   </section>`;
 }
 
-/** Radio buttons for picking a shooter. `name` groups them; `except` leaves one out. */
-function shooterOptions(selected: string | null, name = 'c-shooter', except: string | null = null): string {
+/** Radio buttons for picking a shooter. `name` groups them; `except` leaves one out. Shooters who've shot for you show their record. */
+function shooterOptions(career: Career, selected: string | null, name = 'c-shooter', except: string | null = null): string {
   const list = SHOOTERS.filter((s) => s.id !== except);
   return list
-    .map(
-      (s, i) =>
-        `<label class="call"><input type="radio" name="${name}" value="${s.id}" ${(selected ? s.id === selected : i === 0) ? 'checked' : ''}><span><strong>${s.name}</strong>, ${bestAtLabel(s)}<br><span class="pencil small">${s.line}</span></span></label>`,
-    )
+    .map((s, i) => {
+      const history = historyLine(career, s.id);
+      return `<label class="call"><input type="radio" name="${name}" value="${s.id}" ${(selected ? s.id === selected : i === 0) ? 'checked' : ''}><span><strong>${s.name}</strong>, ${bestAtLabel(s)}<br><span class="pencil small">${s.line}</span>${history ? `<br><span class="small">${history}</span>` : ''}</span></label>`;
+    })
     .join('');
 }
 
@@ -154,7 +169,7 @@ function secondShooterHtml(career: Career): string {
       <p class="pencil">Hire a second shooter for a ${fee} signing fee. Then you pick who goes on the line for each match, so the right one shoots it. Both stay on from season to season.</p>
       <fieldset class="field calls">
         <legend class="field__label">Second shooter</legend>
-        ${shooterOptions(null, 'c-second-pick', career.shooterId)}
+        ${shooterOptions(career, null, 'c-second-pick', career.shooterId)}
       </fieldset>
       ${short ? `<p class="small">The fee is ${fee} and there’s ${dollars(career.money)} in the bank.</p>` : ''}
       <p><button type="button" class="button" id="c-hire-second" ${short ? 'disabled' : ''}>Hire (${fee})</button></p>
@@ -169,7 +184,7 @@ function showHire(holder: HTMLElement, career: Career): void {
       <p class="pencil">Your shooter shoots every match this season. Each is best at one kind of match and fine at the rest. You can change at the start of each season, and hire a second shooter later on.</p>
       <fieldset class="field calls">
         <legend class="field__label">Shooter</legend>
-        ${shooterOptions(career.shooterId)}
+        ${shooterOptions(career, career.shooterId)}
       </fieldset>
       <p><button type="button" class="button button--wide" id="c-hire">Hire</button></p>
     </section>
@@ -232,6 +247,7 @@ function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
       </p>
     </section>
     ${secondShooterHtml(career)}
+    ${yourShootersHtml(career)}
     ${seasonList(career)}`;
 
   holder.querySelector('#c-enter')?.addEventListener('click', () => {
@@ -241,7 +257,9 @@ function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
     const picked = holder.querySelector<HTMLInputElement>('input[name=c-line]:checked')?.value;
     const shooterId = picked && yourShooters(paid).some((s) => s.id === picked) ? picked : paid.shooterId;
     setCareer(paid);
-    const state = startMatch(m.type, assembleRifle(loadDraft()), shooterId, `s${paid.season}-${m.id}-${Date.now()}`);
+    // The shooter brings their levels and traits to the line.
+    const form = formFor(paid.growth, shooterId, m.type);
+    const state = startMatch(m.type, assembleRifle(loadDraft()), shooterId, `s${paid.season}-${m.id}-${Date.now()}`, form);
     setLive({ matchId: m.id, state });
     playLive(holder, m, state);
   });
@@ -270,16 +288,19 @@ function playLive(holder: HTMLElement, m: SeasonMatch, state: MatchState): void 
       const { tier, money } = getWorkshop();
       const result = matchResult(done, tier, money);
       const purse = purseFor(m, result.medal);
-      setCareer(finishMatch(getCareer(), { medal: result.medal, display: result.display, total: result.total }));
+      // Pay out and place everyone, then the shooter grows from the match.
+      const paid = finishMatch(getCareer(), { medal: result.medal, display: result.display, total: result.total });
+      const grown = growCareer(paid, done, result.medal);
+      setCareer(grown.career);
       setLive(null);
-      finished = { match: m, state: done, purse };
+      finished = { match: m, state: done, purse, news: grown.news };
       render(holder);
     },
   });
 }
 
 /** The results card, with the purse and the way back to the calendar. */
-function showFinished(holder: HTMLElement, f: { match: SeasonMatch; state: MatchState; purse: number }): void {
+function showFinished(holder: HTMLElement, f: Finished): void {
   const career = getCareer();
   const following = nextMatch(career);
   const record = career.results.find((r) => r.matchId === f.match.id);
@@ -289,7 +310,7 @@ function showFinished(holder: HTMLElement, f: { match: SeasonMatch; state: Match
        ${placingsTable(record.placings, 'Finishing order')}`
     : '';
   const sponsorLine = record?.sponsorPay ? ` · ${getSponsor(career.sponsorId)?.name ?? 'Sponsor'}: ${dollars(record.sponsorPay)}` : '';
-  const extra = `${race}<p class="report__purse"><strong>${f.purse ? `Purse: ${dollars(f.purse)}` : 'No purse this time'}</strong>${sponsorLine} · bank ${dollars(career.money)}${
+  const extra = `${growthNewsHtml(f.news)}${race}<p class="report__purse"><strong>${f.purse ? `Purse: ${dollars(f.purse)}` : 'No purse this time'}</strong>${sponsorLine} · bank ${dollars(career.money)}${
     following ? ` · ${shopTimeLabel(career.shopHours)} in the shop before ${following.name}` : ''
   }</p>`;
   // The PA chime, and the crowd for a medal.
@@ -333,7 +354,7 @@ function showReview(holder: HTMLElement, career: Career): void {
       </dl>
       <fieldset class="field calls">
         <legend class="field__label">${career.secondShooterId ? 'First shooter for next season' : 'Shooter for next season'}</legend>
-        ${shooterOptions(career.shooterId)}
+        ${shooterOptions(career, career.shooterId)}
       </fieldset>
       ${
         career.secondShooterId
@@ -342,6 +363,7 @@ function showReview(holder: HTMLElement, career: Career): void {
       }
       <p><button type="button" class="button button--wide" id="c-new">Start season ${career.season + 1}</button></p>
     </section>
+    ${yourShootersHtml(career)}
     ${seasonList(career)}`;
   holder.querySelector('#c-new')?.addEventListener('click', () => {
     const picked = holder.querySelector<HTMLInputElement>('input[name=c-shooter]:checked')?.value ?? career.shooterId ?? 'jo';

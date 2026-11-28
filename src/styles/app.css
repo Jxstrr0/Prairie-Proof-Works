@@ -1744,3 +1744,38 @@ textarea {
 .update-bar p {
   margin: 0;
 }
+
+/* ---------- Shooter growth (Calendar) ---------- */
+
+/* Skill stars: drawn in the ink colour; the words beside them carry the meaning. */
+.stars {
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.shooter-card h3 {
+  margin: 0.75rem 0 0.25rem;
+}
+
+.traits {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.traits li + li {
+  margin-top: 0.35rem;
+}
+
+.growth-news .paster {
+  margin-right: 0.25rem;
+}
+
+.shooter-card summary {
+  flex-wrap: wrap;
+  column-gap: 0.4rem;
+}
+
+.shooter-card .stars {
+  font-size: 1.1rem;
+}
