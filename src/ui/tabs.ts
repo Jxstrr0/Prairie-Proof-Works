@@ -35,7 +35,6 @@ export const TABS: readonly Tab[] = [
     label: 'Range',
     title: 'The range',
     blurb: 'Eyes and ears on. Group it on paper, run a heat string, then proof it from behind the wall.',
-    coming: 'Grouping test, heat string and proof bench, one at a time.',
   },
   {
     id: 'calendar',

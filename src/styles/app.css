@@ -545,3 +545,150 @@ select {
   stroke: var(--ink);
   stroke-width: 1.2;
 }
+
+.button--wide {
+  width: 100%;
+}
+
+a.button {
+  display: inline-grid;
+  place-items: center;
+  text-decoration: none;
+}
+
+/* ---------- Range: target card ---------- */
+
+.range-call {
+  margin: 0.75rem 0 0.5rem;
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.target-frame {
+  display: grid;
+  justify-items: center;
+}
+
+.target-card {
+  width: min(100%, 22rem);
+  height: auto;
+}
+
+/* The card itself stays manila in both themes: it's paper on the lane. */
+.card-paper {
+  fill: #efe3c4;
+  stroke: #1b1a17;
+  stroke-width: 0.8;
+}
+
+.card-ring {
+  fill: #efe3c4;
+  stroke: #1b1a17;
+  stroke-width: 0.5;
+}
+
+.card-ring--black {
+  fill: #1b1a17;
+  stroke: #efe3c4;
+}
+
+.card-ring--x {
+  fill: none;
+  stroke: #efe3c4;
+}
+
+.card-num {
+  fill: #1b1a17;
+  font-family: var(--font-mono);
+  font-size: 4.2px;
+  text-anchor: middle;
+}
+
+.card-num--light {
+  fill: #efe3c4;
+}
+
+.card-hole {
+  fill: #5a5446;
+  stroke: #1b1a17;
+  stroke-width: 0.4;
+}
+
+/* The player's own marks are in highlighter yellow. */
+.card-mark {
+  fill: none;
+  stroke: #ffc629;
+  stroke-width: 1.3;
+}
+
+.card-shot-num {
+  fill: #ffc629;
+  stroke: #1b1a17;
+  stroke-width: 0.6;
+  paint-order: stroke;
+  font-family: var(--font-mono);
+  font-size: 5px;
+  font-weight: 700;
+}
+
+.card-group {
+  stroke: #ffc629;
+  stroke-width: 1.6;
+  stroke-dasharray: 3 2;
+}
+
+.range-readout {
+  min-height: 1.5em;
+  margin: 0.5rem 0 0;
+  text-align: center;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+/* ---------- Report card ---------- */
+
+.report__top {
+  display: flex;
+  gap: 0.875rem;
+  align-items: center;
+}
+
+/* The grade, stamped on like a rubber stamp. */
+.grade-stamp {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  font-size: 2rem;
+  font-weight: 800;
+  transform: rotate(-8deg);
+}
+
+.report__headline {
+  margin: 0.25rem 0 0;
+  font-weight: 600;
+}
+
+.report__notes {
+  margin: 0.75rem 0 0;
+  padding-left: 1.25rem;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+}
+
+.report__notes li + li {
+  margin-top: 0.35rem;
+}
+
+.report__hint {
+  margin: 0.75rem 0 0;
+}
+
+.history {
+  margin: 0.5rem 0 0;
+  padding-left: 1.5rem;
+  font-size: 0.9375rem;
+}

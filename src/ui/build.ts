@@ -184,7 +184,7 @@ export function mountBuild(root: HTMLElement): void {
       ? `<h2 class="card__heading"><span class="paster paster--alarm">Not ready</span></h2><ul class="problems">${problems
           .map((p) => `<li>${p}</li>`)
           .join('')}</ul>`
-      : `<h2 class="card__heading"><span class="paster">Ready</span></h2><p>This rifle can go on the range. The range opens in the next update.</p>`;
+      : `<h2 class="card__heading"><span class="paster">Ready</span></h2><p>This rifle can go on the range. <a href="#range">Take it to the range</a>.</p>`;
 
     saveDraft(build);
   };

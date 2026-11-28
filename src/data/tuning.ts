@@ -43,4 +43,28 @@ export const TUNING = {
     /** Fast-cycling actions (cycle 100) jam this share sooner. */
     fastCycleJamCut: 0.3,
   },
+
+  /** The paper target card at the 50 m lane. */
+  card: {
+    /** Width of each scoring ring (mm). Ten rings, so the card is 160 mm across. */
+    ringMm: 8,
+    /** Radius of the X ring inside the 10 (mm), the tie-breaker. */
+    xRingMm: 3,
+    /** Hole size (mm across) for each bore class. */
+    holeMm: { small: 4.5, mid: 6, long: 7.5 },
+  },
+
+  /** The grouping test's report card. */
+  report: {
+    /** Group sizes (mm) for grades A, B, C and D on a 5-shot group. Wider is an F. */
+    gradeMm: [12, 22, 36, 66],
+    /** A 10-shot group gets this much more room for each grade. */
+    tenShotScale: 1.25,
+    /** A zero walk past this (mm) gets a note on the card. */
+    walkNoteMm: 1.5,
+    /** A stat under this gets called out as the weak spot. */
+    lowStat: 45,
+    /** Seconds between shots in the grouping test: slow, careful fire. */
+    groupingSecondsBetween: 30,
+  },
 } as const;
