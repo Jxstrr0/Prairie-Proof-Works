@@ -13,4 +13,10 @@ checks the first three):
 - Failures come from the model (heat, stiffness, proof margin), never a
   plain dice roll.
 
-Empty for now; the shot and heat models arrive in PR 3.
+| File | What's in it |
+| --- | --- |
+| `random.ts` | Seeded random streams. Each part of the sim forks its own named stream. |
+| `rifle.ts` | A build (layout, bore, a part per slot), adding it up into a finished rifle, and what stops a build going on the range (too heavy, locked, doesn't fit). |
+| `range.ts` | Where each shot lands (accuracy, stiffness, heat walk, wind) and barrel heat (builds per shot, halves with rest, jams past the rifle's limit). |
+
+The tuning numbers for `range.ts` are in `src/data/tuning.ts`.

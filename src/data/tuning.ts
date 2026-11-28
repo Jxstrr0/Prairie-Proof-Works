@@ -1,0 +1,46 @@
+// Tuning numbers for the range sim (shot groups and barrel heat). Change
+// these to make the game easier or harder; the tests in tests/sim.test.ts
+// check that the model still behaves sensibly.
+//
+// Units are game units: shot positions are millimetres on the target card
+// at the paper lane; heat is "heat points", 0 being a cold barrel.
+
+export const TUNING = {
+  /** Handling lost per point of bore kick (kick runs 0 to 1). */
+  kickHandling: 10,
+
+  group: {
+    /** Shot spread (one standard deviation, mm) at accuracy 0. */
+    spreadWorst: 22,
+    /** Shot spread (mm) at accuracy 100. */
+    spreadBest: 1.4,
+    /** Bends the accuracy curve: above 1 makes the top end harder to reach. */
+    curve: 1.4,
+    /** A floppy rifle (stiffness 0) spreads this much more than a stiff one (×). */
+    floppyExtra: 0.35,
+    /** Each heat point over the walk start widens the spread by this share. */
+    heatSpreadPerPoint: 0.012,
+    /** Sideways push per km/h of wind (mm), for a mid bore. */
+    windMmPerKmh: 1.1,
+  },
+
+  heat: {
+    /** Heat added by one shot from a mid bore (bores scale it by heatPerShot). */
+    perShot: 10,
+    /** Seconds for the heat to halve, for cooling 0 and cooling 100. */
+    halfLifeWorstS: 150,
+    halfLifeBestS: 40,
+    /** Heat where the zero starts to walk, for the worst and best rifle. */
+    walkStartWorst: 15,
+    walkStartBest: 70,
+    /** How far the zero walks (mm) per heat point past the walk start, for a floppy rifle. */
+    walkMmPerPoint: 0.3,
+    /** How much stiffness (at 100) cuts the walk. */
+    stiffWalkCut: 0.65,
+    /** Heat where the action jams, for the weakest and toughest rifle. */
+    jamWorst: 70,
+    jamBest: 190,
+    /** Fast-cycling actions (cycle 100) jam this share sooner. */
+    fastCycleJamCut: 0.3,
+  },
+} as const;
