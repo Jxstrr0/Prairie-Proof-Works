@@ -2,6 +2,7 @@
 // wind, make your call, watch the shots. The Calendar screen starts a
 // match and shows the results card (with the purse) at the end.
 
+import { buzz, play } from '../audio/sound';
 import { CALLS, SHOOTERS, type CallId } from '../data/matches';
 import {
   availableCalls,
@@ -20,6 +21,16 @@ import { drawPlates } from './plates';
 import { reducedMotion } from './range-shared';
 import { getWorkshop } from './state';
 import { drawTarget } from './target';
+
+/** The sound of one match shot: the report, then a ring off steel or a tick on paper. */
+function shotSound(stage: StageResult, index: number): void {
+  const s = stage.shots[index];
+  if (!s?.fired) return;
+  play('shot');
+  buzz(12);
+  if (stage.rules.scoring === 'rings') play('paper', 0.06);
+  else if (s.score > 0) play('steel', 0.12);
+}
 
 /** Shots appear this far apart (ms) on match day, unless motion is reduced. */
 const SHOT_MS = 260;
@@ -118,6 +129,8 @@ export function showStage(holder: HTMLElement, state: MatchState, hooks: MatchHo
     const total = stage.shots.length;
 
     const done = (): void => {
+      if (reducedMotion()) play('shot');
+      play('whistle', reducedMotion() ? 0.4 : 0.2);
       picture.innerHTML = stagePicture(next, stage, total);
       said.textContent = stage.lines.join(' ');
       readout.textContent = stageScore(next, stage);
@@ -134,6 +147,8 @@ export function showStage(holder: HTMLElement, state: MatchState, hooks: MatchHo
     };
 
     said.textContent = stage.lines[0] ?? 'Commence fire.';
+    // A gust before a windy stage.
+    if (stage.windKmh >= 12) play('wind');
     if (reducedMotion()) {
       done();
       return;
@@ -141,6 +156,7 @@ export function showStage(holder: HTMLElement, state: MatchState, hooks: MatchHo
     let shown = 0;
     const step = (): void => {
       shown += 1;
+      shotSound(stage, shown - 1);
       picture.innerHTML = stagePicture(next, stage, shown);
       readout.textContent = `Shot ${shown} of ${total}`;
       window.setTimeout(shown < total ? step : done, SHOT_MS);

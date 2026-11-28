@@ -1225,3 +1225,8 @@ textarea {
   outline: 3px solid var(--focus, var(--ink));
   outline-offset: 2px;
 }
+
+/* Room between the sound slider block and the next checkbox. */
+.field + .check {
+  margin-top: 0.75rem;
+}

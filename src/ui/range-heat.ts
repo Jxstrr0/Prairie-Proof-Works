@@ -2,6 +2,7 @@
 // the bull or the action jams. Shows the holes walking on the card and the
 // heat trace building shot by shot, then the report card.
 
+import { buzz, play } from '../audio/sound';
 import { UNLOCKS } from '../data';
 import { testHours } from '../sim/career';
 import { PACES, heatStringReport, runHeatString, type PaceId } from '../sim/heat-string';
@@ -86,6 +87,9 @@ export function mountHeatString(root: HTMLElement, ctx: RangeContext): void {
     call.textContent = 'The line is hot. Fire at your pace.';
 
     const finish = (): void => {
+      if (reducedMotion()) play('shot');
+      play('whistle', reducedMotion() ? 0.4 : 0.15);
+      if (result.stop === 'jammed') buzz([40, 60, 40]);
       target.innerHTML = drawTarget(shots, hole, shots.length, false);
       trace.innerHTML = drawHeatTrace(result);
       readout.textContent = `Held ${result.held} ${result.held === 1 ? 'shot' : 'shots'}`;
@@ -110,6 +114,9 @@ export function mountHeatString(root: HTMLElement, ctx: RangeContext): void {
     let shown = 0;
     const step = (): void => {
       shown += 1;
+      play('shot');
+      play('paper', 0.06);
+      buzz(12);
       target.innerHTML = drawTarget(shots, hole, shown, false);
       trace.innerHTML = drawHeatTrace(result, shown);
       readout.textContent = `Shot ${shown} · heat ${Math.round(shots[shown - 1]?.heat ?? 0)}`;

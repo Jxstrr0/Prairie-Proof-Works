@@ -25,6 +25,7 @@ You can edit most things right in the GitHub app or website.
 | Match types, medal lines and shooters | `src/data/matches.ts` |
 | Season dates, entry fees, purses and shop time | `src/data/season.ts` |
 | Rival shops, how strong they are, points per place | `src/data/rivals.ts` |
+| Sounds and buzzes | `src/audio/sound.ts` (each sound is a short recipe) |
 | Saves, save codes and backup files | `src/save/` (see its README) |
 | Workshop upgrade prices and what they do | `src/data/workshop.ts` (test hours and fees in `src/data/season.ts`) |
 

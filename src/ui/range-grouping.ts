@@ -1,6 +1,7 @@
 // The grouping test: 5 or 10 slow, careful shots on paper at the 50 m
 // lane. The holes appear one at a time, then the report card.
 
+import { buzz, play } from '../audio/sound';
 import { UNLOCKS, WORKSHOP } from '../data';
 import { testHours } from '../sim/career';
 import { TUNING } from '../data/tuning';
@@ -135,6 +136,9 @@ export function mountGrouping(root: HTMLElement, ctx: RangeContext): void {
     readout.textContent = '';
 
     const finish = (): void => {
+      // With reduced motion the holes appear at once: one report, then the whistle.
+      if (reducedMotion()) play('shot');
+      play('whistle', reducedMotion() ? 0.4 : 0.15);
       target.innerHTML = drawTarget(result.shots, hole);
       readout.textContent = `Group ${result.group.toFixed(1)} mm`;
       call.textContent = 'Cease fire! The line is safe.';
@@ -156,6 +160,9 @@ export function mountGrouping(root: HTMLElement, ctx: RangeContext): void {
     let shown = 0;
     const step = (): void => {
       shown += 1;
+      play('shot');
+      play('paper', 0.06);
+      buzz(12);
       target.innerHTML = drawTarget(result.shots, hole, shown, false);
       readout.textContent = `Shot ${shown} of ${result.shots.length}`;
       window.setTimeout(shown < result.shots.length ? step : finish, REVEAL_MS);
