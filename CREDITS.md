@@ -52,8 +52,9 @@ for this game in code, so they need no credit.
 
 ## 3D models and skies
 
-*None yet.* The rifles and their parts are built in code from simple
-shapes, so they need no credit.
+*None yet.* The rifles and their parts, the range (bench, roof, wall,
+targets, berms) and the sky are all built in code from simple shapes and
+colour gradients (`src/three/`), so they need no credit.
 
 ## Sounds
 
@@ -61,6 +62,12 @@ shapes, so they need no credit.
 
 ## Code libraries
 
-Built into the game: none yet (three.js, MIT licence, arrives with the 3D).
+Built into the game:
+
+- **three.js** by the three.js authors. Source: <https://github.com/mrdoob/three.js>.
+  Licence: MIT (<https://github.com/mrdoob/three.js/blob/dev/LICENSE>).
+  Draws the 3D rifle and range. Loaded only when a 3D view is shown (not
+  in Lite mode). Changes: none.
+
 Tools used only to build and test it (Vite, Vitest, TypeScript) don't ship
 in the game.

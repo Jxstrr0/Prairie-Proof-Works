@@ -21,6 +21,7 @@ You can edit most things right in the GitHub app or website.
 | Layout and spacing | `src/styles/app.css` |
 | A name in the game | `docs/NAMES.md` first, then the code |
 | How tests behave (group sizes, heat, proof loads, grades) | `src/data/tuning.ts` |
+| The 3D rifle, range and sky | `src/three/` (see its README) |
 
 Every change goes on a branch with a pull request. The **Check** run
 (types, tests, build) must be green before it merges. Merging into `main`

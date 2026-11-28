@@ -20,7 +20,7 @@ interface Shape {
 }
 
 /** Each layout's action length, so a long bolt looks longer than a short one. */
-const ACTION_LENGTH: Record<string, number> = {
+export const ACTION_LENGTH: Record<string, number> = {
   'falling-block': 52,
   'break-open': 46,
   'bolt-short': 56,
@@ -34,7 +34,7 @@ const ACTION_LENGTH: Record<string, number> = {
 };
 
 /** Barrel length and thickness at the breech for each barrel option. */
-const BARREL: Record<string, { length: number; thick: number; taper: number }> = {
+export const BARREL: Record<string, { length: number; thick: number; taper: number }> = {
   'barrel-sporter': { length: 150, thick: 5, taper: 0.7 },
   'barrel-standard': { length: 158, thick: 6.5, taper: 0.75 },
   'barrel-heavy': { length: 162, thick: 9, taper: 0.85 },

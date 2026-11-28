@@ -12,7 +12,7 @@ import { mountGrouping } from './range-grouping';
 import { mountHeatString } from './range-heat';
 import { mountProof } from './range-proof';
 import type { RangeContext } from './range-shared';
-import { drawRifle } from './rifle-drawing';
+import { mountRifleView, type RifleView } from './rifle-view';
 import { getWorkshop, loadDraft, saveDraft, stampFor } from './state';
 import { loadLabel, proofKey } from '../sim/proof';
 
@@ -78,9 +78,11 @@ export function mountRange(root: HTMLElement): void {
     return el;
   };
 
+  let view: RifleView | null = null;
   const showRifle = (): void => {
     const rifle = assembleRifle(build);
-    $('#r-rifle').innerHTML = drawRifle(build);
+    if (view) view.show(build);
+    else view = mountRifleView($('#r-rifle'), build, 'range');
     const proved = stampFor(proofKey(rifle));
     $('#r-rifle-note').textContent = `${rifle.layout.name}, ${rifle.bore.name}. Accuracy ${rifle.stats.accuracy}, stiffness ${rifle.stats.stiffness}, cooling ${rifle.stats.cooling}, toughness ${rifle.stats.toughness}. ${proved === null ? 'No house proof yet.' : `House proof at ${loadLabel(proved)}.`}`;
   };
