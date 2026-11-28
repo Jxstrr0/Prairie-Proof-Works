@@ -40,6 +40,26 @@ export interface Rifle {
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
+/** Money as text, like "$1,250". Fixed formatting, so it's the same on every phone. */
+export function dollars(amount: number): string {
+  const whole = Math.round(amount);
+  const digits = String(Math.abs(whole)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${whole < 0 ? '−' : ''}$${digits}`;
+}
+
+/**
+ * Moves a build to another layout or bore, keeping every part that still
+ * fits and putting the starter part in any slot that doesn't.
+ */
+export function refitBuild(build: Build, layoutId: string, bore: BoreId, tier: Tier): Build {
+  const parts = { ...starterBuild(layoutId, bore).parts };
+  for (const slot of SLOTS) {
+    const part = PARTS.find((p) => p.id === build.parts[slot.id]);
+    if (part && part.slot === slot.id && partFits(part, layoutId, bore, tier)) parts[slot.id] = part.id;
+  }
+  return { layout: layoutId, bore, parts };
+}
+
 /** A new build on a layout and bore, with the starter part (first option) in every slot. */
 export function starterBuild(layoutId: string, bore: BoreId): Build {
   const parts = {} as Record<SlotId, string>;
@@ -78,9 +98,10 @@ export function assembleRifle(build: Build): Rifle {
 
 /**
  * What stops this build from going on the range, in plain words.
- * Empty means it's legal. `tier` is the workshop level.
+ * Empty means it's legal. `tier` is the workshop level; `money`, if given,
+ * is what's in the bank to pay for it.
  */
-export function buildProblems(build: Build, tier: Tier): string[] {
+export function buildProblems(build: Build, tier: Tier, money?: number): string[] {
   const problems: string[] = [];
   const layout = LAYOUTS.find((l) => l.id === build.layout);
   const bore = BORES.find((b) => b.id === build.bore);
@@ -104,6 +125,9 @@ export function buildProblems(build: Build, tier: Tier): string[] {
     const rifle = assembleRifle(build);
     if (rifle.weightKg > bore.weightLimitKg) {
       problems.push(`Too heavy: ${rifle.weightKg} kg, and ${bore.name} allows ${bore.weightLimitKg} kg.`);
+    }
+    if (money !== undefined && rifle.cost > money) {
+      problems.push(`Over budget: it costs ${dollars(rifle.cost)} and you have ${dollars(money)}.`);
     }
   }
   return problems;

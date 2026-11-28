@@ -88,7 +88,8 @@ engineering game:
   the Shop screen. `package.json` keeps a three-number version players
   never see.
 - Storage names (only ever touch our own): localStorage keys `ppw.*`
-  (`ppw.theme` so far), IndexedDB `ppw`, caches `ppw-`, save code `PPW1:`,
+  (`ppw.theme`, and `ppw.draft` for the rifle on the bench until saves
+  arrive), IndexedDB `ppw`, caches `ppw-`, save code `PPW1:`,
   rifle build codes `PPWB1:`, backup file
   `prairie-proof-works-backup-YYYY-MM-DD.txt`, `persist()` and a 14-day
   backup reminder (PR 13).

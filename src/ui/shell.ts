@@ -2,8 +2,9 @@
 // the bottom. Tapping a tab changes the "#..." in the address, and the
 // screen follows it, so the browser's back button works too.
 //
-// Every screen is a placeholder for now; later PRs fill them in.
+// Screens not built yet show a "Coming soon" card; built ones mount themselves.
 
+import { mountBuild } from './build';
 import { icon } from './icons';
 import { TABS, getTab, tabFromHash, type TabId } from './tabs';
 import { currentTheme, toggleTheme } from './theme';
@@ -39,10 +40,14 @@ function screenHtml(id: TabId): string {
     <h1 class="screen__title" tabindex="-1">${tab.title}</h1>
     <p class="screen__blurb">${tab.blurb}</p>
     ${hero}
-    <section class="card">
+    ${
+      tab.coming
+        ? `<section class="card">
       <h2 class="card__heading"><span class="paster">Coming soon</span></h2>
       <p>${tab.coming}</p>
-    </section>
+    </section>`
+        : ''
+    }
     ${footer}`;
 }
 
@@ -85,6 +90,8 @@ export function mountShell(root: HTMLElement): void {
     if (id === shown) return;
     shown = id;
     screen.innerHTML = screenHtml(id);
+    // Screens that are built so far add themselves under the heading.
+    if (id === 'build') mountBuild(screen);
     document.title = `${getTab(id).label} · Prairie Proof Works`;
     for (const link of root.querySelectorAll<HTMLAnchorElement>('.tabbar__link')) {
       if (link.dataset.tab === id) link.setAttribute('aria-current', 'page');

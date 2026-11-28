@@ -12,8 +12,8 @@ export interface Tab {
   title: string;
   /** One line under the heading saying what this screen is for. */
   blurb: string;
-  /** What lands here later, shown until the screen is built. */
-  coming: string;
+  /** What lands here later, shown until the screen is built. Leave out once it is. */
+  coming?: string;
 }
 
 export const TABS: readonly Tab[] = [
@@ -29,7 +29,6 @@ export const TABS: readonly Tab[] = [
     label: 'Build',
     title: 'Build a rifle',
     blurb: 'Pick an action, then fill each part slot under the weight limit and your budget.',
-    coming: 'The part picker, stat bars and a drawing of your rifle are next.',
   },
   {
     id: 'range',

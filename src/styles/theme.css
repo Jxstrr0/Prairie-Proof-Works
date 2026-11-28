@@ -29,6 +29,16 @@
   --focus: #1b1a17;
   --shadow: 0 1px 0 #1b1a1722, 0 6px 16px -10px #1b1a1766;
 
+  /* The rifle drawing */
+  --wood: #a8743f;
+  --wood-walnut: #6e4529;
+  --synthetic: #4b4d4a;
+  --metal: #2a2b2d;
+  --metal-satin: #b9bcbd;
+  --metal-ceramic: #59606a;
+  --strap: #8a5a2b;
+  --rest: #8d8a80;
+
   color-scheme: light;
 }
 
@@ -47,6 +57,15 @@
   --alarm: #ff8a7a;
   --focus: #ffc629;
   --shadow: 0 1px 0 #00000055, 0 8px 18px -10px #000000aa;
+
+  --wood: #b88250;
+  --wood-walnut: #8a5a38;
+  --synthetic: #6a6d69;
+  --metal: #9da1a6;
+  --metal-satin: #d7dadb;
+  --metal-ceramic: #7d8692;
+  --strap: #b07a45;
+  --rest: #6f6c64;
 
   color-scheme: dark;
 }
@@ -67,6 +86,15 @@
     --alarm: #ff8a7a;
     --focus: #ffc629;
     --shadow: 0 1px 0 #00000055, 0 8px 18px -10px #000000aa;
+
+    --wood: #b88250;
+    --wood-walnut: #8a5a38;
+    --synthetic: #6a6d69;
+    --metal: #9da1a6;
+    --metal-satin: #d7dadb;
+    --metal-ceramic: #7d8692;
+    --strap: #b07a45;
+    --rest: #6f6c64;
 
     color-scheme: dark;
   }
