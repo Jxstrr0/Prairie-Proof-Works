@@ -19,6 +19,7 @@ import {
 } from '../data';
 import { assembleRifle, buildProblems, dollars, refitBuild, starterBuild, type Build } from '../sim/rifle';
 import { mountRifleView, type RifleView } from './rifle-view';
+import { buildCodeHtml, wireBuildCode } from './saves';
 import { getCareer, getWorkshop, loadDraft, saveDraft, setCareer } from './state';
 import { buyBuild, toBuy } from '../sim/career';
 
@@ -252,6 +253,9 @@ export function mountBuild(root: HTMLElement): void {
 
   fillSlotOptions();
   refresh();
+
+  root.insertAdjacentHTML('beforeend', buildCodeHtml());
+  wireBuildCode(root);
 }
 
 function meterHtml(label: string, value: string, share: number, warning: string): string {

@@ -308,7 +308,8 @@ body::before {
   font-size: 0.875rem;
 }
 
-select {
+select,
+textarea {
   width: 100%;
   min-height: 44px;
   padding: 0.5rem 0.625rem;
@@ -1182,4 +1183,45 @@ a.button {
   background: transparent;
   color: var(--ink);
   border: 1px dashed var(--ink);
+}
+
+/* ---------- Saves ---------- */
+
+textarea {
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  resize: vertical;
+  word-break: break-all;
+}
+
+.slots {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+
+.slot {
+  padding: 0.5rem 0;
+  border-bottom: 1px dashed var(--rule);
+}
+
+.slot p {
+  margin: 0.15rem 0;
+}
+
+/* The slot you're playing: highlighter mark plus the "Playing" paster. */
+.slot--playing {
+  box-shadow: inset 4px 0 0 var(--hi);
+  padding-left: 0.5rem;
+}
+
+/* A file picker dressed as a button (the real input is hidden but still focusable). */
+.file-button {
+  display: inline-flex;
+  align-items: center;
+}
+
+.file-button:focus-within {
+  outline: 3px solid var(--focus, var(--ink));
+  outline-offset: 2px;
 }

@@ -1,0 +1,227 @@
+// Save codes and build codes: a whole game, or one rifle, as a line of
+// text you can copy, paste or keep in a backup file.
+//
+//   PPW1:<base64>   a saved game (career, rifle on the bench, stamps, a match in progress)
+//   PPWB1:<base64>  one rifle build, to share or keep
+//
+// Players' save codes are their own data: they're only ever read here, on
+// the phone, never sent anywhere. Everything read from a code is checked
+// before it's used, so a broken or edited code can't break the game.
+
+import { BORES, LAYOUTS, PARTS, SLOTS, WORKSHOP, type Tier } from '../data';
+import { MATCH_TYPES, SHOOTERS } from '../data/matches';
+import { SEASON } from '../data/season';
+import { newCareer, type Career, type PastSeason, type SeasonResult } from '../sim/career';
+import type { MatchState, Medal } from '../sim/match';
+import { assembleRifle, type Build } from '../sim/rifle';
+
+export const SAVE_PREFIX = 'PPW1:';
+export const BUILD_PREFIX = 'PPWB1:';
+
+/** Everything in one save slot. */
+export interface SaveData {
+  /** The save format, so later versions can read older saves. */
+  v: 1;
+  career: Career;
+  build: Build;
+  /** House proof stamps: [proofKey, load]. */
+  stamps: [string, number][];
+  live: { matchId: string; state: MatchState } | null;
+  /** When it was saved (ms since 1970), for the slot list. */
+  savedAt: number;
+}
+
+// ---------- Text in and out ----------
+
+/** UTF-8 text to base64 (names and the −30 sign aren't plain ASCII). */
+function toBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary);
+}
+
+function fromBase64(code: string): string | null {
+  try {
+    const binary = atob(code.replace(/\s+/g, ''));
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+function parse(code: string, prefix: string): unknown {
+  const trimmed = code.trim();
+  if (!trimmed.startsWith(prefix)) return null;
+  const json = fromBase64(trimmed.slice(prefix.length));
+  if (json === null) return null;
+  try {
+    return JSON.parse(json) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+// ---------- Checking what a code holds ----------
+
+type Loose = Record<string, unknown>;
+const isObject = (v: unknown): v is Loose => typeof v === 'object' && v !== null && !Array.isArray(v);
+const num = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+const medalOf = (v: unknown): Medal => (v === 'gold' || v === 'silver' || v === 'bronze' ? v : null);
+
+/** A build whose layout, bore and parts all still exist. */
+export function cleanBuild(value: unknown): Build | null {
+  if (!isObject(value) || !isObject(value.parts)) return null;
+  const layout = LAYOUTS.find((l) => l.id === value.layout);
+  const bore = BORES.find((b) => b.id === value.bore);
+  if (!layout || !bore) return null;
+  const parts = {} as Build['parts'];
+  for (const slot of SLOTS) {
+    const part = PARTS.find((p) => p.id === (value.parts as Loose)[slot.id] && p.slot === slot.id);
+    if (!part) return null;
+    parts[slot.id] = part.id;
+  }
+  return { layout: layout.id, bore: bore.id, parts };
+}
+
+function cleanResult(value: unknown): SeasonResult | null {
+  if (!isObject(value) || !SEASON.some((m) => m.id === value.matchId)) return null;
+  const medal = medalOf(value.medal);
+  const placings = Array.isArray(value.placings)
+    ? value.placings.filter(isObject).map((p) => ({
+        builderId: String(p.builderId),
+        place: num(p.place, 5),
+        points: num(p.points, 0),
+        display: String(p.display ?? ''),
+        medal: medalOf(p.medal),
+        total: num(p.total, 0),
+      }))
+    : [];
+  return {
+    matchId: String(value.matchId),
+    medal,
+    display: String(value.display ?? ''),
+    fee: num(value.fee, 0),
+    purse: num(value.purse, 0),
+    skipped: value.skipped === true,
+    placings,
+  };
+}
+
+function cleanPast(value: unknown): PastSeason | null {
+  if (!isObject(value)) return null;
+  return { season: num(value.season, 1), winnerId: String(value.winnerId ?? ''), yourPlace: num(value.yourPlace, 5), yourPoints: num(value.yourPoints, 0) };
+}
+
+/** A career with every field checked; anything missing takes the new-career value. */
+export function cleanCareer(value: unknown): Career | null {
+  if (!isObject(value)) return null;
+  const fresh = newCareer();
+  const known = new Set<string>([...LAYOUTS.map((l) => l.id), ...PARTS.map((p) => p.id)]);
+  const tier = Math.round(num(value.tier, 0));
+  return {
+    season: Math.max(1, Math.round(num(value.season, 1))),
+    next: Math.min(SEASON.length, Math.max(0, Math.round(num(value.next, 0)))),
+    money: Math.round(num(value.money, fresh.money)),
+    owned: Array.isArray(value.owned) ? [...new Set(value.owned.map(String).filter((id) => known.has(id)))] : fresh.owned,
+    shopHours: Math.max(0, num(value.shopHours, fresh.shopHours)),
+    tier: (tier >= 0 && tier < WORKSHOP.length ? tier : 0) as Tier,
+    shooterId: SHOOTERS.some((s) => s.id === value.shooterId) ? String(value.shooterId) : null,
+    results: Array.isArray(value.results) ? value.results.map(cleanResult).filter((r): r is SeasonResult => r !== null) : [],
+    pastSeasons: Array.isArray(value.pastSeasons) ? value.pastSeasons.map(cleanPast).filter((p): p is PastSeason => p !== null) : [],
+  };
+}
+
+/** A match in progress: kept only if it still makes sense; its rifle is rebuilt from the build. */
+function cleanLive(value: unknown, career: Career): SaveData['live'] {
+  if (!isObject(value) || !isObject(value.state)) return null;
+  const state = value.state;
+  const next = SEASON[career.next];
+  if (!next || value.matchId !== next.id || state.typeId !== next.type) return null;
+  if (!MATCH_TYPES.some((t) => t.id === state.typeId) || !SHOOTERS.some((s) => s.id === state.shooterId)) return null;
+  const build = isObject(state.rifle) ? cleanBuild(state.rifle.build) : null;
+  if (!build || !Array.isArray(state.stages)) return null;
+  return {
+    matchId: next.id,
+    state: {
+      typeId: next.type,
+      shooterId: String(state.shooterId),
+      seed: String(state.seed ?? ''),
+      rifle: assembleRifle(build),
+      heat: num(state.heat, 0),
+      restsLeft: num(state.restsLeft, 0),
+      // Stages already shot are shown as they were; the sim only reads them back.
+      stages: state.stages as MatchState['stages'],
+    },
+  };
+}
+
+/** A whole save, checked. Null if it can't be used at all. */
+export function cleanSave(value: unknown): SaveData | null {
+  if (!isObject(value) || value.v !== 1) return null;
+  const career = cleanCareer(value.career);
+  const build = cleanBuild(value.build);
+  if (!career || !build) return null;
+  const stamps = Array.isArray(value.stamps)
+    ? value.stamps
+        .filter((s): s is [unknown, unknown] => Array.isArray(s) && s.length === 2)
+        .map(([key, load]) => [String(key), num(load, 0)] as [string, number])
+        .filter(([, load]) => load > 0)
+    : [];
+  return { v: 1, career, build, stamps, live: cleanLive(value.live, career), savedAt: num(value.savedAt, 0) };
+}
+
+// ---------- The codes ----------
+
+export function encodeSave(data: SaveData): string {
+  return SAVE_PREFIX + toBase64(JSON.stringify(data));
+}
+
+/** Reads a save code. Null if it isn't one, or it's broken. */
+export function decodeSave(code: string): SaveData | null {
+  return cleanSave(parse(code, SAVE_PREFIX));
+}
+
+export function encodeBuild(build: Build): string {
+  return BUILD_PREFIX + toBase64(JSON.stringify(build));
+}
+
+/** Reads a build code. Null if it isn't one, or a part no longer exists. */
+export function decodeBuild(code: string): Build | null {
+  return cleanBuild(parse(code, BUILD_PREFIX));
+}
+
+// ---------- Backup files ----------
+
+/** prairie-proof-works-backup-2026-11-28.txt */
+export function backupFileName(date: { year: number; month: number; day: number }): string {
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  return `prairie-proof-works-backup-${date.year}-${pad(date.month)}-${pad(date.day)}.txt`;
+}
+
+/** A backup file: a short note, then one line per slot ("Slot 2: PPW1:..."). */
+export function backupText(slots: readonly (SaveData | null)[]): string {
+  const lines = [
+    'Prairie Proof Works backup',
+    'Keep this file somewhere safe. To restore, open Shop, Saves, "Restore from a backup file".',
+    '',
+  ];
+  slots.forEach((data, i) => {
+    if (data) lines.push(`Slot ${i + 1}: ${encodeSave(data)}`);
+  });
+  return `${lines.join('\n')}\n`;
+}
+
+/** Reads a backup file back into slots (index 0 to 2). Lines that aren't good save codes are skipped. */
+export function parseBackup(text: string, slotCount: number): (SaveData | null)[] {
+  const slots: (SaveData | null)[] = Array.from({ length: slotCount }, () => null);
+  for (const line of text.split(/\r?\n/)) {
+    const match = /^\s*Slot\s+(\d+)\s*:\s*(PPW1:\S+)/.exec(line);
+    if (!match) continue;
+    const index = Number(match[1]) - 1;
+    const data = match[2] ? decodeSave(match[2]) : null;
+    if (index >= 0 && index < slotCount && data) slots[index] = data;
+  }
+  return slots;
+}

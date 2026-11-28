@@ -9,10 +9,17 @@ import '@fontsource-variable/red-hat-mono/wght.css';
 import './styles/theme.css';
 import './styles/app.css';
 
+import { startSaves } from './save/manager';
 import { mountShell } from './ui/shell';
 import { initTheme } from './ui/theme';
 
 initTheme();
 
+// Open the saved game first (a moment at most), then draw the screens.
+// If saves can't be read, the game still starts, fresh.
 const root = document.querySelector<HTMLElement>('#app');
-if (root) mountShell(root);
+void startSaves()
+  .catch(() => undefined)
+  .then(() => {
+    if (root) mountShell(root);
+  });

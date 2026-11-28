@@ -1,6 +1,6 @@
 // The Shop screen's own pieces: the shop's books (money, shop time, what
-// you own, the next match) and the settings card. Workshop upgrades arrive
-// with the growing workshop (PR 12).
+// you own, the next match), the workshop and its upgrades, the saves
+// (saves.ts) and the settings card.
 
 import { BORES, LAYOUTS, PARTS, WORKSHOP, type Tier } from '../data';
 import { SHOOTERS, getMatchType } from '../data/matches';
@@ -9,6 +9,7 @@ import { buildUpgrade, nextMatch, nextUpgrade, seasonStandings, shopTimeLabel } 
 import { ordinal, pointsLabel } from '../sim/rivals';
 import { dollars } from '../sim/rifle';
 import { dateLabel } from './calendar';
+import { mountBackupReminder, mountSaves } from './saves';
 import { isLite, setLite } from './settings';
 import { getCareer, setCareer } from './state';
 
@@ -75,6 +76,7 @@ export function mountShop(root: HTMLElement): void {
     where,
     `${booksHtml()}
     ${workshopHtml()}
+    <div id="s-saves"></div>
     <section class="card">
       <h2 class="card__heading">Settings</h2>
       <label class="check">
@@ -84,6 +86,10 @@ export function mountShop(root: HTMLElement): void {
     </section>`,
   );
   wireUpgrade(root);
+  // The saves card and backup reminder read the saves first, so they arrive a moment later.
+  const saves = root.querySelector<HTMLElement>('#s-saves');
+  if (saves) void mountSaves(saves);
+  void mountBackupReminder(root);
   const lite = root.querySelector<HTMLInputElement>('#s-lite');
   lite?.addEventListener('change', () => setLite(lite.checked));
 }

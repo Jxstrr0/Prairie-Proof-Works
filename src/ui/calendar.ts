@@ -6,7 +6,7 @@
 //  3. Match day itself (match.ts), then the results card with the purse.
 //  4. When the season is done, a review and "Start the next season".
 //
-// The career lives in memory (state.ts) until saves arrive in PR 13.
+// The career lives in state.ts, which the save system writes to the current slot.
 
 import { SHOOTERS, getMatchType } from '../data/matches';
 import { MONTHS, SEASON, type SeasonMatch } from '../data/season';
@@ -31,10 +31,8 @@ import { MEDAL_WORD, resultsHtml, showStage } from './match';
 import { placingsTable, pointsTable } from './standings';
 import { ordinal, pointsLabel, shopName, type Placing } from '../sim/rivals';
 import { PLAYER_ID } from '../data/rivals';
-import { getCareer, getWorkshop, loadDraft, setCareer, stampFor } from './state';
+import { getCareer, getLive, getWorkshop, loadDraft, setCareer, setLive, stampFor } from './state';
 
-/** A match in progress, so leaving the tab and coming back picks it up again. */
-let live: { matchId: string; state: MatchState } | null = null;
 
 /** A finished match whose results card hasn't been dismissed yet. */
 let finished: { match: SeasonMatch; state: MatchState; purse: number } | null = null;
@@ -54,6 +52,8 @@ export function mountCalendar(root: HTMLElement): void {
 function render(holder: HTMLElement): void {
   const career = getCareer();
   const upcoming = nextMatch(career);
+  // A match in progress (kept in state.ts, so a save keeps it too).
+  const live = getLive();
   if (finished) {
     showFinished(holder, finished);
   } else if (live && upcoming && live.matchId === upcoming.id) {
@@ -178,7 +178,7 @@ function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
     if (!paid || !paid.shooterId) return;
     setCareer(paid);
     const state = startMatch(m.type, assembleRifle(loadDraft()), paid.shooterId, `s${paid.season}-${m.id}-${Date.now()}`);
-    live = { matchId: m.id, state };
+    setLive({ matchId: m.id, state });
     playLive(holder, m, state);
   });
   holder.querySelector('#c-skip')?.addEventListener('click', () => {
@@ -192,14 +192,14 @@ function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
 function playLive(holder: HTMLElement, m: SeasonMatch, state: MatchState): void {
   showStage(holder, state, {
     onStage(next) {
-      live = { matchId: m.id, state: next };
+      setLive({ matchId: m.id, state: next });
     },
     onFinished(done) {
       const { tier, money } = getWorkshop();
       const result = matchResult(done, tier, money);
       const purse = purseFor(m, result.medal);
       setCareer(finishMatch(getCareer(), { medal: result.medal, display: result.display, total: result.total }));
-      live = null;
+      setLive(null);
       finished = { match: m, state: done, purse };
       render(holder);
     },
