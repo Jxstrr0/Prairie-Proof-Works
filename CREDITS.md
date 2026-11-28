@@ -12,7 +12,8 @@ in `public/assets/` has no line in this file.
   use the SIL Open Font License (OFL).
 - **Not allowed:** anything NC (non-commercial), ND (no derivatives), SA
   (share-alike), "free for personal use", or with an unclear licence.
-- **No AI-made pictures.**
+- **No AI-made pictures.** Sound effects from ElevenLabs are allowed (a
+  cost quote to Kelbo first); see Sounds.
 - **CC BY assets must be credited properly:** title, author, a link to where
   it came from, the licence with a link, and what we changed. CC BY lines
   are also shown on the game's About screen.
@@ -59,11 +60,36 @@ colour gradients (`src/three/`), so they need no credit.
 
 ## Sounds
 
-None from outside yet. Every sound (shots, paper, steel plates, the
-cease-fire whistle, the proof bench, wind, the crowd and the PA chime) is
-made in code with the browser's Web Audio API: see `src/audio/sound.ts`.
-A recorded sound added later goes in `public/assets/audio/` with a line
-here.
+Eight sounds were made for this game with **ElevenLabs Sound Effects**
+(model `eleven_text_to_sound_v3`) by Longlight Interactive, from the
+prompts below, on a paid ElevenLabs plan, which allows commercial use
+(terms: <https://elevenlabs.io/terms-of-use>). Kelbo OK'd ElevenLabs for
+this game's audio (28 Nov 2026). Four takes were made of each; the best
+one is kept. Changes to every file: trimmed to start on the sound, faded
+out, levelled, made mono and saved as 96 kbps MP3.
+
+- **Rifle shot**: "Single sport rifle shot at an outdoor range, sharp crack
+  with a short open-air echo". File: `public/assets/audio/shot.mp3`.
+- **Paper hit**: "Paper target card punched through, quick crisp paper tick
+  with a tiny flutter, close-mic". File: `public/assets/audio/paper.mp3`.
+- **Steel plate**: "Steel target plate struck from a distance, bright
+  metallic ping that rings and slowly fades, outdoors". File:
+  `public/assets/audio/steel.mp3`.
+- **Cease-fire whistle**: "Pea whistle, two short sharp blasts outdoors".
+  File: `public/assets/audio/whistle.mp3`.
+- **Proof shot**: "Heavy muffled boom heard from behind a thick concrete
+  wall, deep thud with a short rumble". File: `public/assets/audio/proof.mp3`.
+- **Burst**: "Loud muffled metal bang behind a concrete wall, then steel
+  pieces clattering onto a workbench". File: `public/assets/audio/burst.mp3`.
+- **Prairie wind**: "Gust of wind across open prairie grassland, soft
+  rushing whoosh rising and falling, no birds". File:
+  `public/assets/audio/wind.mp3`.
+- **Crowd**: "Small outdoor crowd cheering and clapping, friendly, a couple
+  of whistles, short". File: `public/assets/audio/crowd.mp3`.
+
+The proof stamp and the PA chime are made in code with the browser's Web
+Audio API (`src/audio/sound.ts`), which also keeps a code-made version of
+every sound above in case a file can't load.
 
 ## Code libraries
 

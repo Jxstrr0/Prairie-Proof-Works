@@ -27,7 +27,7 @@ You can edit most things right in the GitHub app or website.
 | Rival shops, how strong they are, points per place | `src/data/rivals.ts` |
 | Sponsors, what they pay and what they want first | `src/data/sponsors.ts` |
 | Help: the tour, lessons and glossary | `src/data/help.ts` |
-| Sounds and buzzes | `src/audio/sound.ts` (each sound is a short recipe) |
+| Sounds and buzzes | `src/audio/sound.ts` (recorded files in `public/assets/audio/`, with a code-made recipe as backup) |
 | Saves, save codes and backup files | `src/save/` (see its README) |
 | Offline play and the "new version" bar | `src/pwa/` (the service worker is built by `vite.config.ts`) |
 | The home-screen name and icons | `public/manifest.webmanifest`, `public/icons/` |
