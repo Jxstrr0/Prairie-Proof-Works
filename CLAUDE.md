@@ -63,8 +63,10 @@ engineering game:
 - Rifles and parts are built in code from simple shapes.
 - **Audio from ElevenLabs is allowed, but quote the cost to Kelbo first
   and wait for his yes.** Never retry a paid generation in a loop.
-- Big files may go in `longlight-assets` under `ppw/` only after Kelbo OKs
-  that host for this game (not yet, as of 28 Nov 2026).
+- Big files (sound packs, sky images) may go in `longlight-assets` under
+  `ppw/` and load from `https://assets.longlight.games/ppw/` (Kelbo, 28 Nov
+  2026). Small files stay in `public/assets/`. Either way each file gets
+  its `CREDITS.md` line.
 
 ## Code
 
@@ -103,7 +105,10 @@ engineering game:
   backup reminder (PR 13).
 - Players' save codes are their personal data: decode locally only.
 
-## Still to decide (Kelbo)
+## Web address
 
-- Web address: `proofworks.longlight.games` or `ppw.longlight.games`.
-- Whether big files go in `longlight-assets`.
+`https://proofworks.longlight.games/` (Kelbo, 28 Nov 2026). Its DNS line
+is in `longlight-assets` `dns/records.json`; the custom domain is set in
+this repo's Settings > Pages. The old `jxstrr0.github.io/Prairie-Proof-Works/`
+address forwards there. Saves don't move between addresses on their own:
+a player moves one with a save code or backup file.
