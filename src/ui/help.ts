@@ -100,7 +100,7 @@ export function openHelp(): void {
     <dl class="glossary">${glossary}</dl>
     <h3 class="field__label">About</h3>
     <p class="small">Prairie Proof Works, version <span class="mono">${__APP_VERSION__}</span>. A Longlight Interactive game by Kelbo. Every person, shop, match and range in it is made up. Sport and engineering only: paper and steel targets.</p>
-    <p class="small pencil">Made with three.js (MIT licence). Fonts: Bricolage Grotesque and Red Hat Mono (SIL Open Font License). The rifles, range, sky and sounds are made in code. Full credits are in the game’s CREDITS.md.</p>`,
+    <p class="small pencil">Made with three.js (MIT licence). Fonts: Bricolage Grotesque and Red Hat Mono (SIL Open Font License). The rifles, range and sky are made in code. Most sounds were made with ElevenLabs Sound Effects. Full credits are in the game’s CREDITS.md.</p>`,
     'Help',
   );
   dialog.setAttribute('aria-labelledby', 'help-title');

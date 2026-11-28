@@ -1,10 +1,11 @@
 // The game's sounds and haptics.
 //
-// Every sound is made in code with the Web Audio API (no sound files, so
-// nothing to credit or download). Each one is a small recipe below: noise
-// through a filter for a shot, a few ringing tones for a steel plate, and
-// so on. If a recorded file is ever added (see FILES), it plays instead of
-// the recipe.
+// Eight sounds are recorded files in public/assets/audio/ (made with
+// ElevenLabs Sound Effects, credited in CREDITS.md; see FILES). Each one
+// also has a small recipe below, made in code with the Web Audio API:
+// noise through a filter for a shot, a few ringing tones for a steel
+// plate, and so on. The recipe plays until the file has loaded, or if it
+// can't load. The stamp and the PA chime are recipes only.
 //
 // Settings, stored on this phone:
 //   ppw.volume    0 to 100 (0 is off), default 70
@@ -17,8 +18,17 @@ export type SoundId = 'shot' | 'paper' | 'steel' | 'whistle' | 'proof' | 'burst'
 
 export const SOUND_IDS: readonly SoundId[] = ['shot', 'paper', 'steel', 'whistle', 'proof', 'burst', 'stamp', 'wind', 'crowd', 'chime'];
 
-/** Recorded files that replace a code-made sound (path under public/assets/audio/). None yet. */
-export const FILES: Partial<Record<SoundId, string>> = {};
+/** Recorded files that replace a code-made sound (path under public/assets/audio/). */
+export const FILES: Partial<Record<SoundId, string>> = {
+  shot: 'shot.mp3',
+  paper: 'paper.mp3',
+  steel: 'steel.mp3',
+  whistle: 'whistle.mp3',
+  proof: 'proof.mp3',
+  burst: 'burst.mp3',
+  wind: 'wind.mp3',
+  crowd: 'crowd.mp3',
+};
 
 const VOLUME_KEY = 'ppw.volume';
 const HAPTICS_KEY = 'ppw.haptics';
