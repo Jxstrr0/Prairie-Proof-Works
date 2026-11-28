@@ -1,5 +1,6 @@
 // The nine part slots and every option for each. Parts are named by what
-// they are, never by a maker. The first option in each slot is the plain,
+// they are. Each slot has one made-up maker (docs/NAMES.md), shown on the
+// Build screen. The first option in each slot is the plain,
 // cheap one a new rifle starts with.
 //
 // `stats` lists only what a part changes; anything left out is 0.
@@ -7,15 +8,15 @@
 import type { PartOption, Slot } from './types';
 
 export const SLOTS: readonly Slot[] = [
-  { id: 'barrel', name: 'Barrel', blurb: 'The biggest say in accuracy, stiffness and heat.' },
-  { id: 'action', name: 'Action fitting', blurb: 'How carefully the action is fitted and finished.' },
-  { id: 'trigger', name: 'Trigger', blurb: 'A clean, light trigger keeps the rifle still as it fires.' },
-  { id: 'stock', name: 'Stock', blurb: 'What you hold. Stiffness, fit and weight.' },
-  { id: 'bedding', name: 'Bedding', blurb: 'How the action sits in the stock.' },
-  { id: 'sights', name: 'Sights', blurb: 'Irons, apertures or a scope.' },
-  { id: 'muzzle', name: 'Muzzle', blurb: 'The very end of the barrel.' },
-  { id: 'finish', name: 'Finish', blurb: 'The coat on the metal. Mostly about weather.' },
-  { id: 'support', name: 'Sling or rest', blurb: 'What holds the rifle steady, or carries it.' },
+  { id: 'barrel', name: 'Barrel', blurb: 'The biggest say in accuracy, stiffness and heat.', maker: 'Lapstone Barrels' },
+  { id: 'action', name: 'Action fitting', blurb: 'How carefully the action is fitted and finished.', maker: 'Lockstep Actions' },
+  { id: 'trigger', name: 'Trigger', blurb: 'A clean, light trigger keeps the rifle still as it fires.', maker: 'Glass Break Triggers' },
+  { id: 'stock', name: 'Stock', blurb: 'What you hold. Stiffness, fit and weight.', maker: 'Grain Line Stocks' },
+  { id: 'bedding', name: 'Bedding', blurb: 'How the action sits in the stock.', maker: 'Pillar & Paste Co.' },
+  { id: 'sights', name: 'Sights', blurb: 'Irons, apertures or a scope.', maker: 'Far Fence Optics' },
+  { id: 'muzzle', name: 'Muzzle', blurb: 'The very end of the barrel.', maker: 'Settle Down Muzzle Co.' },
+  { id: 'finish', name: 'Finish', blurb: 'The coat on the metal. Mostly about weather.', maker: 'Hard Frost Coatings' },
+  { id: 'support', name: 'Sling or rest', blurb: 'What holds the rifle steady, or carries it.', maker: 'Sandbag Supply Co.' },
 ];
 
 export const PARTS: readonly PartOption[] = [

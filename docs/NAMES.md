@@ -1,6 +1,8 @@
 # Prairie Proof Works: names
 
 **Status: approved by Kelbo, 28 November 2026.** The game uses these names.
+The new rival shops, sponsors and part makers from the company-names pitch
+were approved the same day ("All the new picks").
 Any new name (a person, shop, range, match or sponsor) goes on this list
 first, for his OK.
 
@@ -51,10 +53,10 @@ sabotage, just standings.
 
 | Shop | Builder | Their shooter | Style |
 | --- | --- | --- | --- |
-| **Gustafson Rifleworks** | Ingrid Gustafson | Colby Wiens | The old master. Heavy, stiff, accurate rifles; slow to change. |
-| **Fencepost Rifle Co.** | Lyle Trask | Danica Moreau | Cheap and cheerful. Light builds that run hot. |
-| **Hailstone Match Rifles** | Corinne Lalonde | Max Okonkwo | The money shop. Best parts, big entry list, a bit flashy. |
-| **Quarterline Custom** | Bo Nakamura | Tilly Ferris | The young upstart. Tries wild ideas, wins or breaks. |
+| **Fieldstone Rifleworks** | Ingrid Gustafson | Colby Wiens | The old master. Heavy, stiff, accurate rifles; slow to change. |
+| **Baling Wire Rifle Co.** | Lyle Trask | Danica Moreau | Cheap and cheerful. Light builds that run hot. |
+| **Brass Rail Match Rifles** | Corinne Lalonde | Max Okonkwo | The money shop. Best parts, big entry list, a bit flashy. |
+| **Breaker Bar Custom** | Bo Nakamura | Tilly Ferris | The young upstart. Tries wild ideas, wins or breaks. |
 
 ## The season
 
@@ -98,18 +100,45 @@ paster on your rifle case.
 
 | Sponsor | What they are |
 | --- | --- |
-| **Long Furrow Seed Co.** | Seed and fertilizer dealer. |
-| **Bulldog Bin & Auger** | Grain bins and augers. |
-| **Early Bird Coffee** | The coffee truck at every match. |
-| **Gumbo Boot Co.** | Work boots made for prairie mud. |
-| **Chinook Diner** | Pie, gravy and the best booth for reading the scores. |
-| **Hayloft Hardware** | Nuts, bolts and shop rags. |
-| **Plainsong Radio** | The local station that reads out match results. |
-| **Square Deal Insurance** | Farm and shop insurance, very keen on range safety. |
+| **Tidy Rows Seed Co.** | Seed and fertilizer dealer. |
+| **Hopper Bottom Bins** | Grain bins and augers. |
+| **Dawn Patrol Coffee** | The coffee truck at every match. |
+| **Mudroom Boot Co.** | Work boots for prairie mud. |
+| **Gravy Boat Diner** | Pie, gravy and the best booth for reading the scores. |
+| **Bent Nail Hardware** | Nuts, bolts and shop rags. |
+| **Grid Road FM** | The local station that reads out match results. |
+| **Steady Hand Insurance** | Farm and shop insurance, very keen on range safety. |
+
+Spare sponsors, approved but not in the game yet: **Half Ton Tire & Lube**,
+**Rockpicker Ag Parts**.
 
 ## Parts
 
 Parts are named by what they are ("heavy fluted barrel", "two-stage
-trigger", "laminated thumbhole stock"), not by a maker, so there are no part
-brands to clash with real ones. If a maker name is ever wanted, it goes on
-this list first for Kelbo's OK.
+trigger", "laminated thumbhole stock"). Each part slot has one made-up
+maker, shown on the Build screen. None match a real brand (checked
+28 Nov 2026).
+
+| Slot | Maker | The idea |
+| --- | --- | --- |
+| Barrel | **Lapstone Barrels** | Lapping is how barrels get polished smooth. |
+| Action fitting | **Lockstep Actions** | The bolt locks up the same way every time. |
+| Trigger | **Glass Break Triggers** | A crisp trigger "breaks like glass". |
+| Stock | **Grain Line Stocks** | Wood grain, and a nod to the grain farms. |
+| Bedding | **Pillar & Paste Co.** | Pillars and epoxy hold the action still. |
+| Sights | **Far Fence Optics** | See clear to the far fence line. |
+| Muzzle | **Settle Down Muzzle Co.** | Calms the jump. |
+| Finish | **Hard Frost Coatings** | Tough, pale, made for cold. |
+| Sling or rest | **Sandbag Supply Co.** | Rest bags for the bench. |
+
+### Earlier names, no longer used
+
+These were the first approved names. The game's save files still use them
+as hidden ids, so old saves keep working; players never see them.
+
+- Rival shops: Gustafson Rifleworks, Fencepost Rifle Co., Hailstone Match
+  Rifles, Quarterline Custom.
+- Sponsors: Long Furrow Seed Co., Bulldog Bin & Auger, Early Bird Coffee,
+  Gumbo Boot Co. (clashed with Gumbo Flats in Prairie Engine Works), Chinook
+  Diner (Chinook is a First Nations people's name), Hayloft Hardware,
+  Plainsong Radio, Square Deal Insurance.

@@ -70,6 +70,8 @@ export interface Slot {
   id: SlotId;
   name: string;
   blurb: string;
+  /** The made-up company that makes every part in this slot (docs/NAMES.md). */
+  maker: string;
 }
 
 export interface PartOption {
