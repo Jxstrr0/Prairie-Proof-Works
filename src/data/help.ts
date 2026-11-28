@@ -94,7 +94,7 @@ export const LESSONS: readonly Lesson[] = [
     title: 'Money and shop time',
     paragraphs: [
       'Between matches you get a few shop days, about one per week of the gap. Every range test uses some of it, and time you don’t use is gone on match day.',
-      'Money comes from purses (gold pays the full purse, silver and bronze a share). It goes on parts, range fees, entry fees and workshop upgrades. Skipping a match is free, but scores no points.',
+      'Money comes from purses (gold pays the full purse, silver and bronze a share) and from your sponsor, signed on the Shop screen. It goes on parts, range fees, entry fees and workshop upgrades. Skipping a match is free, but scores no points.',
     ],
   },
   {
@@ -130,6 +130,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   { term: 'Purse', meaning: 'Prize money. Gold takes the full purse; silver and bronze take a share.' },
   { term: 'Range officer', meaning: 'Runs the line and makes the safety calls. At the proof bench, that’s Marg Halvorsen.' },
   { term: 'Shop time', meaning: 'Working hours before the next match. Range tests use it up.' },
+  { term: 'Sponsor', meaning: 'A local business that pays a little for every match you enter, and more for a medal. One at a time, signed on the Shop screen to the end of the season. The bigger names want medals first.' },
   { term: 'Stiffness', meaning: 'How little the rifle flexes. Keeps groups tight as it heats and fights the zero walking.' },
   { term: 'Toughness', meaning: 'How much the barrel and action can take. It decides what proof load the rifle holds.' },
   { term: 'Weather', meaning: 'How well the rifle copes with cold and wet. Matters at the winter biathlon.' },

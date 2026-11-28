@@ -11,6 +11,7 @@
 import { buzz, play } from '../audio/sound';
 import { SHOOTERS, getMatchType } from '../data/matches';
 import { MONTHS, SEASON, type SeasonMatch } from '../data/season';
+import { getSponsor } from '../data/sponsors';
 import {
   hireShooter,
   nextMatch,
@@ -23,6 +24,7 @@ import {
   finishMatch,
   seasonStandings,
   costToBuy,
+  sponsorPayFor,
   type Career,
 } from '../sim/career';
 import { matchProblems, matchResult, startMatch, type MatchState } from '../sim/match';
@@ -145,6 +147,7 @@ function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
   const shooter = SHOOTERS.find((s) => s.id === career.shooterId);
   const problems = entryProblems(career, m);
   const rifle = assembleRifle(loadDraft());
+  const sponsor = getSponsor(career.sponsorId);
   holder.innerHTML = `
     <section class="card">
       <p class="small mono">Next match · ${dateLabel(m)}</p>
@@ -155,6 +158,7 @@ function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
         <div><dt>Gold pays</dt><dd class="mono">${dollars(purseFor(m, 'gold'))}</dd></div>
         <div><dt>Silver pays</dt><dd class="mono">${dollars(purseFor(m, 'silver'))}</dd></div>
         <div><dt>Bronze pays</dt><dd class="mono">${dollars(purseFor(m, 'bronze'))}</dd></div>
+        <div><dt>Sponsor pays</dt><dd>${sponsor ? `<span class="mono">${dollars(sponsorPayFor(career, null))}</span> (<span class="mono">${dollars(sponsorPayFor(career, 'gold'))}</span> with a medal)` : 'No sponsor (<a href="#shop">sign one</a>)'}</dd></div>
         <div><dt>Shop time left</dt><dd>${shopTimeLabel(career.shopHours)}</dd></div>
         <div><dt>Bank</dt><dd class="mono">${dollars(career.money)}</dd></div>
         <div><dt>Shooter</dt><dd>${shooter?.name ?? '—'}${shooter?.bestAt === m.type ? ' (this is their match)' : ''}</dd></div>
@@ -217,7 +221,8 @@ function showFinished(holder: HTMLElement, f: { match: SeasonMatch; state: Match
     ? `<p class="report__purse"><strong>${ordinal(mine.place)} of ${record.placings.length}</strong> · +${pointsLabel(mine.points)} in the builders’ race</p>
        ${placingsTable(record.placings, 'Finishing order')}`
     : '';
-  const extra = `${race}<p class="report__purse"><strong>${f.purse ? `Purse: ${dollars(f.purse)}` : 'No purse this time'}</strong> · bank ${dollars(career.money)}${
+  const sponsorLine = record?.sponsorPay ? ` · ${getSponsor(career.sponsorId)?.name ?? 'Sponsor'}: ${dollars(record.sponsorPay)}` : '';
+  const extra = `${race}<p class="report__purse"><strong>${f.purse ? `Purse: ${dollars(f.purse)}` : 'No purse this time'}</strong>${sponsorLine} · bank ${dollars(career.money)}${
     following ? ` · ${shopTimeLabel(career.shopHours)} in the shop before ${following.name}` : ''
   }</p>`;
   // The PA chime, and the crowd for a medal.
@@ -239,6 +244,7 @@ function showReview(holder: HTMLElement, career: Career): void {
   const entered = career.results.filter((r) => !r.skipped);
   const count = (medal: 'gold' | 'silver' | 'bronze'): number => career.results.filter((r) => r.medal === medal).length;
   const won = career.results.reduce((a, r) => a + r.purse, 0);
+  const sponsored = career.results.reduce((a, r) => a + r.sponsorPay, 0);
   const fees = career.results.reduce((a, r) => a + r.fee, 0);
   const winner = seasonStandings(career)[0];
   const winnerLine = winner
@@ -254,6 +260,7 @@ function showReview(holder: HTMLElement, career: Career): void {
       ${pointsTable(career)}
       <dl class="facts">
         <div><dt>Purses won</dt><dd class="mono">${dollars(won)}</dd></div>
+        ${sponsored ? `<div><dt>Sponsor paid</dt><dd class="mono">${dollars(sponsored)}</dd></div>` : ''}
         <div><dt>Entry fees</dt><dd class="mono">${dollars(fees)}</dd></div>
         <div><dt>Bank</dt><dd class="mono">${dollars(career.money)}</dd></div>
       </dl>
