@@ -92,7 +92,8 @@ engineering game:
   on the bench, `ppw.slot` for the save slot being played, `ppw.volume` and
   `ppw.haptics` for sound and buzz, `ppw.tour` once the first-run
   tour is seen), IndexedDB `ppw`
-  (stores `slots` and `meta`), caches `ppw-`, save code `PPW1:`,
+  (stores `slots` and `meta`), caches `ppw-<version>` (the service
+  worker in `src/pwa/` deletes only old `ppw-` caches), save code `PPW1:`,
   rifle build codes `PPWB1:`, backup file
   `prairie-proof-works-backup-YYYY-MM-DD.txt`, `persist()` and a 14-day
   backup reminder (PR 13).

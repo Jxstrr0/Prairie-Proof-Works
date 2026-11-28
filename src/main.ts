@@ -10,12 +10,14 @@ import './styles/theme.css';
 import './styles/app.css';
 
 import { initSound } from './audio/sound';
+import { registerOffline } from './pwa/register';
 import { startSaves } from './save/manager';
 import { mountShell } from './ui/shell';
 import { initTheme } from './ui/theme';
 
 initTheme();
 initSound();
+registerOffline();
 
 // Open the saved game first (a moment at most), then draw the screens.
 // If saves can't be read, the game still starts, fresh.
