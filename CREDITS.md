@@ -33,12 +33,22 @@ Copy this and fill it in, under the right heading below:
 
 ## Fonts
 
-*None yet.* (Planned: Bricolage Grotesque and Red Hat Mono, both OFL,
-self-hosted.)
+Both are self-hosted (bundled into the game from the `@fontsource-variable`
+npm packages), so no font is loaded from another site.
+
+- **Bricolage Grotesque** by The Bricolage Grotesque Project Authors
+  Source: <https://github.com/ateliertriay/bricolage>.
+  Licence: SIL Open Font License 1.1 (<https://openfontlicense.org>).
+  Used for headings and text. Changes: none.
+- **Red Hat Mono** by The Red Hat Project Authors. Source:
+  <https://github.com/RedHatOfficial/RedHatFont>. Licence: SIL Open Font
+  License 1.1 (<https://openfontlicense.org>). Used for numbers and pencil
+  notes. Changes: none.
 
 ## Pictures and textures
 
-*None yet.*
+*None yet.* The icons, the target card and `public/favicon.svg` are drawn
+for this game in code, so they need no credit.
 
 ## 3D models and skies
 
@@ -51,4 +61,6 @@ shapes, so they need no credit.
 
 ## Code libraries
 
-*None yet.* (Planned: three.js, MIT licence.)
+Built into the game: none yet (three.js, MIT licence, arrives with the 3D).
+Tools used only to build and test it (Vite, Vitest, TypeScript) don't ship
+in the game.

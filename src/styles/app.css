@@ -1,0 +1,287 @@
+/* Layout and parts for the phone shell. Colours come from theme.css only. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+/* Faint ruled lines, like the back of a score book. Pure decoration. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 31px,
+    var(--rule) 31px 32px
+  );
+  opacity: 0.35;
+  z-index: -1;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.pencil {
+  color: var(--pencil);
+}
+
+.small {
+  font-size: 0.875rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Headings get focus after a tab change; no ring needed for that. */
+.screen__title:focus {
+  outline: none;
+}
+
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -3rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--hi);
+  color: var(--on-hi);
+  font-weight: 700;
+  border-radius: 6px;
+  z-index: 10;
+}
+
+.skip-link:focus {
+  top: 0.5rem;
+}
+
+/* ---------- Top bar ---------- */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: calc(0.5rem + env(safe-area-inset-top)) 1rem 0.5rem;
+  background: var(--paper);
+  border-bottom: 2px solid var(--ink);
+}
+
+.wordmark {
+  margin: 0;
+  font-weight: 800;
+  font-size: 1.125rem;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper-raised);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* ---------- Screen ---------- */
+
+.screen {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.25rem 1rem calc(6rem + env(safe-area-inset-bottom));
+}
+
+.screen__title {
+  margin: 0 0 0.25rem;
+  font-size: clamp(1.75rem, 7vw, 2.25rem);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.screen__blurb {
+  margin: 0 0 1.25rem;
+  color: var(--pencil);
+}
+
+.hero {
+  display: grid;
+  justify-items: center;
+  margin: 0.5rem 0 1.5rem;
+}
+
+.target {
+  width: min(70vw, 16rem);
+  height: auto;
+}
+
+.ring {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.2;
+}
+
+.ring--black {
+  fill: var(--ink);
+}
+
+.ring--x {
+  stroke: var(--paper);
+}
+
+/* Shot holes are marked with the player's highlighter. */
+.hole {
+  fill: var(--hi);
+  stroke: var(--ink);
+  stroke-width: 0.8;
+}
+
+.hero__note {
+  margin: 0.5rem 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  transform: rotate(-2deg);
+}
+
+.card {
+  margin: 0 0 1.25rem;
+  padding: 1rem;
+  background: var(--paper-raised);
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  box-shadow: var(--shadow);
+}
+
+.card p {
+  margin: 0.5rem 0 0;
+}
+
+.card__heading {
+  margin: 0;
+  font-size: 1rem;
+}
+
+/* A glued-on paster label, slightly crooked. */
+.paster {
+  display: inline-block;
+  padding: 0.125rem 0.5rem;
+  background: var(--paster);
+  color: var(--on-paster);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  transform: rotate(-1.5deg);
+}
+
+/* ---------- Tab bar ---------- */
+
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  background: var(--paper-sunk);
+  border-top: 2px solid var(--ink);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.tabbar ul {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.tabbar__link {
+  display: grid;
+  justify-items: center;
+  gap: 0.125rem;
+  min-height: 56px;
+  padding: 0.4rem 0.125rem 0.35rem;
+  color: var(--pencil);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.tabbar__link[aria-current='page'] {
+  color: var(--ink);
+}
+
+/* The current tab's label is marked with the highlighter
+ * (dark text on yellow in both themes, so it stays readable). */
+.tabbar__link[aria-current='page'] span {
+  background: var(--hi);
+  color: var(--on-hi);
+  padding: 0 0.3rem;
+  border-radius: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tabbar__link {
+    transition: color 120ms ease;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

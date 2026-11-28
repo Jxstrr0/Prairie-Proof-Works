@@ -1,1 +1,36 @@
 # Prairie Proof Works
+
+Build a sport rifle part by part, take it to the range and push it until it
+fails. Tune it, test again, then hand it to your shooter for a season of
+matches. Paper and steel targets only.
+
+A Longlight Interactive game by Kelbo. The plan is in
+[`docs/PLAN.md`](docs/PLAN.md), the approved names in
+[`docs/NAMES.md`](docs/NAMES.md), and every outside asset in
+[`CREDITS.md`](CREDITS.md).
+
+## Editing guide
+
+You can edit most things right in the GitHub app or website.
+
+| To change | Edit |
+| --- | --- |
+| The version number | `VERSION` (four numbers: Major.Minor.Patch.Build) |
+| A tab's heading or text | `src/ui/tabs.ts` |
+| Colours (light and dark) | `src/styles/theme.css` |
+| Layout and spacing | `src/styles/app.css` |
+| A name in the game | `docs/NAMES.md` first, then the code |
+
+Every change goes on a branch with a pull request. The **Check** run
+(types, tests, build) must be green before it merges. Merging into `main`
+puts the game live through the **Deploy** run.
+
+## Running it on a computer
+
+You need Node 22. Then:
+
+```
+npm install
+npm run dev      # a live copy at the address it prints
+npm run check    # types, tests and a build: what the Check run does
+```

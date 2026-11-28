@@ -1,0 +1,73 @@
+/* The "Match book" look: every colour and font in one place.
+ *
+ * Light (the main look): a manila target card, black ring lines, pencil
+ * notes, glued-on pasters, and one target-yellow highlighter (#FFC629)
+ * kept for the player's own marks and buttons.
+ * Dark ("indoor range"): concrete and cardboard under the lane lights.
+ *
+ * src/ui/theme.ts sets data-theme on <html>. Before that, the phone's own setting
+ * (prefers-color-scheme) picks, so both are handled below.
+ * Rule: a colour never carries meaning alone; it always comes with a word.
+ */
+
+:root {
+  --font-body: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --font-mono: 'Red Hat Mono Variable', ui-monospace, monospace;
+
+  /* Light: match book */
+  --paper: #efe3c4;          /* manila card, the page background */
+  --paper-raised: #f7efd9;   /* a fresh card laid on top */
+  --paper-sunk: #e2d3ab;     /* the tab bar and wells */
+  --ink: #1b1a17;            /* ring lines and main text */
+  --pencil: #57534a;         /* notes and secondary text */
+  --rule: #1b1a1733;         /* faint ruled lines */
+  --paster: #c9a76b;         /* glued-on paster patches */
+  --on-paster: #1b1a17;
+  --hi: #ffc629;             /* the highlighter: player's marks and buttons */
+  --on-hi: #1b1a17;
+  --alarm: #a3231b;          /* bursts and cease-fires, always with a word */
+  --focus: #1b1a17;
+  --shadow: 0 1px 0 #1b1a1722, 0 6px 16px -10px #1b1a1766;
+
+  color-scheme: light;
+}
+
+/* Dark: indoor range */
+:root[data-theme='dark'] {
+  --paper: #1c1d1a;
+  --paper-raised: #272824;
+  --paper-sunk: #141513;
+  --ink: #ece4cf;
+  --pencil: #b4ad9c;
+  --rule: #ece4cf2e;
+  --paster: #7a6744;
+  --on-paster: #f4ecd6;
+  --hi: #ffc629;
+  --on-hi: #1b1a17;
+  --alarm: #ff8a7a;
+  --focus: #ffc629;
+  --shadow: 0 1px 0 #00000055, 0 8px 18px -10px #000000aa;
+
+  color-scheme: dark;
+}
+
+/* Before the script runs: follow the phone, unless a theme is already set. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --paper: #1c1d1a;
+    --paper-raised: #272824;
+    --paper-sunk: #141513;
+    --ink: #ece4cf;
+    --pencil: #b4ad9c;
+    --rule: #ece4cf2e;
+    --paster: #7a6744;
+    --on-paster: #f4ecd6;
+    --hi: #ffc629;
+    --on-hi: #1b1a17;
+    --alarm: #ff8a7a;
+    --focus: #ffc629;
+    --shadow: 0 1px 0 #00000055, 0 8px 18px -10px #000000aa;
+
+    color-scheme: dark;
+  }
+}
