@@ -64,6 +64,10 @@ so they need no outside credit. Listed so we know where they came from.
 - **The range**: shelter, bench, proof wall, target frames, steel plates,
   berms, flags and the farmland beyond. File:
   `public/assets/models/range.glb`. Made by `tools/blender/range.py`.
+- **The winter venue** (the Snowfence Nordic Centre): mats, target
+  boards, backstop, snow fences, ski trail, timing hut, stand,
+  floodlights, flags, spruce woods and drifts. File:
+  `public/assets/models/winter.glb`. Made by `tools/blender/winter.py`.
 
 The sky, clouds, ground, target rings and wood grain are made in code
 (`src/three/`) from colour gradients and simple shapes.

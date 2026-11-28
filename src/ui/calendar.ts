@@ -2,7 +2,8 @@
 //
 //  1. Hire a shooter (once, and again at the start of each season).
 //  2. The next match: date, fee, what each medal pays, and whether the
-//     rifle on the bench can enter. Enter (pay the fee) or skip it. Later
+//     rifle on the bench can enter. Matches at the Snowfence Nordic Centre
+//     show the venue in 3D (venue-view.ts). Enter (pay the fee) or skip it. Later
 //     in a career a second shooter can be hired here; with two, you pick
 //     who goes on the line for each match.
 //  3. Match day itself (match.ts), then the results card with the purse.
@@ -52,6 +53,7 @@ import { placingsTable, pointsTable } from './standings';
 import { ordinal, pointsLabel, shopName, type Placing } from '../sim/rivals';
 import { PLAYER_ID } from '../data/rivals';
 import { getCareer, getLive, getWorkshop, loadDraft, setCareer, setLive, stampFor } from './state';
+import { hasVenueView, mountVenueView } from './venue-view';
 
 
 /** A finished match whose results card hasn't been dismissed yet. */
@@ -230,6 +232,7 @@ function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
       <p class="small mono">Next match · ${dateLabel(m)}</p>
       <h2 class="card__heading" tabindex="-1">${m.name}</h2>
       <p class="pencil">${type.name} at ${m.range}. ${type.blurb}</p>
+      ${hasVenueView(m.range) ? '<div class="venue-view" id="c-venue"></div>' : ''}
       <dl class="facts">
         <div><dt>Entry fee</dt><dd class="mono">${dollars(m.fee)}</dd></div>
         <div><dt>Gold pays</dt><dd class="mono">${dollars(purseFor(m, 'gold'))}</dd></div>
@@ -256,6 +259,9 @@ function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
     ${secondShooterHtml(career)}
     ${yourShootersHtml(career)}
     ${seasonList(career)}`;
+
+  const venue = holder.querySelector<HTMLElement>('#c-venue');
+  if (venue) mountVenueView(venue, m.range, loadDraft());
 
   holder.querySelector('#c-enter')?.addEventListener('click', () => {
     const paid = payEntry(getCareer());

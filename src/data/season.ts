@@ -18,6 +18,9 @@ export interface SeasonMatch {
   purse: number;
 }
 
+/** The winter venue: the biathlon is shot here. It has its own 3D venue (src/three/winter-scene.ts). */
+export const WINTER_VENUE = 'Snowfence Nordic Centre';
+
 export const SEASON: readonly SeasonMatch[] = [
   { id: 'thaw-opener', name: 'Thaw Opener', type: 'benchrest', range: 'Sightline Gun Club', month: 4, day: 17, fee: 60, purse: 400 },
   { id: 'mud-season-steel', name: 'Mud Season Steel', type: 'silhouette', range: 'Old Brickyard Range', month: 5, day: 8, fee: 70, purse: 450 },
@@ -29,7 +32,7 @@ export const SEASON: readonly SeasonMatch[] = [
   { id: 'swather-sprint', name: 'Swather Sprint', type: 'speed-steel', range: 'Rail Spur Rifle Club', month: 8, day: 21, fee: 90, purse: 600 },
   { id: 'crosswind-classic', name: 'Crosswind Classic', type: 'long-range', range: 'Windrow Range', month: 9, day: 18, fee: 150, purse: 1000 },
   { id: 'first-frost-finals', name: 'First Frost Finals', type: 'mixed', range: 'Sightline Gun Club', month: 10, day: 16, fee: 200, purse: 1500 },
-  { id: 'snowfence-biathlon', name: 'Snowfence Biathlon', type: 'biathlon', range: 'Snowfence Nordic Centre', month: 1, day: 22, fee: 120, purse: 900 },
+  { id: 'snowfence-biathlon', name: 'Snowfence Biathlon', type: 'biathlon', range: WINTER_VENUE, month: 1, day: 22, fee: 120, purse: 900 },
 ];
 
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] as const;
