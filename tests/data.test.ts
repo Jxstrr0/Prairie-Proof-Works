@@ -63,7 +63,7 @@ describe('ground rules for names and text', () => {
   const text = [
     ...BORES.flatMap((b) => [b.name, b.blurb]),
     ...LAYOUTS.flatMap((l) => [l.name, l.blurb]),
-    ...SLOTS.flatMap((s) => [s.name, s.blurb]),
+    ...SLOTS.flatMap((s) => [s.name, s.blurb, s.maker]),
     ...PARTS.flatMap((p) => [p.name, p.blurb]),
     ...STATS.flatMap((s) => [s.name, s.blurb]),
     ...WORKSHOP.flatMap((w) => [w.name, w.blurb]),
@@ -82,7 +82,8 @@ describe('ground rules for names and text', () => {
   const banned: [RegExp, string][] = [
     [/\bhunt|\bgame animal|\bdeer\b|\bmoose\b|\belk\b|\bduck|\bgopher|\bcoyote|\bvarmint|\bpredator/i, 'hunting or animals'],
     [/\bcombat\b|\btactical\b|\bmilitary\b|\bsniper\b|\bassault\b|\bpolice\b/i, 'combat'],
-    [/\bpowder\b|\bgrains?\b|\bprimer\b|\breload(ing)? data\b/i, 'ammo detail'],
+    // ("Grain Line Stocks", the stock maker, means wood grain, so it's allowed.)
+    [/\bpowder\b|\bgrains?\b(?! line stocks)|\bprimer\b|\breload(ing)? data\b/i, 'ammo detail'],
     // (A dot right after a digit is a decimal, like a ×1.25 proof load, not a cartridge size.)
     [/(?<!\d)\.\d{2,3}\b|\b\d{1,2}(\.\d)?\s?mm\b|\bcal(ibre|iber)?\b/i, 'real cartridge sizes'],
     [/\b(remington|winchester|ruger|savage|browning|anschütz|anschutz|sako|tikka|mauser|marlin|henry|lapua|accuracy international|cz)\b/i, 'real makers'],

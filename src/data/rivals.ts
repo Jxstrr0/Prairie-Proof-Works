@@ -5,6 +5,9 @@
 //
 // Each shop picks parts its own way (its `style`), and its workshop grows
 // through the season, so the rivals get tougher as the year goes on.
+//
+// The ids are the shops' first names; they stay the same so old saves keep
+// their standings. Only the `shop` name shows in the game.
 
 import type { MatchTypeId } from './matches';
 import type { BoreId, StatId, Tier } from './types';
@@ -34,7 +37,7 @@ export interface Rival {
 export const RIVALS: readonly Rival[] = [
   {
     id: 'gustafson',
-    shop: 'Gustafson Rifleworks',
+    shop: 'Fieldstone Rifleworks',
     builder: 'Ingrid Gustafson',
     shooterId: 'colby',
     style: 'master',
@@ -47,7 +50,7 @@ export const RIVALS: readonly Rival[] = [
   },
   {
     id: 'fencepost',
-    shop: 'Fencepost Rifle Co.',
+    shop: 'Baling Wire Rifle Co.',
     builder: 'Lyle Trask',
     shooterId: 'danica',
     style: 'cheap',
@@ -60,7 +63,7 @@ export const RIVALS: readonly Rival[] = [
   },
   {
     id: 'hailstone',
-    shop: 'Hailstone Match Rifles',
+    shop: 'Brass Rail Match Rifles',
     builder: 'Corinne Lalonde',
     shooterId: 'max',
     style: 'money',
@@ -73,7 +76,7 @@ export const RIVALS: readonly Rival[] = [
   },
   {
     id: 'quarterline',
-    shop: 'Quarterline Custom',
+    shop: 'Breaker Bar Custom',
     builder: 'Bo Nakamura',
     shooterId: 'tilly',
     style: 'upstart',

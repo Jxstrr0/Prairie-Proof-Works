@@ -93,7 +93,7 @@ export function mountBuild(root: HTMLElement): void {
       ${SLOTS.map(
         (s) => `
         <label class="field">
-          <span class="field__label">${s.name}</span>
+          <span class="field__label">${s.name} <span class="small pencil">from ${s.maker.replace(/&/g, '&amp;')}</span></span>
           <select id="b-slot-${s.id}" data-slot="${s.id}"></select>
         </label>
         <p class="field__note pencil" id="b-note-${s.id}"></p>`,
