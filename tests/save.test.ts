@@ -86,6 +86,14 @@ describe('save codes', () => {
     expect(career?.results).toHaveLength(1);
     expect(career?.results[0]?.medal).toBeNull();
     expect(career?.pastSeasons).toEqual([]);
+    // Older saves have no second shooter.
+    expect(career?.secondShooterId).toBeNull();
+  });
+
+  it('keep a second shooter, but never the same one twice or a made-up one', () => {
+    expect(cleanCareer({ shooterId: 'jo', secondShooterId: 'ray' })?.secondShooterId).toBe('ray');
+    expect(cleanCareer({ shooterId: 'jo', secondShooterId: 'jo' })?.secondShooterId).toBeNull();
+    expect(cleanCareer({ shooterId: 'jo', secondShooterId: 'nobody' })?.secondShooterId).toBeNull();
   });
 });
 

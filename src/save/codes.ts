@@ -130,6 +130,9 @@ export function cleanCareer(value: unknown): Career | null {
     shopHours: Math.max(0, num(value.shopHours, fresh.shopHours)),
     tier: (tier >= 0 && tier < WORKSHOP.length ? tier : 0) as Tier,
     shooterId: SHOOTERS.some((s) => s.id === value.shooterId) ? String(value.shooterId) : null,
+    // (Older saves have no second shooter. It must be a known shooter, and not the first one.)
+    secondShooterId:
+      SHOOTERS.some((s) => s.id === value.secondShooterId) && value.secondShooterId !== value.shooterId ? String(value.secondShooterId) : null,
     sponsorId: SPONSORS.some((s) => s.id === value.sponsorId) ? String(value.sponsorId) : null,
     results: Array.isArray(value.results) ? value.results.map(cleanResult).filter((r): r is SeasonResult => r !== null) : [],
     pastSeasons: Array.isArray(value.pastSeasons) ? value.pastSeasons.map(cleanPast).filter((p): p is PastSeason => p !== null) : [],

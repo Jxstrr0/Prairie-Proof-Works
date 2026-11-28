@@ -2,18 +2,26 @@
 //
 //  1. Hire a shooter (once, and again at the start of each season).
 //  2. The next match: date, fee, what each medal pays, and whether the
-//     rifle on the bench can enter. Enter (pay the fee) or skip it.
+//     rifle on the bench can enter. Enter (pay the fee) or skip it. Later
+//     in a career a second shooter can be hired here; with two, you pick
+//     who goes on the line for each match.
 //  3. Match day itself (match.ts), then the results card with the purse.
 //  4. When the season is done, a review and "Start the next season".
 //
 // The career lives in state.ts, which the save system writes to the current slot.
 
 import { buzz, play } from '../audio/sound';
-import { SHOOTERS, getMatchType } from '../data/matches';
+import { SECOND_SHOOTER, SHOOTERS, getMatchType } from '../data/matches';
 import { MONTHS, SEASON, type SeasonMatch } from '../data/season';
 import { getSponsor } from '../data/sponsors';
 import {
   hireShooter,
+  hireSecondShooter,
+  secondShooterOpen,
+  yourShooters,
+  bestShooterFor,
+  bestAtLabel,
+  medalsThisSeason,
   nextMatch,
   payEntry,
   purseFor,
@@ -99,10 +107,58 @@ function seasonList(career: Career): string {
   </section>`;
 }
 
-function shooterOptions(selected: string | null): string {
-  return SHOOTERS.map(
-    (s, i) => `<label class="call"><input type="radio" name="c-shooter" value="${s.id}" ${(selected ? s.id === selected : i === 0) ? 'checked' : ''}><span><strong>${s.name}</strong>, best at ${getMatchType(s.bestAt).name.toLowerCase()}<br><span class="pencil small">${s.line}</span></span></label>`,
-  ).join('');
+/** Radio buttons for picking a shooter. `name` groups them; `except` leaves one out. */
+function shooterOptions(selected: string | null, name = 'c-shooter', except: string | null = null): string {
+  const list = SHOOTERS.filter((s) => s.id !== except);
+  return list
+    .map(
+      (s, i) =>
+        `<label class="call"><input type="radio" name="${name}" value="${s.id}" ${(selected ? s.id === selected : i === 0) ? 'checked' : ''}><span><strong>${s.name}</strong>, ${bestAtLabel(s)}<br><span class="pencil small">${s.line}</span></span></label>`,
+    )
+    .join('');
+}
+
+/** Who shoots this match: a fact line with one shooter, a choice with two. */
+function lineupHtml(career: Career, m: SeasonMatch): string {
+  const team = yourShooters(career);
+  if (team.length < 2) {
+    const shooter = team[0];
+    return `<dl class="facts"><div><dt>Shooter</dt><dd>${shooter?.name ?? '—'}${shooter?.bestAt === m.type ? ' (this is their match)' : ''}</dd></div></dl>`;
+  }
+  const pick = bestShooterFor(career, m.type);
+  return `<fieldset class="field calls">
+      <legend class="field__label">On the line</legend>
+      ${team
+        .map(
+          (s) =>
+            `<label class="call"><input type="radio" name="c-line" value="${s.id}" ${s.id === pick ? 'checked' : ''}><span><strong>${s.name}</strong>, ${bestAtLabel(s)}${s.bestAt === m.type ? ' <span class="paster">Their match</span>' : ''}</span></label>`,
+        )
+        .join('')}
+    </fieldset>`;
+}
+
+/** The second shooter: how to unlock one, or who to hire. Empty once you have two. */
+function secondShooterHtml(career: Career): string {
+  if (career.secondShooterId || !career.shooterId) return '';
+  const fee = dollars(SECOND_SHOOTER.signingFee);
+  if (!secondShooterOpen(career)) {
+    const medals = medalsThisSeason(career);
+    return `<section class="card">
+        <h2 class="card__heading">A second shooter</h2>
+        <p class="pencil">Hire a second shooter from season ${SECOND_SHOOTER.fromSeason}, or sooner once you win ${SECOND_SHOOTER.medals} medals this season (${medals} so far). Then you pick who shoots each match.</p>
+      </section>`;
+  }
+  const short = SECOND_SHOOTER.signingFee > career.money;
+  return `<section class="card" id="c-second">
+      <h2 class="card__heading">A second shooter</h2>
+      <p class="pencil">Hire a second shooter for a ${fee} signing fee. Then you pick who goes on the line for each match, so the right one shoots it. Both stay on from season to season.</p>
+      <fieldset class="field calls">
+        <legend class="field__label">Second shooter</legend>
+        ${shooterOptions(null, 'c-second-pick', career.shooterId)}
+      </fieldset>
+      ${short ? `<p class="small">The fee is ${fee} and there’s ${dollars(career.money)} in the bank.</p>` : ''}
+      <p><button type="button" class="button" id="c-hire-second" ${short ? 'disabled' : ''}>Hire (${fee})</button></p>
+    </section>`;
 }
 
 /** Step 1: pick the shooter who'll carry your rifles this season. */
@@ -110,7 +166,7 @@ function showHire(holder: HTMLElement, career: Career): void {
   holder.innerHTML = `
     <section class="card">
       <h2 class="card__heading">Hire your shooter</h2>
-      <p class="pencil">One shooter shoots every match this season. Each is best at one kind of match and fine at the rest. You can change at the start of each season.</p>
+      <p class="pencil">Your shooter shoots every match this season. Each is best at one kind of match and fine at the rest. You can change at the start of each season, and hire a second shooter later on.</p>
       <fieldset class="field calls">
         <legend class="field__label">Shooter</legend>
         ${shooterOptions(career.shooterId)}
@@ -144,7 +200,6 @@ function entryProblems(career: Career, m: SeasonMatch): string[] {
 /** Step 2: the next match, and enter or skip. */
 function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
   const type = getMatchType(m.type);
-  const shooter = SHOOTERS.find((s) => s.id === career.shooterId);
   const problems = entryProblems(career, m);
   const rifle = assembleRifle(loadDraft());
   const sponsor = getSponsor(career.sponsorId);
@@ -161,8 +216,8 @@ function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
         <div><dt>Sponsor pays</dt><dd>${sponsor ? `<span class="mono">${dollars(sponsorPayFor(career, null))}</span> (<span class="mono">${dollars(sponsorPayFor(career, 'gold'))}</span> with a medal)` : 'No sponsor (<a href="#shop">sign one</a>)'}</dd></div>
         <div><dt>Shop time left</dt><dd>${shopTimeLabel(career.shopHours)}</dd></div>
         <div><dt>Bank</dt><dd class="mono">${dollars(career.money)}</dd></div>
-        <div><dt>Shooter</dt><dd>${shooter?.name ?? '—'}${shooter?.bestAt === m.type ? ' (this is their match)' : ''}</dd></div>
       </dl>
+      ${lineupHtml(career, m)}
       <p class="pencil small">Rifle on the bench: ${rifle.layout.name}, ${rifle.bore.name}, ${rifle.weightKg} kg.</p>
       ${
         problems.length
@@ -176,15 +231,27 @@ function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
         <button type="button" class="button button--quiet" id="c-skip">Skip this match</button>
       </p>
     </section>
+    ${secondShooterHtml(career)}
     ${seasonList(career)}`;
 
   holder.querySelector('#c-enter')?.addEventListener('click', () => {
     const paid = payEntry(getCareer());
     if (!paid || !paid.shooterId) return;
+    // With two shooters, whoever is picked under "On the line"; otherwise your shooter.
+    const picked = holder.querySelector<HTMLInputElement>('input[name=c-line]:checked')?.value;
+    const shooterId = picked && yourShooters(paid).some((s) => s.id === picked) ? picked : paid.shooterId;
     setCareer(paid);
-    const state = startMatch(m.type, assembleRifle(loadDraft()), paid.shooterId, `s${paid.season}-${m.id}-${Date.now()}`);
+    const state = startMatch(m.type, assembleRifle(loadDraft()), shooterId, `s${paid.season}-${m.id}-${Date.now()}`);
     setLive({ matchId: m.id, state });
     playLive(holder, m, state);
+  });
+  holder.querySelector('#c-hire-second')?.addEventListener('click', () => {
+    const picked = holder.querySelector<HTMLInputElement>('input[name=c-second-pick]:checked')?.value;
+    const hired = picked ? hireSecondShooter(getCareer(), picked) : null;
+    if (!hired) return;
+    setCareer(hired);
+    render(holder);
+    holder.querySelector<HTMLElement>('.card__heading')?.focus();
   });
   holder.querySelector('#c-skip')?.addEventListener('click', () => {
     setCareer(skipMatch(getCareer()));
@@ -265,9 +332,14 @@ function showReview(holder: HTMLElement, career: Career): void {
         <div><dt>Bank</dt><dd class="mono">${dollars(career.money)}</dd></div>
       </dl>
       <fieldset class="field calls">
-        <legend class="field__label">Shooter for next season</legend>
+        <legend class="field__label">${career.secondShooterId ? 'First shooter for next season' : 'Shooter for next season'}</legend>
         ${shooterOptions(career.shooterId)}
       </fieldset>
+      ${
+        career.secondShooterId
+          ? `<p class="pencil small">${SHOOTERS.find((s) => s.id === career.secondShooterId)?.name ?? 'Your second shooter'} stays on as your second shooter. Pick them above to swap the two.</p>`
+          : ''
+      }
       <p><button type="button" class="button button--wide" id="c-new">Start season ${career.season + 1}</button></p>
     </section>
     ${seasonList(career)}`;

@@ -29,7 +29,7 @@ import { getCareer, setCareer } from './state';
 function booksHtml(): string {
   const career = getCareer();
   const m = nextMatch(career);
-  const shooter = SHOOTERS.find((s) => s.id === career.shooterId);
+  const shooters = [career.shooterId, career.secondShooterId].map((id) => SHOOTERS.find((s) => s.id === id)?.name).filter(Boolean);
   const table = seasonStandings(career);
   const mine = table.find((row) => row.builderId === PLAYER_ID);
   return `<section class="card" id="s-books">
@@ -38,7 +38,7 @@ function booksHtml(): string {
         <div><dt>Bank</dt><dd class="mono">${dollars(career.money)}</dd></div>
         <div><dt>Shop time left</dt><dd>${shopTimeLabel(career.shopHours)}</dd></div>
         <div><dt>Next match</dt><dd>${m ? `${m.name}, ${dateLabel(m)} (${getMatchType(m.type).name})` : 'Season over'}</dd></div>
-        <div><dt>Shooter</dt><dd>${shooter ? shooter.name : 'Not hired yet'}</dd></div>
+        <div><dt>${shooters.length > 1 ? 'Shooters' : 'Shooter'}</dt><dd>${shooters.length ? shooters.join(' and ') : 'Not hired yet'}</dd></div>
         <div><dt>Sponsor</dt><dd>${getSponsor(career.sponsorId)?.name ?? 'None yet'}</dd></div>
         <div><dt>Points race</dt><dd>${ordinal(mine?.place ?? table.length)} of ${table.length}, ${pointsLabel(mine?.points ?? 0)}</dd></div>
         <div><dt>Workshop</dt><dd>${WORKSHOP[career.tier]?.name ?? ''}</dd></div>

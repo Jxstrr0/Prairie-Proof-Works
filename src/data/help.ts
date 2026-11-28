@@ -6,6 +6,7 @@
 // (a test in tests/data.test.ts checks the banned words here too).
 
 import type { TabId } from '../ui/tabs';
+import { SECOND_SHOOTER } from './matches';
 
 export interface TourStep {
   /** The screen the tour shows behind this step. */
@@ -86,7 +87,7 @@ export const LESSONS: readonly Lesson[] = [
     title: 'Making the calls',
     paragraphs: [
       'Before each stage you see the wind. Steady on is the safe call. Waiting for a lull cuts the wind but rushes the shots, so the barrel heats faster. Resting the barrel cools it, but you only get a couple of rests a match.',
-      'On timed stages you can push the pace: quicker shots, shakier hold. Each shooter is best at one kind of match, so hire the one who suits the season ahead.',
+      'On timed stages you can push the pace: quicker shots, shakier hold. Each shooter is best at one kind of match, so hire the one who suits the season ahead. Later you can hire a second shooter and send the right one to each match.',
     ],
   },
   {
@@ -129,6 +130,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   { term: 'Proof load', meaning: 'A deliberately strong shot fired remotely from behind the wall, to test the rifle holds. Shown as ×1.00 to ×1.60.' },
   { term: 'Purse', meaning: 'Prize money. Gold takes the full purse; silver and bronze take a share.' },
   { term: 'Range officer', meaning: 'Runs the line and makes the safety calls. At the proof bench, that’s Marg Halvorsen.' },
+  { term: 'Second shooter', meaning: `A second shooter joins from season ${SECOND_SHOOTER.fromSeason}, or sooner after ${SECOND_SHOOTER.medals} medals in a season, for a one-off signing fee. With two, you pick who goes on the line for each match on the Calendar.` },
   { term: 'Shop time', meaning: 'Working hours before the next match. Range tests use it up.' },
   { term: 'Sponsor', meaning: 'A local business that pays a little for every match you enter, and more for a medal. One at a time, signed on the Shop screen to the end of the season. The bigger names want medals first.' },
   { term: 'Stiffness', meaning: 'How little the rifle flexes. Keeps groups tight as it heats and fights the zero walking.' },

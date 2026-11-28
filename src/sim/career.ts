@@ -1,5 +1,6 @@
 // The career: money in the bank, the parts you own, shop time before the
-// next match, your shooter, and the season's results so far.
+// next match, your shooter (and later a second one), and the season's
+// results so far.
 //
 // Money is spent when you buy parts for a build (parts you already own
 // are free to fit again), on range fees, proof shots and entry fees. It
@@ -10,6 +11,7 @@
 
 import { LAYOUTS, PARTS, SLOTS, STARTING_MONEY, UNLOCKS, WORKSHOP, type Tier, type WorkshopTier } from '../data';
 import { PLAYER_ID } from '../data/rivals';
+import { SECOND_SHOOTER, SHOOTERS, getMatchType, type MatchTypeId, type Shooter } from '../data/matches';
 import type { Medal } from './match';
 import { SEASON, SHOP, type SeasonMatch } from '../data/season';
 import { getSponsor, type Sponsor } from '../data/sponsors';
@@ -53,6 +55,8 @@ export interface Career {
   tier: Tier;
   /** Your hired shooter, or null before you hire one. */
   shooterId: string | null;
+  /** Your second shooter, hired later in a career (SECOND_SHOOTER), or null. */
+  secondShooterId: string | null;
   /** Your sponsor this season, or null. Contracts run to the end of the season. */
   sponsorId: string | null;
   results: SeasonResult[];
@@ -74,6 +78,7 @@ export function newCareer(): Career {
     shopHours: SHOP.daysBeforeOpener * SHOP.hoursPerDay,
     tier: 0,
     shooterId: null,
+    secondShooterId: null,
     sponsorId: null,
     results: [],
     pastSeasons: [],
@@ -162,8 +167,44 @@ export function seasonOver(career: Career): boolean {
   return career.next >= SEASON.length;
 }
 
+/**
+ * Hires (or changes) your first shooter. Picking your second shooter
+ * swaps the two, so nobody is on the books twice.
+ */
 export function hireShooter(career: Career, shooterId: string): Career {
-  return { ...career, shooterId };
+  const secondShooterId = career.secondShooterId === shooterId ? career.shooterId : career.secondShooterId;
+  return { ...career, shooterId, secondShooterId };
+}
+
+/** Whether a second shooter can be hired yet: from season 2, or with enough medals this season. */
+export function secondShooterOpen(career: Career): boolean {
+  return career.season >= SECOND_SHOOTER.fromSeason || medalsThisSeason(career) >= SECOND_SHOOTER.medals;
+}
+
+/** Hires the second shooter and pays the signing fee. Null if it isn't open yet, there's one already, or there isn't the money. */
+export function hireSecondShooter(career: Career, shooterId: string): Career | null {
+  const known = SHOOTERS.some((s) => s.id === shooterId);
+  if (!known || !career.shooterId || career.secondShooterId || shooterId === career.shooterId) return null;
+  if (!secondShooterOpen(career) || SECOND_SHOOTER.signingFee > career.money) return null;
+  return { ...career, secondShooterId: shooterId, money: career.money - SECOND_SHOOTER.signingFee };
+}
+
+/** Your shooters, first one first (none before you hire). */
+export function yourShooters(career: Career): Shooter[] {
+  return [career.shooterId, career.secondShooterId]
+    .map((id) => SHOOTERS.find((s) => s.id === id))
+    .filter((s): s is Shooter => s !== undefined);
+}
+
+/** Who should shoot a match of this type: the one who's best at it, else your first shooter. */
+export function bestShooterFor(career: Career, type: MatchTypeId): string | null {
+  const team = yourShooters(career);
+  return (team.find((s) => s.bestAt === type) ?? team[0])?.id ?? null;
+}
+
+/** "best at benchrest", for a shooter list. */
+export function bestAtLabel(shooter: Shooter): string {
+  return `best at ${getMatchType(shooter.bestAt).name.toLowerCase()}`;
 }
 
 /** Day of the season year, counting from 1 April, so January's biathlon comes last. */
