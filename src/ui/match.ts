@@ -17,6 +17,7 @@ import {
 } from '../sim/match';
 import { holeSize } from '../sim/report';
 import { dollars } from '../sim/rifle';
+import { mountMatchView, type ShotView, type StageView } from './match-view';
 import { drawPlates } from './plates';
 import { reducedMotion } from './range-shared';
 import { getWorkshop } from './state';
@@ -34,6 +35,33 @@ function shotSound(stage: StageResult, index: number): void {
 
 /** Shots appear this far apart (ms) on match day, unless motion is reduced. */
 const SHOT_MS = 260;
+/** A little slower with the 3D on, so you can watch the steel. */
+const SHOT_MS_3D = 480;
+
+/** What the 3D view needs to know about the next stage. */
+export function stageView(state: MatchState, index = state.stages.length): StageView | null {
+  const type = matchType(state);
+  const spec = type.stages[index];
+  if (!spec) return null;
+  const rules = stageRules(type, spec);
+  return {
+    posture: spec.posture,
+    scoring: rules.scoring,
+    plateShape: spec.plateShape ?? 'circle',
+    shots: spec.shots,
+    plateMm: spec.plateMm ?? 150,
+    distanceM: spec.distanceM,
+    windKmh: forecast(state, index).windKmh,
+    ringScale: rules.ringScale,
+    holeMm: holeSize(state.rifle),
+  };
+}
+
+/** One match shot, as the 3D view shows it. */
+export function shotView(stage: StageResult, index: number): ShotView {
+  const s = stage.shots[index];
+  return { fired: Boolean(s?.fired), hit: Boolean(s && s.score > 0), x: s?.x ?? 0, y: s?.y ?? 0 };
+}
 
 /** What Gord Lindqvist says on the PA at the end. */
 export const PA: Record<'gold' | 'silver' | 'bronze' | 'none', string> = {
@@ -70,6 +98,8 @@ export interface MatchHooks {
   onStage(state: MatchState): void;
   /** When the last stage is done and "See the results" is tapped. */
   onFinished(state: MatchState): void;
+  /** Where the match is shot (a range's name), so the 3D can show that venue. */
+  venue?: string;
 }
 
 /** Before a stage: read the wind and make the call; then shoot it. */
@@ -100,6 +130,7 @@ export function showStage(holder: HTMLElement, state: MatchState, hooks: MatchHo
           })
           .join('')}
       </fieldset>
+      <div class="match-3d" id="m-3d" hidden></div>
       <p class="range-call" id="m-said" aria-live="polite">Eyes and ears on.</p>
       <div class="target-frame" id="m-picture"></div>
       <p class="range-readout mono" id="m-readout" aria-live="polite"></p>
@@ -117,6 +148,10 @@ export function showStage(holder: HTMLElement, state: MatchState, hooks: MatchHo
   const said = $('#m-said');
   const readout = $('#m-readout');
   const inputs = [...holder.querySelectorAll<HTMLInputElement>('#m-calls input')];
+  // The 3D match view (skipped in Lite mode). Everything below works without it.
+  const firstView = stageView(state, index);
+  const view3d = firstView ? mountMatchView($('#m-3d'), state, firstView, hooks.venue) : null;
+  const shotMs = view3d?.shown ? SHOT_MS_3D : SHOT_MS;
 
   shoot.addEventListener('click', () => {
     const call = (inputs.find((i) => i.checked)?.value ?? 'steady') as CallId;
@@ -129,7 +164,13 @@ export function showStage(holder: HTMLElement, state: MatchState, hooks: MatchHo
     const total = stage.shots.length;
 
     const done = (): void => {
-      if (reducedMotion()) play('shot');
+      if (reducedMotion()) {
+        play('shot');
+        view3d?.settle(stage.shots.map((_, i) => shotView(stage, i)));
+      }
+      view3d?.call('cease');
+      // A strong stage gets a cheer from behind the rope.
+      if (stage.outOf100 >= 80) view3d?.cheer();
       play('whistle', reducedMotion() ? 0.4 : 0.2);
       picture.innerHTML = stagePicture(next, stage, total);
       said.textContent = stage.lines.join(' ');
@@ -147,6 +188,8 @@ export function showStage(holder: HTMLElement, state: MatchState, hooks: MatchHo
     };
 
     said.textContent = stage.lines[0] ?? 'Commence fire.';
+    view3d?.wind(stage.windKmh);
+    view3d?.call('hot');
     // A gust before a windy stage.
     if (stage.windKmh >= 12) play('wind');
     if (reducedMotion()) {
@@ -157,12 +200,14 @@ export function showStage(holder: HTMLElement, state: MatchState, hooks: MatchHo
     const step = (): void => {
       shown += 1;
       shotSound(stage, shown - 1);
+      view3d?.fire(shown - 1, shotView(stage, shown - 1));
       picture.innerHTML = stagePicture(next, stage, shown);
       readout.textContent = `Shot ${shown} of ${total}`;
-      window.setTimeout(shown < total ? step : done, SHOT_MS);
+      window.setTimeout(shown < total ? step : done, shotMs);
     };
     picture.innerHTML = stagePicture(next, stage, 0);
-    window.setTimeout(step, SHOT_MS);
+    // With the 3D on, a beat after "commence fire" before the first shot.
+    window.setTimeout(step, view3d?.shown ? shotMs * 2 : shotMs);
   });
 
   const rules = stageRules(type, spec);

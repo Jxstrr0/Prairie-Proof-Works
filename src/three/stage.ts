@@ -14,6 +14,8 @@ export interface Stage {
   canvas: HTMLCanvasElement;
   /** Draws one frame. */
   render(): void;
+  /** Swaps in a custom way to draw a frame (match day adds a spotting-scope picture). */
+  setDraw(draw: () => void): void;
   /** True while the canvas is still on the page. */
   alive(): boolean;
   dispose(): void;
@@ -77,6 +79,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   size();
 
   let disposed = false;
+  let draw = (): void => renderer.render(scene, camera);
   const resize = new ResizeObserver(() => {
     if (!stage.alive()) return stage.dispose();
     size();
@@ -90,7 +93,10 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
     camera,
     canvas,
     render: () => {
-      if (!disposed) renderer.render(scene, camera);
+      if (!disposed) draw();
+    },
+    setDraw: (fn) => {
+      draw = fn;
     },
     alive: () => !disposed && canvas.isConnected,
     dispose: () => {

@@ -187,7 +187,7 @@ function firingLine(): THREE.Group {
 }
 
 /** How high the barrel sits above the ground: on a sandbag, or higher on a bipod or front rest. */
-function restHeight(b: Build): number {
+export function restHeight(b: Build): number {
   if (b.parts.support === 'support-bipod') return 0.99;
   if (b.parts.support === 'support-front-rest') return 0.97;
   return 0.94;
@@ -248,13 +248,18 @@ function cardUVs(mesh: THREE.Mesh): void {
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
 }
 
-export function mountRangeScene(container: HTMLElement, build: Build): RangeScene {
-  const stage = createStage(container, { aspect: 16 / 10, fov: 42, alpha: false, shadows: true });
-  const { scene, camera } = stage;
+/**
+ * Everything around the rifle: the sky, clouds, ground, the sun (with
+ * shadows around the firing line) and the range itself. Code-made boxes
+ * stand in until the Blender range loads; then it swaps in and `redraw`
+ * is called. Match day (match-scene.ts) uses this too.
+ */
+export function addRangeBackdrop(scene: THREE.Scene, redraw: () => void): void {
   scene.fog = new THREE.Fog(new THREE.Color(SKY_HORIZON), 60, 700);
 
   scene.add(new THREE.HemisphereLight(0xfff6e2, 0x7a6448, 1.9));
   const sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
+  sun.name = 'sun';
   sun.position.set(-30, 50, 20);
   // Shadows only around the firing line, where you can see them.
   sun.castShadow = true;
@@ -278,6 +283,7 @@ export function mountRangeScene(container: HTMLElement, build: Build): RangeScen
   scene.add(ground);
   // Code-made stand-ins, until the Blender range arrives.
   const standIn = new THREE.Group();
+  standIn.name = 'range-stand-in';
   const lane = new THREE.Mesh(new THREE.PlaneGeometry(26, 130), mat(LANE, 1));
   lane.rotation.x = -Math.PI / 2;
   lane.position.set(0, 0.01, -62);
@@ -286,8 +292,23 @@ export function mountRangeScene(container: HTMLElement, build: Build): RangeScen
   addBox(standIn, [30, 4, 6], [0, 2, -58], mat(BERM));
   addBox(standIn, [60, 9, 10], [0, 4.5, -128], mat(BERM));
   standIn.add(firingLine());
-  standIn.add(targets());
+  const plates = targets();
+  plates.name = 'targets';
+  standIn.add(plates);
   scene.add(standIn);
+
+  void loadKit(RANGE).then((rangeKit) => {
+    if (!rangeKit) return;
+    scene.remove(standIn);
+    disposeModel(standIn);
+    scene.add(blenderRange(rangeKit).group);
+    redraw();
+  });
+}
+
+export function mountRangeScene(container: HTMLElement, build: Build): RangeScene {
+  const stage = createStage(container, { aspect: 16 / 10, fov: 42, alpha: false, shadows: true });
+  const { scene, camera } = stage;
   let sandbag: THREE.Object3D | null = null;
 
   // Standing just behind the bench, a little to the right, looking over
@@ -317,17 +338,13 @@ export function mountRangeScene(container: HTMLElement, build: Build): RangeScen
     stage.render();
   };
 
-  show(build);
-
-  void loadKit(RANGE).then((rangeKit) => {
-    if (!rangeKit || !stage.alive()) return;
-    scene.remove(standIn);
-    disposeModel(standIn);
-    const range = blenderRange(rangeKit);
-    sandbag = range.sandbag;
-    scene.add(range.group);
+  addRangeBackdrop(scene, () => {
+    if (!stage.alive()) return;
+    sandbag = scene.getObjectByName('sandbag-front') ?? null;
     show(current);
   });
+  show(build);
+
   void loadKit(RIFLE_PARTS).then((rifleKit) => {
     if (!rifleKit || !stage.alive()) return;
     kit = rifleKit;
