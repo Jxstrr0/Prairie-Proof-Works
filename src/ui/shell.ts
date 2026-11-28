@@ -8,6 +8,7 @@ import { mountBuild } from './build';
 import { icon } from './icons';
 import { mountRange } from './range';
 import { mountCalendar } from './calendar';
+import { maybeStartTour, openHelp } from './help';
 import { mountShop } from './shop';
 import { RELOAD_EVENT } from './state';
 import { mountStandings } from './standings';
@@ -69,7 +70,10 @@ export function mountShell(root: HTMLElement): void {
     <a class="skip-link" href="#screen">Skip to content</a>
     <header class="topbar">
       <p class="wordmark"><span class="wordmark__big">Prairie Proof Works</span></p>
-      <button type="button" class="icon-button" id="theme-toggle">${themeButtonHtml()}</button>
+      <div class="topbar__buttons">
+        <button type="button" class="icon-button" id="help-open">${icon('help')}<span class="visually-hidden">Help</span></button>
+        <button type="button" class="icon-button" id="theme-toggle">${themeButtonHtml()}</button>
+      </div>
     </header>
     <main id="screen" class="screen"></main>
     <nav class="tabbar" aria-label="Main">
@@ -83,6 +87,8 @@ export function mountShell(root: HTMLElement): void {
   const screen = root.querySelector<HTMLElement>('#screen');
   const themeButton = root.querySelector<HTMLButtonElement>('#theme-toggle');
   if (!screen || !themeButton) throw new Error('Shell failed to build');
+
+  root.querySelector('#help-open')?.addEventListener('click', openHelp);
 
   themeButton.addEventListener('click', () => {
     toggleTheme();
@@ -111,6 +117,7 @@ export function mountShell(root: HTMLElement): void {
   };
 
   window.addEventListener('hashchange', () => show(true));
+  maybeStartTour();
   // A different game was loaded (another save slot, a save code, a build
   // code): draw the current screen again from the new state.
   document.addEventListener(RELOAD_EVENT, () => show(false, true));

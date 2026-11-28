@@ -90,7 +90,8 @@ engineering game:
 - Storage names (only ever touch our own): localStorage keys `ppw.*`
   (`ppw.theme`, `ppw.lite` for Lite mode, `ppw.draft` for the rifle
   on the bench, `ppw.slot` for the save slot being played, `ppw.volume` and
-  `ppw.haptics` for sound and buzz), IndexedDB `ppw`
+  `ppw.haptics` for sound and buzz, `ppw.tour` once the first-run
+  tour is seen), IndexedDB `ppw`
   (stores `slots` and `meta`), caches `ppw-`, save code `PPW1:`,
   rifle build codes `PPWB1:`, backup file
   `prairie-proof-works-backup-YYYY-MM-DD.txt`, `persist()` and a 14-day

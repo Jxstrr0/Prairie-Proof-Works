@@ -13,6 +13,7 @@ import {
 import { validateData } from '../src/data/validate';
 import { CALLS, MATCH_TYPES, RIVAL_SHOOTERS, SHOOTERS } from '../src/data/matches';
 import { RIVALS } from '../src/data/rivals';
+import { GLOSSARY, LESSONS, TOUR } from '../src/data/help';
 import { SEASON } from '../src/data/season';
 
 describe('data tables', () => {
@@ -71,13 +72,17 @@ describe('ground rules for names and text', () => {
     ...RIVAL_SHOOTERS.flatMap((x) => [x.name, x.line]),
     ...RIVALS.flatMap((r) => [r.shop, r.builder, r.blurb]),
     ...SEASON.flatMap((m) => [m.name, m.range]),
+    ...TOUR.flatMap((t) => [t.title, t.text]),
+    ...LESSONS.flatMap((l) => [l.title, ...l.paragraphs]),
+    ...GLOSSARY.flatMap((g) => [g.term, g.meaning]),
   ];
 
   const banned: [RegExp, string][] = [
     [/\bhunt|\bgame animal|\bdeer\b|\bmoose\b|\belk\b|\bduck|\bgopher|\bcoyote|\bvarmint|\bpredator/i, 'hunting or animals'],
     [/\bcombat\b|\btactical\b|\bmilitary\b|\bsniper\b|\bassault\b|\bpolice\b/i, 'combat'],
     [/\bpowder\b|\bgrains?\b|\bprimer\b|\breload(ing)? data\b/i, 'ammo detail'],
-    [/\.\d{2,3}\b|\b\d{1,2}(\.\d)?\s?mm\b|\bcal(ibre|iber)?\b/i, 'real cartridge sizes'],
+    // (A dot right after a digit is a decimal, like a ×1.25 proof load, not a cartridge size.)
+    [/(?<!\d)\.\d{2,3}\b|\b\d{1,2}(\.\d)?\s?mm\b|\bcal(ibre|iber)?\b/i, 'real cartridge sizes'],
     [/\b(remington|winchester|ruger|savage|browning|anschütz|anschutz|sako|tikka|mauser|marlin|henry|lapua|accuracy international|cz)\b/i, 'real makers'],
   ];
 

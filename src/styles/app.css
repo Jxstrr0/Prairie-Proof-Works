@@ -1230,3 +1230,64 @@ textarea {
 .field + .check {
   margin-top: 0.75rem;
 }
+
+/* ---------- Help and the tour ---------- */
+
+.topbar__buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* A sheet: the browser's <dialog>, styled as a card. */
+.sheet {
+  width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 3rem);
+  padding: 1rem 1.25rem;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  overflow-y: auto;
+}
+
+.sheet::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
+.sheet__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+/* The tour sits near the bottom, so the screen behind it shows. */
+.tour {
+  margin-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
+
+.lesson {
+  border-bottom: 1px dashed var(--rule);
+  padding: 0.5rem 0;
+}
+
+.lesson summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.glossary div {
+  padding: 0.35rem 0;
+  border-bottom: 1px dashed var(--rule);
+}
+
+.glossary dt {
+  font-weight: 700;
+}
+
+.glossary dd {
+  margin: 0;
+}
