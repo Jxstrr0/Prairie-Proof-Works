@@ -1779,3 +1779,25 @@ textarea {
 .shooter-card .stars {
   font-size: 1.1rem;
 }
+
+/* ---------- Story beats and rival banter ---------- */
+
+/* A quote: your shooter at a big moment, or a rival builder in the pits. */
+.quote {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--ink);
+}
+
+.quote--rival {
+  border-left-style: dashed;
+}
+
+.quote blockquote {
+  margin: 0.15rem 0;
+  font-style: italic;
+}
+
+.quote figcaption {
+  font-size: 0.875rem;
+}

@@ -25,6 +25,7 @@ export interface Outing {
 /** Something worth telling the player after a match. */
 export type GrowthNews =
   | { kind: 'first'; shooterId: string }
+  | { kind: 'firstMedal'; shooterId: string }
   | { kind: 'level'; shooterId: string; typeId: MatchTypeId; level: number }
   | { kind: 'trait'; shooterId: string; traitId: TraitId };
 
@@ -66,7 +67,10 @@ export function recordOuting(growth: Growth, outing: Outing): { growth: Growth; 
   const seasons = before.seasons.includes(outing.season) ? before.seasons : [...before.seasons, outing.season];
   const counts: Partial<Record<CounterId, number>> = { ...before.counts };
   for (const [id, n] of Object.entries(outing.counts) as [CounterId, number][]) counts[id] = (counts[id] ?? 0) + n;
-  if (outing.medal) counts.medals = (counts.medals ?? 0) + 1;
+  if (outing.medal) {
+    if (!counts.medals) news.push({ kind: 'firstMedal', shooterId: outing.shooterId });
+    counts.medals = (counts.medals ?? 0) + 1;
+  }
   counts.seasons = seasons.length;
 
   const traits = [...before.traits];
