@@ -64,6 +64,11 @@ export function coolFor(heat: number, seconds: number, profile: HeatProfile): nu
   return heat * Math.pow(0.5, seconds / profile.halfLifeS);
 }
 
+/** How much wider the spread gets at −30 (1 = no worse), from the weather stat. */
+export function coldFactor(rifle: Rifle): number {
+  return 1 + TUNING.lanes.coldSpread * (1 - unit(rifle.stats.weather));
+}
+
 /** Shot spread (one standard deviation, mm) for a cold barrel. */
 export function coldSpread(rifle: Rifle): number {
   const g = TUNING.group;
@@ -93,6 +98,8 @@ export interface StringOptions {
   seed: number | string;
   /** Heat already in the barrel at the start (0 = cold). */
   startHeat?: number;
+  /** Shooting at −30 (the cold chamber): the spread grows unless the weather stat is high. */
+  cold?: boolean;
   /** Steady wind across the lane, km/h (positive pushes shots right). */
   windKmh?: number;
   /** How gusty the wind is, 0 (steady) to 1 (wild). */
@@ -131,7 +138,7 @@ export function fireString(rifle: Rifle, options: StringOptions): StringResult {
   const rng = createStream(options.seed, 'string');
   const scatter = rng.fork('scatter');
   const gusts = rng.fork('gusts');
-  const spread0 = coldSpread(rifle);
+  const spread0 = coldSpread(rifle) * (options.cold ? coldFactor(rifle) : 1);
   const windKmh = options.windKmh ?? 0;
   const gust = options.gust ?? 0;
 

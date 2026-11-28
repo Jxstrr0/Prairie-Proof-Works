@@ -95,4 +95,6 @@ export interface WorkshopTier {
   blurb: string;
   /** What it costs to build this upgrade, in $. 0 for the starting garage. */
   cost: number;
+  /** What it does for your testing, in one plain line (parts it unlocks are listed separately). */
+  perk: string;
 }

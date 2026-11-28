@@ -2,14 +2,15 @@
 // you own, the next match) and the settings card. Workshop upgrades arrive
 // with the growing workshop (PR 12).
 
+import { BORES, LAYOUTS, PARTS, WORKSHOP, type Tier } from '../data';
 import { SHOOTERS, getMatchType } from '../data/matches';
 import { PLAYER_ID } from '../data/rivals';
-import { nextMatch, seasonStandings, shopTimeLabel } from '../sim/career';
+import { buildUpgrade, nextMatch, nextUpgrade, seasonStandings, shopTimeLabel } from '../sim/career';
 import { ordinal, pointsLabel } from '../sim/rivals';
 import { dollars } from '../sim/rifle';
 import { dateLabel } from './calendar';
 import { isLite, setLite } from './settings';
-import { getCareer } from './state';
+import { getCareer, setCareer } from './state';
 
 /** The shop's books: what's in the bank and what's coming up. */
 function booksHtml(): string {
@@ -18,7 +19,7 @@ function booksHtml(): string {
   const shooter = SHOOTERS.find((s) => s.id === career.shooterId);
   const table = seasonStandings(career);
   const mine = table.find((row) => row.builderId === PLAYER_ID);
-  return `<section class="card">
+  return `<section class="card" id="s-books">
       <h2 class="card__heading">The books</h2>
       <dl class="facts">
         <div><dt>Bank</dt><dd class="mono">${dollars(career.money)}</dd></div>
@@ -26,10 +27,43 @@ function booksHtml(): string {
         <div><dt>Next match</dt><dd>${m ? `${m.name}, ${dateLabel(m)} (${getMatchType(m.type).name})` : 'Season over'}</dd></div>
         <div><dt>Shooter</dt><dd>${shooter ? shooter.name : 'Not hired yet'}</dd></div>
         <div><dt>Points race</dt><dd>${ordinal(mine?.place ?? table.length)} of ${table.length}, ${pointsLabel(mine?.points ?? 0)}</dd></div>
+        <div><dt>Workshop</dt><dd>${WORKSHOP[career.tier]?.name ?? ''}</dd></div>
         <div><dt>Season</dt><dd>${career.season}</dd></div>
       </dl>
       <p class="small pencil">Range tests take shop time and cost range fees. Shop time resets after each match, about a day per week until the next one.</p>
       <p class="small"><a href="#calendar">Open the calendar</a></p>
+    </section>`;
+}
+
+/** "Bolt-action (long), Long range and 6 parts" for what a level unlocks. */
+function unlocksLine(tier: Tier): string {
+  const names = [...LAYOUTS.filter((l) => l.unlockTier === tier).map((l) => l.name), ...BORES.filter((b) => b.unlockTier === tier).map((b) => b.name)];
+  const parts = PARTS.filter((p) => p.unlockTier === tier).length;
+  if (parts) names.push(`${parts} ${parts === 1 ? 'part' : 'parts'}`);
+  return names.length ? `Unlocks ${names.join(', ')}.` : '';
+}
+
+/** The workshop: every level, what it does, and a button to build the next one. */
+function workshopHtml(): string {
+  const career = getCareer();
+  const next = nextUpgrade(career);
+  return `<section class="card" id="s-workshop">
+      <h2 class="card__heading" tabindex="-1">Workshop</h2>
+      <ol class="upgrades">${WORKSHOP.map((w) => {
+        const built = w.tier <= career.tier;
+        const isNext = next?.tier === w.tier;
+        const state = built ? 'Built' : isNext ? 'Next' : 'Later';
+        return `<li class="upgrade${built ? ' upgrade--built' : ''}${isNext ? ' upgrade--next' : ''}">
+          <p><strong>${w.name}</strong> <span class="paster${built ? '' : ' paster--quiet'}">${state}</span>${w.cost ? ` <span class="mono small">${dollars(w.cost)}</span>` : ''}</p>
+          <p class="pencil small">${w.blurb} ${w.perk} ${w.tier ? unlocksLine(w.tier) : ''}</p>
+        </li>`;
+      }).join('')}</ol>
+      ${
+        next
+          ? `<p><button type="button" class="button button--wide" id="s-upgrade" ${next.cost > career.money ? 'disabled' : ''}>Build the ${next.name.toLowerCase()} (${dollars(next.cost)})</button></p>
+             ${next.cost > career.money ? `<p class="small pencil">${dollars(next.cost - career.money)} short. Purses from the Calendar pay for it.</p>` : ''}`
+          : '<p class="pencil">The full machine shop. Nothing left to build but rifles.</p>'
+      }
     </section>`;
 }
 
@@ -40,6 +74,7 @@ export function mountShop(root: HTMLElement): void {
   (hero ?? root).insertAdjacentHTML(
     where,
     `${booksHtml()}
+    ${workshopHtml()}
     <section class="card">
       <h2 class="card__heading">Settings</h2>
       <label class="check">
@@ -48,6 +83,22 @@ export function mountShop(root: HTMLElement): void {
       </label>
     </section>`,
   );
+  wireUpgrade(root);
   const lite = root.querySelector<HTMLInputElement>('#s-lite');
   lite?.addEventListener('change', () => setLite(lite.checked));
+}
+
+/** The upgrade button: build it, then redraw the books and the workshop card. */
+function wireUpgrade(root: HTMLElement): void {
+  root.querySelector('#s-upgrade')?.addEventListener('click', () => {
+    const next = buildUpgrade(getCareer());
+    if (!next) return;
+    setCareer(next);
+    const books = root.querySelector('#s-books');
+    if (books) books.outerHTML = booksHtml();
+    const card = root.querySelector('#s-workshop');
+    if (card) card.outerHTML = workshopHtml();
+    wireUpgrade(root);
+    root.querySelector<HTMLElement>('#s-workshop .card__heading')?.focus();
+  });
 }

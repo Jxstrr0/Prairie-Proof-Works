@@ -4,7 +4,9 @@
 // earns the house proof stamp, which matches ask for. Burst it and Marg
 // Halvorsen signs the burst report.
 
-import { SHOP } from '../data/season';
+import { UNLOCKS } from '../data';
+import { proofFee, testHours } from '../sim/career';
+import { dollars } from '../sim/rifle';
 import { TUNING } from '../data/tuning';
 import { fireProof, loadLabel, proofKey, proofReport } from '../sim/proof';
 import { assembleRifle } from '../sim/rifle';
@@ -24,6 +26,11 @@ export function mountProof(root: HTMLElement, ctx: RangeContext): void {
     <section class="card">
       <h2 class="card__heading">Proof bench</h2>
       <p class="field__note pencil">One shot at a raised load, fired remotely from behind the wall. Hold at ${loadLabel(p.houseStandard)} or more for the house proof stamp, which matches ask for. Push too far and the barrel bursts.</p>
+      <p class="field__note small">${
+        ctx.tier >= UNLOCKS.proofBench
+          ? `On your own proof bench: ${testHours('proof', ctx.tier)} h and ${dollars(proofFee(ctx.tier))} a shot.`
+          : `At the Sightline Gun Club’s bench for now: ${testHours('proof', ctx.tier)} h and ${dollars(proofFee(ctx.tier))} a shot. Build your own proof bench (Shop) to test at home.`
+      }</p>
       <div class="field">
         <label class="field__label" for="p-load">Proof load <output class="mono" id="p-load-out" for="p-load">${loadLabel(load)}</output></label>
         <input class="proof-slider" type="range" id="p-load" min="${p.minLoad}" max="${p.maxLoad}" step="${p.step}" value="${load}">
@@ -83,7 +90,7 @@ export function mountProof(root: HTMLElement, ctx: RangeContext): void {
     gauge.classList.remove('gauge-frame--burst');
 
     const rifle = assembleRifle(ctx.getBuild());
-    const stop = ctx.blocked() ?? ctx.pay(SHOP.testHours.proof, SHOP.proofFee);
+    const stop = ctx.blocked() ?? ctx.pay(testHours('proof', ctx.tier), proofFee(ctx.tier));
     if (stop) {
       call.textContent = stop;
       firing = false;

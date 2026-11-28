@@ -10,7 +10,7 @@ export { STATS, STAT_IDS, STAT_MIN, STAT_MAX } from './stats';
 export { BORES } from './bores';
 export { LAYOUTS } from './layouts';
 export { SLOTS, PARTS } from './parts';
-export { WORKSHOP, STARTING_MONEY } from './workshop';
+export { WORKSHOP, STARTING_MONEY, UNLOCKS } from './workshop';
 
 export function getBore(id: BoreId): BoreClass {
   const bore = BORES.find((b) => b.id === id);
