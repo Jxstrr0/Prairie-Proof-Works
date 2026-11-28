@@ -1,0 +1,289 @@
+// Match day. Your shooter takes the rifle through a match, stage by
+// stage. Before each stage you make a call (steady on, hold for a lull,
+// rest the barrel, push the pace); the sim decides the rest from the
+// rifle, the shooter, the call and the day's seeded wind.
+//
+// Every shot is worked out as if on a 50 m card: targets further out are
+// bigger in the same proportion, so a miss is a miss at any distance. On
+// top of the rifle's own shot (from the range sim, with its heat and
+// walk) come the shooter's hold wobble and the wind they didn't read.
+//
+// The state is a plain object: playStage returns a new one, so a match can
+// be replayed exactly from the same seed and calls.
+
+import { getMatchType, getShooter, type CallId, type MatchType, type MatchTypeId, type StageSpec } from '../data/matches';
+import { TUNING } from '../data/tuning';
+import type { StatId, Tier } from '../data';
+import { coolFor, fireString, heatProfile } from './range';
+import { createStream } from './random';
+import { holeSize, scoreCard, suggestPart, type Hint } from './report';
+import type { Rifle } from './rifle';
+
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+const unit = (stat: number): number => Math.min(1, Math.max(0, stat / 100));
+
+export interface MatchShot {
+  x: number;
+  y: number;
+  /** Rings (paper) or 1/0 for a plate down or missed. A shot never fired (jam, lull) scores 0. */
+  score: number;
+  fired: boolean;
+}
+
+export interface StageResult {
+  index: number;
+  spec: StageSpec;
+  call: CallId;
+  /** The wind on this stage (km/h) after any lull. */
+  windKmh: number;
+  shots: MatchShot[];
+  /** Rings or plates for this stage. */
+  points: number;
+  /** Seconds for this stage (timed matches; includes skiing and penalties). */
+  timeS: number;
+  misses: number;
+  jammed: boolean;
+  /** What the range officer and the announcer said, in order. */
+  lines: string[];
+}
+
+export interface MatchState {
+  typeId: MatchTypeId;
+  shooterId: string;
+  seed: string;
+  rifle: Rifle;
+  /** Barrel heat going into the next stage. */
+  heat: number;
+  restsLeft: number;
+  stages: StageResult[];
+}
+
+export interface Forecast {
+  windKmh: number;
+  gust: number;
+  /** "light", "fresh", "strong" */
+  word: string;
+}
+
+export function startMatch(typeId: MatchTypeId, rifle: Rifle, shooterId: string, seed: string): MatchState {
+  return { typeId, shooterId, seed, rifle, heat: 0, restsLeft: TUNING.match.restsPerMatch, stages: [] };
+}
+
+export function matchType(state: MatchState): MatchType {
+  return getMatchType(state.typeId);
+}
+
+export function isFinished(state: MatchState): boolean {
+  return state.stages.length >= matchType(state).stages.length;
+}
+
+/** The wind for the next stage, so you can make your call knowing it. */
+export function forecast(state: MatchState, index = state.stages.length): Forecast {
+  const type = matchType(state);
+  const [lo, hi] = TUNING.match.windRange;
+  const windKmh = Math.round(type.windKmh * lerp(lo, hi, createStream(state.seed, `wind-${index}`).next()));
+  const word = windKmh < 8 ? 'light' : windKmh < 16 ? 'fresh' : 'strong';
+  return { windKmh, gust: type.gust, word };
+}
+
+/** The calls open before the next stage. */
+export function availableCalls(state: MatchState): CallId[] {
+  const type = matchType(state);
+  return ['steady', ...type.calls.filter((c) => c !== 'rest' || state.restsLeft > 0)];
+}
+
+/** How skilled this shooter is at this match type, 0 to 1. */
+export function shooterSkill(typeId: MatchTypeId, shooterId: string): number {
+  return getShooter(shooterId).bestAt === typeId ? TUNING.match.skillBest : TUNING.match.skillBase;
+}
+
+/** A shooter's time per shot in a timed match. */
+export function splitTime(type: MatchType, rifle: Rifle, call: CallId): number {
+  const m = TUNING.match;
+  return (
+    type.splitS *
+    lerp(m.cycleSplit[0], m.cycleSplit[1], unit(rifle.layout.cycle)) *
+    lerp(m.handlingSplit[0], m.handlingSplit[1], unit(rifle.stats.handling)) *
+    (call === 'push' ? m.pushSplit : 1)
+  );
+}
+
+/** Shoots the next stage with a call and returns the new state. */
+export function playStage(state: MatchState, call: CallId): MatchState {
+  if (isFinished(state)) return state;
+  const m = TUNING.match;
+  const type = matchType(state);
+  const index = state.stages.length;
+  const spec = type.stages[index];
+  if (!spec) return state;
+  const rifle = state.rifle;
+  const timed = type.scoring === 'time';
+  const usedCall: CallId = availableCalls(state).includes(call) ? call : 'steady';
+
+  // Wind: each 100 m multiplies its push; a lull cuts it.
+  const fc = forecast(state, index);
+  const windKmh = fc.windKmh * (usedCall === 'lull' ? m.lullWind : 1);
+  const windHere = windKmh * (spec.distanceM / 100) * m.windPer100m;
+
+  const lines: string[] = [];
+  const startHeat = usedCall === 'rest' ? 0 : state.heat;
+  // Holding for a lull: the wait runs the stage clock down, so the shots
+  // come quickly once the wind drops, and the barrel heats faster.
+  const split = timed ? splitTime(type, rifle, usedCall) : type.secondsBetween * (usedCall === 'lull' ? m.lullPace : 1);
+  const toFire = spec.shots;
+
+  const string = fireString(rifle, {
+    shots: toFire,
+    secondsBetween: split,
+    seed: `${state.seed}|stage-${index}`,
+    startHeat,
+    windKmh: windHere,
+    gust: fc.gust,
+  });
+
+  // The shooter's hold and wind reading.
+  const skill = shooterSkill(type.id, state.shooterId);
+  const posture = spec.posture;
+  let wobble = m.wobbleMm[posture] * (1 - m.skillCut * skill);
+  if (posture !== 'bench') wobble *= 1 + m.handlingWobble * (1 - unit(rifle.stats.handling));
+  if (spec.skiS && posture === 'standing') wobble *= m.heartStanding;
+  if (usedCall === 'push') wobble *= m.pushWobble;
+  const cold = type.cold ? 1 + m.coldSpread * (1 - unit(rifle.stats.weather)) : 1;
+  // They hold off for the average wind, and misjudge a share of it.
+  const meanDrift = windHere * TUNING.group.windMmPerKmh * rifle.bore.windDrift;
+  const misread = meanDrift * m.windReadError * (1 - skill);
+  const hold = createStream(`${state.seed}|stage-${index}`, 'shooter');
+
+  const hole = holeSize(rifle);
+  const ringScale = type.ringScale ?? 1;
+  const plateR = spec.plateMm ? (spec.plateMm / 2) * (50 / spec.distanceM) : 0;
+  const shots: MatchShot[] = [];
+  for (let i = 0; i < spec.shots; i++) {
+    const s = string.shots[i];
+    if (!s) {
+      shots.push({ x: 0, y: 0, score: 0, fired: false });
+      continue;
+    }
+    const x = (s.x - meanDrift) * cold + misread + wobble * hold.normal();
+    const y = s.y * cold + wobble * hold.normal();
+    let score: number;
+    if (type.scoring === 'rings') score = scoreCard([{ x: x / ringScale, y: y / ringScale }], hole / ringScale).total;
+    else score = Math.hypot(x, y) - hole / 2 <= plateR ? 1 : 0;
+    shots.push({ x, y, score, fired: true });
+  }
+
+  const fired = shots.filter((s) => s.fired).length;
+  const jammed = string.jammedAfter !== null;
+  const points = shots.reduce((a, s) => a + s.score, 0);
+  const misses = spec.shots - points;
+  let timeS = 0;
+  if (timed) {
+    const ski = spec.skiS ? spec.skiS * (1 + m.skiPerKg * Math.max(0, rifle.weightKg - m.skiLightKg)) : 0;
+    timeS = ski + fired * split + (type.scoring === 'time' ? misses * type.missPenaltyS : 0) + (jammed ? m.jamClearS : 0);
+  }
+
+  // What was said on the line.
+  lines.push(usedCall === 'lull' ? 'Waiting on the wind… there’s the lull.' : 'The line is hot. Commence fire.');
+  if (jammed) lines.push(`Cease fire! Jam after shot ${string.jammedAfter}. Clear it.`);
+  lines.push('Cease fire! The line is safe.');
+
+  // The barrel cools between stages.
+  const heatAfter = coolFor(string.heatAfter, m.resetS, heatProfile(rifle));
+
+  const result: StageResult = {
+    index,
+    spec,
+    call: usedCall,
+    windKmh: Math.round(windKmh),
+    shots,
+    points,
+    timeS: Math.round(timeS * 10) / 10,
+    misses: type.scoring === 'rings' ? 0 : misses,
+    jammed,
+    lines,
+  };
+  return {
+    ...state,
+    heat: heatAfter,
+    restsLeft: state.restsLeft - (usedCall === 'rest' ? 1 : 0),
+    stages: [...state.stages, result],
+  };
+}
+
+export type Medal = 'gold' | 'silver' | 'bronze' | null;
+
+export interface MatchResult {
+  /** Rings, plates or seconds. */
+  total: number;
+  /** "142 of 150, 6 X", "17 of 20 plates", "48.2 s" */
+  display: string;
+  medal: Medal;
+  headline: string;
+  notes: string[];
+  hint: Hint | null;
+}
+
+/** Adds up a finished (or part-finished) match. */
+export function matchResult(state: MatchState, tier: Tier, money: number): MatchResult {
+  const type = matchType(state);
+  const stages = state.stages;
+  const maxShots = type.stages.reduce((a, s) => a + s.shots, 0);
+  const shooter = getShooter(state.shooterId);
+  let total: number;
+  let display: string;
+  if (type.scoring === 'time') {
+    total = Math.round(stages.reduce((a, s) => a + s.timeS, 0) * 10) / 10;
+    display = `${total.toFixed(1)} s`;
+  } else if (type.scoring === 'plates') {
+    total = stages.reduce((a, s) => a + s.points, 0);
+    display = `${total} of ${maxShots} plates`;
+  } else {
+    total = stages.reduce((a, s) => a + s.points, 0);
+    const hole = holeSize(state.rifle);
+    const k = type.ringScale ?? 1;
+    const x = stages.reduce(
+      (a, s) => a + scoreCard(s.shots.filter((p) => p.fired).map((p) => ({ x: p.x / k, y: p.y / k })), hole / k).xCount,
+      0,
+    );
+    display = `${total} of ${maxShots * 10}, ${x} X`;
+  }
+
+  const [g, s, b] = type.medals;
+  const better = (score: number, line: number): boolean => (type.scoring === 'time' ? score <= line : score >= line);
+  const medal: Medal = better(total, g) ? 'gold' : better(total, s) ? 'silver' : better(total, b) ? 'bronze' : null;
+  const headline = medal
+    ? `${shooter.name} takes ${medal} at the ${type.name.toLowerCase()} match: ${display}.`
+    : `${shooter.name} finishes the ${type.name.toLowerCase()} match: ${display}. No medal this time.`;
+
+  const notes: string[] = [];
+  const jams = stages.filter((x) => x.jammed);
+  if (jams.length) notes.push(`Jammed on ${jams.map((x) => x.spec.name).join(', ')}. More cooling or toughness, or rest the barrel first.`);
+  const lulls = stages.filter((x) => x.call === 'lull').length;
+  if (lulls) notes.push(`Held for a lull ${lulls === 1 ? 'once' : `${lulls} times`}, then shot quickly while it lasted.`);
+  if (type.scoring !== 'rings') {
+    const misses = stages.reduce((a, x) => a + x.misses, 0);
+    notes.push(misses === 0 ? 'Not one miss. Clean.' : `${misses} ${misses === 1 ? 'miss' : 'misses'}${type.scoring === 'time' ? `, ${misses * type.missPenaltyS} s in penalties` : ''}.`);
+  }
+  if (shooter.bestAt === type.id) notes.push(`${shooter.name.split(' ')[0]} is at their best in this one.`);
+
+  // Which stat would have helped most.
+  let stat: StatId = 'accuracy';
+  if (jams.length) stat = 'cooling';
+  else if (type.cold) stat = 'weather';
+  else if (type.scoring === 'time' || type.stages.some((x) => x.posture === 'standing')) stat = 'handling';
+  const hint = medal === 'gold' ? null : suggestPart(state.rifle, stat, tier, money);
+  return { total, display, medal, headline, notes, hint };
+}
+
+/** Why this rifle can't enter this match, in plain words. Empty means it can. */
+export function matchProblems(typeId: MatchTypeId, rifle: Rifle, stamped: boolean): string[] {
+  const type = getMatchType(typeId);
+  const problems: string[] = [];
+  if (!stamped) problems.push('It needs the house proof stamp first (Range → Proof bench).');
+  if (type.needs.layouts && !type.needs.layouts.includes(rifle.layout.id)) problems.push(`${type.name} is for ${type.needs.layouts.join(' or ')} actions only.`);
+  if (type.needs.bores && !type.needs.bores.includes(rifle.bore.id)) {
+    problems.push(`${type.name} takes ${type.needs.bores.map((b) => (b === 'small' ? 'Small bore' : b === 'mid' ? 'Mid bore' : 'Long range')).join(' or ')} only.`);
+  }
+  if (type.needs.maxWeightKg && rifle.weightKg > type.needs.maxWeightKg) problems.push(`${type.name} rifles must weigh ${type.needs.maxWeightKg} kg or less (this one is ${rifle.weightKg} kg).`);
+  return problems;
+}

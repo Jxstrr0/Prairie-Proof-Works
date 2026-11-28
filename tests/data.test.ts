@@ -11,6 +11,7 @@ import {
   optionsFor,
 } from '../src/data';
 import { validateData } from '../src/data/validate';
+import { CALLS, MATCH_TYPES, SHOOTERS } from '../src/data/matches';
 
 describe('data tables', () => {
   it('pass every check in validate.ts', () => {
@@ -62,6 +63,9 @@ describe('ground rules for names and text', () => {
     ...PARTS.flatMap((p) => [p.name, p.blurb]),
     ...STATS.flatMap((s) => [s.name, s.blurb]),
     ...WORKSHOP.flatMap((w) => [w.name, w.blurb]),
+    ...MATCH_TYPES.flatMap((m) => [m.name, m.blurb, ...m.stages.map((st) => st.name)]),
+    ...CALLS.flatMap((c) => [c.name, c.blurb]),
+    ...SHOOTERS.flatMap((x) => [x.name, x.line]),
   ];
 
   const banned: [RegExp, string][] = [
