@@ -3,6 +3,8 @@
 //
 // The form is drawn once; after each change only the parts that depend on
 // it are redrawn, so the control you're using keeps its place and focus.
+// The layout and part choosers are pickers (src/ui/picker.ts): the game's
+// own bottom-sheet lists, with each part's price and stat changes.
 
 import {
   BORES,
@@ -18,6 +20,7 @@ import {
   type Tier,
 } from '../data';
 import { assembleRifle, buildProblems, dollars, refitBuild, starterBuild, type Build } from '../sim/rifle';
+import { makePicker, type Picker } from './picker';
 import { mountRifleView, type RifleView } from './rifle-view';
 import { buildCodeHtml, wireBuildCode } from './saves';
 import { getCareer, getWorkshop, loadDraft, saveDraft, setCareer } from './state';
@@ -35,6 +38,18 @@ export function statChanges(part: PartOption): string {
     return `${v > 0 ? '+' : '−'}${Math.abs(v)} ${s.name.toLowerCase()}`;
   });
   return bits.length ? bits.join(' · ') : 'No stat changes';
+}
+
+/**
+ * One <option> for a picker. The text is the plain version; the data-
+ * words give the picker's row its name, price, stat line and lock note.
+ */
+function optionHtml(o: { id: string; name: string; price: string; detail?: string; lockedBy?: string | undefined }): string {
+  const attr = (t: string): string => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const note = o.lockedBy ? `Needs ${o.lockedBy}` : '';
+  return `<option value="${o.id}" data-name="${attr(o.name)}" data-price="${attr(o.price)}"${
+    o.detail ? ` data-detail="${attr(o.detail)}"` : ''
+  }${note ? ` data-note="${attr(note)}" disabled` : ''}>${o.name} · ${o.price}${note ? ` (${note.toLowerCase()})` : ''}</option>`;
 }
 
 function kg(n: number): string {
@@ -61,17 +76,10 @@ export function mountBuild(root: HTMLElement): void {
 
     <section class="card">
       <h2 class="card__heading">Action and bore</h2>
-      <label class="field">
-        <span class="field__label">Action layout</span>
-        <select id="b-layout">
-          ${LAYOUTS.map(
-            (l) =>
-              `<option value="${l.id}" ${l.unlockTier > tier ? 'disabled' : ''}>${l.name} · ${price(l.id, l.cost)}${
-                l.unlockTier > tier ? ` (needs ${tierName(l.unlockTier)})` : ''
-              }</option>`,
-          ).join('')}
-        </select>
-      </label>
+      <div class="field">
+        <span class="field__label" id="b-layout-label">Action layout</span>
+        <select id="b-layout"></select>
+      </div>
       <p class="field__note pencil" id="b-layout-note"></p>
       <fieldset class="field segmented" id="b-bores">
         <legend class="field__label">Bore class</legend>
@@ -92,10 +100,10 @@ export function mountBuild(root: HTMLElement): void {
       <h2 class="card__heading">Parts</h2>
       ${SLOTS.map(
         (s) => `
-        <label class="field">
-          <span class="field__label">${s.name} <span class="small pencil">from ${s.maker.replace(/&/g, '&amp;')}</span></span>
+        <div class="field">
+          <span class="field__label"><span id="b-label-${s.id}">${s.name}</span> <span class="small pencil">from ${s.maker.replace(/&/g, '&amp;')}</span></span>
           <select id="b-slot-${s.id}" data-slot="${s.id}"></select>
-        </label>
+        </div>
         <p class="field__note pencil" id="b-note-${s.id}"></p>`,
       ).join('')}
     </section>
@@ -115,6 +123,23 @@ export function mountBuild(root: HTMLElement): void {
   const layoutSelect = $<HTMLSelectElement>('#b-layout');
   const boreInputs = [...root.querySelectorAll<HTMLInputElement>('#b-bores input')];
   const slotSelects = SLOTS.map((s) => $<HTMLSelectElement>(`#b-slot-${s.id}`));
+  const pickers: Picker[] = [
+    makePicker(layoutSelect, 'b-layout-label'),
+    ...SLOTS.map((s, i) => makePicker(slotSelects[i] as HTMLSelectElement, `b-label-${s.id}`)),
+  ];
+
+  /** Fills the layout list (prices change to "owned" after buying). */
+  const fillLayoutOptions = (): void => {
+    layoutSelect.innerHTML = LAYOUTS.map((l) =>
+      optionHtml({
+        id: l.id,
+        name: l.name,
+        price: price(l.id, l.cost),
+        detail: `Holds ${l.capacity} ${l.capacity === 1 ? 'shot' : 'shots'}`,
+        lockedBy: l.unlockTier > tier ? tierName(l.unlockTier) : undefined,
+      }),
+    ).join('');
+  };
 
   /** Rebuilds each slot's option list for the current layout and bore. */
   const fillSlotOptions = (): void => {
@@ -122,11 +147,14 @@ export function mountBuild(root: HTMLElement): void {
       const slot = select.dataset.slot as SlotId;
       const options = PARTS.filter((p) => p.slot === slot && partFits(p, build.layout, build.bore, 5));
       select.innerHTML = options
-        .map(
-          (p) =>
-            `<option value="${p.id}" ${p.unlockTier > tier ? 'disabled' : ''}>${p.name} · ${price(p.id, p.cost)}${
-              p.unlockTier > tier ? ` (needs ${tierName(p.unlockTier)})` : ''
-            }</option>`,
+        .map((p) =>
+          optionHtml({
+            id: p.id,
+            name: p.name,
+            price: price(p.id, p.cost),
+            detail: statChanges(p),
+            lockedBy: p.unlockTier > tier ? tierName(p.unlockTier) : undefined,
+          }),
         )
         .join('');
       select.value = build.parts[slot];
@@ -209,10 +237,9 @@ export function mountBuild(root: HTMLElement): void {
       root.querySelector<HTMLElement>('#b-status')?.focus();
     });
     // Layout prices change to "owned" after buying.
-    for (const option of layoutSelect.options) {
-      const l = LAYOUTS.find((x) => x.id === option.value);
-      if (l) option.textContent = `${l.name} · ${price(l.id, l.cost)}${l.unlockTier > tier ? ` (needs ${tierName(l.unlockTier)})` : ''}`;
-    }
+    fillLayoutOptions();
+    layoutSelect.value = build.layout;
+    for (const picker of pickers) picker.sync();
 
     saveDraft(build);
   };
@@ -251,6 +278,7 @@ export function mountBuild(root: HTMLElement): void {
     refresh();
   });
 
+  fillLayoutOptions();
   fillSlotOptions();
   refresh();
 

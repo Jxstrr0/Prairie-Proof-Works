@@ -23,6 +23,7 @@ import { dollars } from '../sim/rifle';
 import { dateLabel } from './calendar';
 import { mountBackupReminder, mountSaves } from './saves';
 import { isLite, setLite } from './settings';
+import { wireSlider } from './slider';
 import { getCareer, setCareer } from './state';
 
 /** The shop's books: what's in the bank and what's coming up. */
@@ -152,6 +153,18 @@ function workshopHtml(): string {
     </section>`;
 }
 
+/**
+ * An on/off switch: a real checkbox (role "switch", so screen readers say
+ * "on" or "off"), drawn by the CSS as a sliding knob with the word On or
+ * Off beside it, so the colour is never the only sign.
+ */
+function switchHtml(id: string, on: boolean): string {
+  return `<span class="switch">
+    <input type="checkbox" role="switch" id="${id}" ${on ? 'checked' : ''}>
+    <span class="switch__word mono" aria-hidden="true"></span>
+  </span>`;
+}
+
 export function mountShop(root: HTMLElement): void {
   // Under the target picture, above the version line.
   const hero = root.querySelector('.hero');
@@ -165,19 +178,19 @@ export function mountShop(root: HTMLElement): void {
     <section class="card">
       <h2 class="card__heading">Settings</h2>
       <label class="check">
-        <input type="checkbox" id="s-lite" ${isLite() ? 'checked' : ''}>
-        <span><strong>Lite mode</strong><br><span class="pencil small">Flat drawings instead of the 3D rifle and range. Quicker to load and easier on the battery.</span></span>
+        <span class="check__words"><strong>Lite mode</strong><br><span class="pencil small">Flat drawings instead of the 3D rifle and range. Quicker to load and easier on the battery.</span></span>
+        ${switchHtml('s-lite', isLite())}
       </label>
       <div class="field">
         <label class="field__label" for="s-volume">Sound <output class="mono" id="s-volume-out" for="s-volume">${volumeLabel(getVolume())}</output></label>
-        <input class="proof-slider" type="range" id="s-volume" min="0" max="100" step="10" value="${getVolume()}">
+        <input class="slider" type="range" id="s-volume" min="0" max="100" step="10" value="${getVolume()}">
         <p class="button-row"><button type="button" class="button button--quiet" id="s-sound-test">Ring a plate</button></p>
       </div>
       ${
         canBuzz()
           ? `<label class="check">
-        <input type="checkbox" id="s-haptics" ${hapticsOn() ? 'checked' : ''}>
-        <span><strong>Buzz</strong><br><span class="pencil small">A small buzz for each shot, a jam or a burst.</span></span>
+        <span class="check__words"><strong>Buzz</strong><br><span class="pencil small">A small buzz for each shot, a jam or a burst.</span></span>
+        ${switchHtml('s-haptics', hapticsOn())}
       </label>`
           : ''
       }
@@ -193,6 +206,7 @@ export function mountShop(root: HTMLElement): void {
   const lite = root.querySelector<HTMLInputElement>('#s-lite');
   lite?.addEventListener('change', () => setLite(lite.checked));
   const volume = root.querySelector<HTMLInputElement>('#s-volume');
+  if (volume) wireSlider(volume);
   const volumeOut = root.querySelector<HTMLOutputElement>('#s-volume-out');
   volume?.addEventListener('input', () => {
     setVolume(Number(volume.value));
