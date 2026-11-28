@@ -5,4 +5,14 @@ classes, weight and budget limits. All stats are game numbers (accuracy,
 stiffness, heat, toughness, weight), never real specifications, and no
 part is named after a real maker or model.
 
-Empty for now; the tables arrive in PR 2.
+| File | What's in it |
+| --- | --- |
+| `stats.ts` | The six stats (accuracy, stiffness, cooling, toughness, handling, weather). Higher is better; a finished rifle's run 0 to 100. |
+| `bores.ts` | Small bore, Mid bore, Long range: weight limits, heat per shot, stress, wind drift, kick, range fees. |
+| `layouts.ts` | The ten action layouts and their bare-rifle stats. |
+| `parts.ts` | The nine part slots and every option (5 to 7 each). The first option in a slot is the cheap starter part. |
+| `workshop.ts` | The six workshop levels that unlock parts, and the starting money. |
+| `validate.ts` | Checks every table for mistakes. A test runs it, so a bad edit turns the Check run red. |
+
+To add a part, copy one in `parts.ts`, give it a new `id`, and run the
+tests. A part only lists the stats it changes.
