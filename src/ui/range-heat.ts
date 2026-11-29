@@ -7,7 +7,6 @@ import { UNLOCKS } from '../data';
 import { testHours } from '../sim/career';
 import { PACES, heatStringReport, runHeatString, type PaceId } from '../sim/heat-string';
 import { holeSize } from '../sim/report';
-import { assembleRifle } from '../sim/rifle';
 import { drawHeatTrace } from './heat-trace';
 import { reducedMotion, showReport, type RangeContext } from './range-shared';
 import { drawTarget } from './target';
@@ -69,10 +68,10 @@ export function mountHeatString(root: HTMLElement, ctx: RangeContext): void {
     paceInputs.forEach((i) => (i.disabled = true));
     reportCard.hidden = true;
 
-    const rifle = assembleRifle(ctx.getBuild());
+    const rifle = ctx.getRifle();
     const result = runHeatString(rifle, pace, ctx.nextSeed('heat'));
-    // Shop time and range fees for every shot fired.
-    const stop = ctx.blocked() ?? ctx.pay(testHours('heat', ctx.tier), result.string.shots.length * rifle.bore.shotCost);
+    // Shop time and range fees for every shot fired; a hot string wears the barrel faster.
+    const stop = ctx.blocked() ?? ctx.pay(testHours('heat', ctx.tier), result.string.shots.length * rifle.bore.shotCost, { kind: 'heat', count: result.string.shots.length });
     if (stop) {
       call.textContent = stop;
       firing = false;
@@ -126,6 +125,6 @@ export function mountHeatString(root: HTMLElement, ctx: RangeContext): void {
     window.setTimeout(step, STEP_MS);
   });
 
-  const rifle = assembleRifle(ctx.getBuild());
+  const rifle = ctx.getRifle();
   target.innerHTML = drawTarget([], holeSize(rifle));
 }

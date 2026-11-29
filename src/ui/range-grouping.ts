@@ -108,9 +108,11 @@ export function mountGrouping(root: HTMLElement, ctx: RangeContext): void {
     laneInputs.forEach((i) => (i.disabled = true));
     reportCard.hidden = true;
 
-    const rifle = assembleRifle(ctx.getBuild());
+    // The rifle as it really shoots: a worn barrel costs accuracy.
+    const rifle = ctx.getRifle();
+    const loss = assembleRifle(ctx.getBuild()).stats.accuracy - rifle.stats.accuracy;
     // Each test takes shop time and range fees (per shot, by bore).
-    const stop = ctx.blocked() ?? ctx.pay(testHours('grouping', ctx.tier), shotCount * rifle.bore.shotCost);
+    const stop = ctx.blocked() ?? ctx.pay(testHours('grouping', ctx.tier), shotCount * rifle.bore.shotCost, { kind: 'group', count: shotCount });
     if (stop) {
       call.textContent = stop;
       firing = false;
@@ -146,7 +148,8 @@ export function mountGrouping(root: HTMLElement, ctx: RangeContext): void {
       // Custom orders count the paper lane only.
       if (lane === 'paper') ctx.record({ test: 'group', grade: report.grade });
       ctx.log(`Group${laneName} · ${result.group.toFixed(1)} mm · grade ${report.grade} · ${result.shots.length} shots · ${rifle.layout.name}`);
-      showReport(reportCard, report, `Score ${score.total} of ${result.shots.length * 10}, ${score.xCount} in the X ring. ${laneNote(lane, rifle, result.shots)}`.trim(), ctx);
+      const worn = loss > 0 ? ` The barrel is worn: −${loss} accuracy. Re-barrel it on the Build screen.` : '';
+      showReport(reportCard, report, `Score ${score.total} of ${result.shots.length * 10}, ${score.xCount} in the X ring. ${laneNote(lane, rifle, result.shots)}${worn}`.trim(), ctx);
       firing = false;
       fireButton.disabled = false;
       shotInputs.forEach((i) => (i.disabled = false));

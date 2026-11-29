@@ -17,6 +17,7 @@ import { LEVELS, LEVEL_TYPES, TRAITS, type CounterId, type TraitId } from '../da
 import { NO_FORM, type Form, type Growth, type ShooterRecord } from '../sim/form';
 import { newCareer, type Career, type PastSeason, type SeasonResult, type TrophyWon } from '../sim/career';
 import type { MatchState, Medal } from '../sim/match';
+import { wornRifle } from '../sim/wear';
 import { assembleRifle, type Build } from '../sim/rifle';
 import { ORDER_BRIEFS } from '../data/orders';
 import { newOrderBook, type OrderBook } from '../sim/orders';
@@ -249,6 +250,18 @@ function cleanLicences(value: unknown, designs: readonly Design[]): Licence[] {
   return out;
 }
 
+/** Wear points on each barrel: known barrels only, numbers of 0 or more. (Saves from before 1.23 have none: every barrel starts fresh.) */
+function cleanWear(value: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!isObject(value)) return out;
+  for (const part of PARTS) {
+    if (part.slot !== 'barrel') continue;
+    const points = num(value[part.id], 0);
+    if (points > 0) out[part.id] = Math.round(points * 10) / 10;
+  }
+  return out;
+}
+
 /** A career with every field checked; anything missing takes the new-career value. */
 export function cleanCareer(value: unknown): Career | null {
   if (!isObject(value)) return null;
@@ -279,6 +292,7 @@ export function cleanCareer(value: unknown): Career | null {
     designs,
     designRecords: cleanDesignRecords(value.designRecords, designs),
     licences: cleanLicences(value.licences, designs),
+    barrelWear: cleanWear(value.barrelWear),
   };
 }
 
@@ -297,7 +311,8 @@ function cleanLive(value: unknown, career: Career): SaveData['live'] {
       typeId: next.type,
       shooterId: String(state.shooterId),
       seed: String(state.seed ?? ''),
-      rifle: assembleRifle(build),
+      // (With its barrel's wear, as it was when the match started.)
+      rifle: wornRifle(assembleRifle(build), career),
       heat: num(state.heat, 0),
       restsLeft: num(state.restsLeft, 0),
       // Saves from before 1.14 have no lull count: give them the full two.

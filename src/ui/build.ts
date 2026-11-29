@@ -26,6 +26,8 @@ import { buildCodeHtml, wireBuildCode } from './saves';
 import { getBench, getCareer, getWorkshop, loadBench, saveBench, setCareer } from './state';
 import { benchHtml, wireBench } from './orders';
 import { buyBuild, toBuy } from '../sim/career';
+import { WEAR_WORD, accuracyLoss, lifeLeftPercent, rebarrel, rebarrelCost, rebarrelHours, rebarrelProblem, wearShare, wearState, wornRifle } from '../sim/wear';
+import { WEAR } from '../data/wear';
 
 /** The workshop level's name, for "needs ..." notes on locked choices. */
 function tierName(tier: Tier): string {
@@ -98,6 +100,8 @@ export function mountBuild(root: HTMLElement): void {
       <div class="stats" id="b-stats"></div>
     </section>
 
+    <section class="card" id="b-barrel" aria-live="polite"></section>
+
     <section class="card">
       <h2 class="card__heading">Parts</h2>
       ${SLOTS.map(
@@ -143,6 +147,58 @@ export function mountBuild(root: HTMLElement): void {
     ).join('');
   };
 
+  /** " · 40% life left" for a barrel you own that has seen some shooting. */
+  const lifeNote = (partId: string): string => {
+    const career = getCareer();
+    if (!career.owned.includes(partId) || !career.barrelWear[partId]) return '';
+    return ` · ${lifeLeftPercent(wearShare(career, partId))}% life left`;
+  };
+
+  /** The barrel life card: how worn the fitted barrel is, and the re-barrel button. */
+  const showBarrel = (): void => {
+    const career = getCareer();
+    const id = build.parts.barrel;
+    const part = PARTS.find((p) => p.id === id);
+    const card = $('#b-barrel');
+    if (!part) {
+      card.innerHTML = '';
+      return;
+    }
+    const owned = career.owned.includes(id);
+    const share = owned ? wearShare(career, id) : 0;
+    const state = wearState(share);
+    const level = state === 'fresh' ? 'ok' : state === 'worn' ? 'close' : 'over';
+    const loss = accuracyLoss(share);
+    const left = lifeLeftPercent(share);
+    const problem = owned ? rebarrelProblem(career, id) : null;
+    const cost = rebarrelCost(career, id);
+    const hours = rebarrelHours(career);
+    card.innerHTML = `
+      <h2 class="card__heading">Barrel life</h2>
+      <div class="stat__row"><span>${part.name}</span><span class="mono">${left}% life left</span></div>
+      <div class="bar bar--${level}" aria-hidden="true"><span style="width:${left}%"></span></div>
+      <p class="meter__word meter__word--${level}">${WEAR_WORD[state]}${loss ? `: −${loss} accuracy` : ''}</p>
+      <p class="field__note pencil">${
+        owned
+          ? `Every shot wears the barrel. Past half its life it starts to lose accuracy, up to −${WEAR.maxLoss} once it’s shot out. A fresh copy, fitted, puts it right.`
+          : 'A new barrel comes fresh, with all its life ahead of it.'
+      }</p>
+      ${
+        owned && career.barrelWear[id]
+          ? `<p><button type="button" class="button" id="b-rebarrel" ${problem ? 'disabled aria-describedby="b-rebarrel-why"' : ''}>Re-barrel for ${dollars(cost)} (${hours} h)</button></p>
+             ${problem ? `<p class="field__note small" id="b-rebarrel-why">${problem}</p>` : ''}`
+          : ''
+      }`;
+    card.querySelector('#b-rebarrel')?.addEventListener('click', () => {
+      const done = rebarrel(getCareer(), id);
+      if (!done) return;
+      setCareer(done);
+      fillSlotOptions();
+      refresh();
+      card.querySelector<HTMLElement>('.card__heading')?.focus();
+    });
+  };
+
   /** Rebuilds each slot's option list for the current layout and bore. */
   const fillSlotOptions = (): void => {
     for (const select of slotSelects) {
@@ -156,7 +212,7 @@ export function mountBuild(root: HTMLElement): void {
             id: p.id,
             name: p.name,
             price: price(p.id, p.cost),
-            detail: statChanges(p),
+            detail: statChanges(p) + lifeNote(p.id),
             lockedBy: p.unlockTier > tier ? tierName(p.unlockTier) : undefined,
           }),
         )
@@ -167,7 +223,10 @@ export function mountBuild(root: HTMLElement): void {
 
   /** Redraws everything that depends on the build. */
   const refresh = (): void => {
-    const rifle = assembleRifle(build);
+    const fullRifle = assembleRifle(build);
+    // The stats show the rifle as it really shoots: a worn barrel costs accuracy.
+    const rifle = wornRifle(fullRifle, getCareer());
+    const wornBy = fullRifle.stats.accuracy - rifle.stats.accuracy;
     const layout = rifle.layout;
 
     layoutSelect.value = build.layout;
@@ -217,10 +276,12 @@ export function mountBuild(root: HTMLElement): void {
     $('#b-stats').innerHTML = STATS.map(
       (s) => `
       <div class="stat">
-        <div class="stat__row"><span>${s.name}</span><span class="mono">${rifle.stats[s.id]}</span></div>
+        <div class="stat__row"><span>${s.name}${s.id === 'accuracy' && wornBy ? ` <span class="small pencil">(−${wornBy}, worn barrel)</span>` : ''}</span><span class="mono">${rifle.stats[s.id]}</span></div>
         <div class="bar" aria-hidden="true"><span style="width:${rifle.stats[s.id]}%"></span></div>
       </div>`,
     ).join('');
+
+    showBarrel();
 
     const problems = buildProblems(build, tier, money, getCareer().owned);
     $('#b-status').innerHTML = problems.length

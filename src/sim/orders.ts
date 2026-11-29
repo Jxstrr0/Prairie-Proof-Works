@@ -17,6 +17,7 @@ import { proofKey } from './proof';
 import { createStream } from './random';
 import type { Grade } from './report';
 import { assembleRifle, starterBuild, type Build } from './rifle';
+import { WEAR_WORD, forgetWear, lifeLeftPercent, wearShare, wearState } from './wear';
 
 /** The order you're working on. */
 export interface TakenOrder {
@@ -170,9 +171,11 @@ const listOr = (names: string[]): string => (names.length <= 1 ? (names[0] ?? ''
 
 /**
  * The brief as a checklist for the rifle on the order bench. `stamped` is
- * whether that exact rifle has the house proof.
+ * whether that exact rifle has the house proof; `barrelShare` is how much
+ * of its barrel's life is used (sim/wear.ts wearShare): customers want a
+ * fresh barrel.
  */
-export function orderNeeds(brief: OrderBrief, taken: TakenOrder, stamped: boolean): Need[] {
+export function orderNeeds(brief: OrderBrief, taken: TakenOrder, stamped: boolean, barrelShare = 0): Need[] {
   const rifle = assembleRifle(taken.build);
   const key = proofKey(rifle);
   const tested = taken.tested.key === key ? taken.tested : { group: null, heat: null };
@@ -210,6 +213,8 @@ export function orderNeeds(brief: OrderBrief, taken: TakenOrder, stamped: boolea
       now: tested.heat ? `Grade ${tested.heat} so far` : 'Not tested yet',
     });
   }
+  const barrel = wearState(barrelShare);
+  needs.push({ text: 'A fresh barrel', met: barrel === 'fresh', now: `${WEAR_WORD[barrel]}, ${lifeLeftPercent(barrelShare)}% life left` });
   needs.push({ text: 'The house proof', met: stamped, now: stamped ? 'Stamped' : 'Not proved yet' });
   return needs;
 }
@@ -246,11 +251,12 @@ const loseRep = (rep: number, points: number): number => Math.max(0, rep - point
 export function deliverOrder(career: Career, stamped: boolean): Career | null {
   const taken = career.orders.taken;
   const brief = taken ? getBrief(taken.briefId) : undefined;
-  if (!taken || !brief || !orderNeeds(brief, taken, stamped).every((n) => n.met)) return null;
+  if (!taken || !brief || !orderNeeds(brief, taken, stamped, wearShare(career, taken.build.parts.barrel)).every((n) => n.met)) return null;
   const leaving = new Set(partsLeaving(taken.build));
   const book = career.orders;
   return {
-    ...career,
+    // A barrel that leaves with the order leaves its wear behind: a new copy starts fresh.
+    ...forgetWear(career, [...leaving]),
     money: career.money + brief.pay + bonusFor(brief, taken),
     owned: career.owned.filter((id) => !leaving.has(id)),
     orders: {

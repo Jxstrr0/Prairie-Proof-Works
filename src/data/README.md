@@ -21,6 +21,7 @@ part is named after a real maker or model.
 | `xray.ts` | The words for the Build screen's X-ray: each part slot's short label on the rifle, and one line on what you're looking at inside, plus lines for particular parts (each bedding, the triggers, scopes and muzzle devices). |
 | `orders.ts` | Custom orders: the six walk-in customers and the two clubs, their briefs (bore, layouts, a grouping or heat string grade, weight, stats, a wanted part, the pay, the workshop level and reputation stars it appears at), plus the board size, when orders are due, reputation points for each star, the bonus for beating a brief and the points lost for a late or dropped order. `tests/orders.test.ts` builds a rifle for every brief to check it can be done at its level and pays at least $150 over the parts that leave with it. |
 | `design.ts` | Your own parts line (machine shop): for barrels and stocks, the base numbers, the materials (and which catalogue part's look each borrows) and the sliders (what each step adds, its weight and price), plus the tooling fee, prototype hours, the size of the design book and the longest name, and `SELLING` (signing fee, royalty share, most licences out). `tests/design.test.ts` checks no design simply beats the catalogue's best at everything. |
+| `wear.ts` | Barrel life: the wear points each barrel takes before it's shot out (and how your own designs work theirs out), wear per shot for each bore class and each kind of shooting (grouping, heat string, proof, match), when a barrel stops being fresh, the accuracy a shot-out barrel loses, and what a re-barrel costs in money and shop hours. `tests/wear.test.ts` checks it. |
 | `workshop.ts` | The six workshop levels: cost, what each unlocks (parts, layouts, bores) and its perk for testing (`UNLOCKS`), plus the starting money. |
 | `validate.ts` | Checks every table for mistakes. A test runs it, so a bad edit turns the Check run red. |
 
@@ -58,3 +59,21 @@ How a season feels now (the bot, which is a decent player): season 1 is a
 learning year (a handful of medals, near the bottom of the points race),
 season 2 is in the hunt, and season 3 can win Builder of the Year.
 `tests/balance.test.ts` keeps these fixes from being undone by accident.
+
+## Barrel life (1.23)
+
+Every shot wears the barrel (`wear.ts`, `sim/wear.ts`). The numbers came
+from the play-test bot, which now wears its barrels too and re-barrels at
+three-quarters worn (`PLAYTEST_GROUPS` and `PLAYTEST_STRINGS` set how much
+it tests before each match, `PLAYTEST_WEAR=0` turns wear off to compare):
+
+- **A light tester** (one 5-shot group a match) gets two to three seasons
+  out of a heavy barrel. Its results were the same as with no wear at all.
+- **A keen tester** (three groups and a 20-shot heat string a match) wears
+  a barrel out in about a season and re-barrels about once a season
+  ($500 or so). Over three seasons that cost it roughly one medal a season
+  against the same bot with no wear: testing is worth it, but not
+  without thinking.
+- Season 1 is still the learning year: the bot can't afford a re-barrel
+  until season 2, and a half-worn barrel by then only costs a few points
+  of accuracy.
