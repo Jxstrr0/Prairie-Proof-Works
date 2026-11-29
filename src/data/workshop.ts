@@ -11,7 +11,7 @@ export const WORKSHOP: readonly WorkshopTier[] = [
   { tier: 2, name: 'Proof bench', blurb: 'A wall to hide behind and a remote trigger for proof shots.', cost: 1200, perk: 'Proof shots at home: 1 h and $40, instead of 3 h and $90 at the club.' },
   { tier: 3, name: 'Cold chamber', blurb: 'Test at −30 for the winter biathlon.', cost: 1800, perk: 'A cold lane for the grouping test, to see how the rifle shoots at −30.' },
   { tier: 4, name: 'Long-range lease', blurb: 'A lane at Windrow Range, wind and all.', cost: 2400, perk: 'A windy lane for the grouping test, to see how far the wind pushes your shots.' },
-  { tier: 5, name: 'Machine shop', blurb: 'Make your own barrels.', cost: 3600, perk: 'Shop-made barrels, and a burst barrel is remade for half price.' },
+  { tier: 5, name: 'Machine shop', blurb: 'Make your own barrels, and design your own parts.', cost: 3600, perk: 'Shop-made barrels, your own parts line (design barrels and stocks), and a burst barrel is remade for half price.' },
 ];
 
 /** The workshop level that brings each perk (see the perk lines above). */

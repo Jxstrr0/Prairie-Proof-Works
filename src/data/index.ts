@@ -43,3 +43,18 @@ export function partFits(part: PartOption, layoutId: string, bore: BoreId, tier:
 export function optionsFor(slot: SlotId, layoutId: string, bore: BoreId, tier: Tier): PartOption[] {
   return PARTS.filter((p) => p.slot === slot && partFits(p, layoutId, bore, tier));
 }
+
+/**
+ * Your own designs (sim/design.ts) join the part list here, so every
+ * lookup finds them. Only adds or replaces: a design's id is never reused
+ * for different numbers, so a design left over from another save slot is
+ * harmless (nothing in this game refers to it).
+ */
+export function addDesignParts(list: readonly PartOption[]): void {
+  const parts = PARTS as PartOption[];
+  for (const part of list) {
+    const i = parts.findIndex((p) => p.id === part.id);
+    if (i >= 0) parts[i] = part;
+    else parts.push(part);
+  }
+}

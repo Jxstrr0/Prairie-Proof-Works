@@ -117,6 +117,14 @@ export const LESSONS: readonly Lesson[] = [
     ],
   },
   {
+    id: 'parts-line',
+    title: 'Your own parts line',
+    paragraphs: [
+      'The machine shop can make barrels and stocks to your own design (Shop screen, Your parts line). Pick a material, then set the sliders: a heavy barrel is stiffer and cools better but handles slower; a long one is more accurate; hand-lapping buys accuracy with money. Stocks trade heft for handling, and fitting one to the shooter costs money but helps both.',
+      'Name it and make a prototype: the first copy, plus tooling and four hours of shop time. It then shows in the part lists on the Build screen like any other part, and more copies can be bought at its price. A design never changes once made; a better idea is a new design.',
+    ],
+  },
+  {
     id: 'workshop',
     title: 'Growing the workshop',
     paragraphs: [
@@ -147,6 +155,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   { term: 'House proof stamp', meaning: 'Earned by holding a proof load of ×1.25 or more. Every match asks for it.' },
   { term: 'Jam', meaning: 'The action stops working when it gets too hot. Clear it and let it cool.' },
   { term: 'Lull', meaning: 'A drop in the wind. Waiting for one means less wind but quicker, hotter shooting. Two a match.' },
+  { term: 'Prototype', meaning: 'The first copy of your own design, made in the machine shop. It costs the part’s price plus tooling and four hours of shop time.' },
   { term: 'Proof load', meaning: 'A deliberately strong shot fired remotely from behind the wall, to test the rifle holds. Shown as ×1.00 to ×1.60.' },
   { term: 'Purse', meaning: 'Prize money. Gold takes the full purse; silver and bronze take a share.' },
   { term: 'Range officer', meaning: 'Runs the line and makes the safety calls. At the proof bench, that’s Marg Halvorsen.' },

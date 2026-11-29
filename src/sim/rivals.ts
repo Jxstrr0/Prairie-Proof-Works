@@ -72,7 +72,8 @@ export function rivalBuild(rival: Rival, typeId: MatchTypeId, tier: Tier, budget
   const ranked = new Map<string, PartOption[]>();
   const scores = new Map<string, number>();
   for (const slot of SLOTS) {
-    const options = PARTS.filter((p) => p.slot === slot.id && partFits(p, layoutId, bore, tier))
+    // (Your own designs are yours alone.)
+    const options = PARTS.filter((p) => p.slot === slot.id && !p.design && partFits(p, layoutId, bore, tier))
       .map((p) => ({ p, s: partScore(p, rival, typeId, (random.next() - 0.5) * RACE.wildSwing * rival.wildness) }))
       .sort((a, b) => b.s - a.s)
       .map((x) => {

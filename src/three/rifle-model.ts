@@ -20,6 +20,7 @@ import * as THREE from 'three';
 import { ACTION_LENGTH, BARREL } from '../ui/rifle-drawing';
 import type { Build } from '../sim/rifle';
 import type { SlotId } from '../data';
+import { lookBuild } from '../sim/design';
 import { copyPiece, type Kit } from './kit';
 import {
   CARBON_CELL,
@@ -882,6 +883,8 @@ function codeRifle(build: Build, m: Mats): { inner: THREE.Group; depth: number }
  * missing a piece) the rifle is built from code shapes.
  */
 export function buildRifleModel(build: Build, palette: Palette = DEFAULT_PALETTE, kit: Kit | null = null): THREE.Group {
+  // Your own designs borrow a ready-made part's look.
+  build = lookBuild(build);
   const fromKit = kit !== null && kitHas(kit, build);
   // The checkering only lines up with the Blender stocks.
   const m = materials(palette, build.parts.finish, fromKit ? build.parts.stock : '');

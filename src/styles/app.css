@@ -2271,3 +2271,46 @@ textarea {
 .reputation .stars {
   font-size: 1.15rem;
 }
+
+/* ---------- Your own parts line ---------- */
+
+.text-field {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.625rem;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem; /* 16px or more stops phones zooming in on tap */
+}
+
+/* The words at each end of a design slider. */
+.slider-ends {
+  display: flex;
+  justify-content: space-between;
+  margin: 0.15rem 0 0;
+}
+
+.design-stats {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.15rem 1rem;
+}
+
+.design-stats li {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px dashed var(--rule);
+}
+
+.design-preview {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  background: var(--paper-sunk);
+}

@@ -21,6 +21,8 @@ import { assembleRifle, type Build } from '../sim/rifle';
 import { ORDER_BRIEFS } from '../data/orders';
 import { newOrderBook, type OrderBook } from '../sim/orders';
 import { proofKey } from '../sim/proof';
+import { registerDesigns, type Design } from '../sim/design';
+import { DESIGN, DESIGN_SLOTS } from '../data/design';
 
 export const SAVE_PREFIX = 'PPW1:';
 export const BUILD_PREFIX = 'PPWB1:';
@@ -197,10 +199,30 @@ function cleanOrders(value: unknown): OrderBook {
   };
 }
 
+/** Your own designs: known slots and materials, sliders as numbers, a name. (Saves from before 1.20 have none.) */
+function cleanDesigns(value: unknown): Design[] {
+  if (!Array.isArray(value)) return [];
+  const designs: Design[] = [];
+  for (const d of value) {
+    if (!isObject(d) || typeof d.id !== 'string' || !/^own-[a-z0-9]+-\d+$/.test(d.id)) continue;
+    const table = DESIGN_SLOTS.find((t) => t.slot === d.slot);
+    if (!table || !table.materials.some((m) => m.id === d.material) || designs.some((x) => x.id === d.id)) continue;
+    const sliders: Record<string, number> = {};
+    const raw = isObject(d.sliders) ? d.sliders : {};
+    for (const s of table.sliders) sliders[s.id] = Math.min(s.max, Math.max(s.min, Math.round(num(raw[s.id], 0))));
+    const name = typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, DESIGN.nameLength) : `Proof Works ${table.noun}`;
+    designs.push({ id: d.id, slot: table.slot, name, material: String(d.material), sliders, season: Math.max(1, Math.round(num(d.season, 1))) });
+  }
+  return designs.slice(0, DESIGN.maxDesigns);
+}
+
 /** A career with every field checked; anything missing takes the new-career value. */
 export function cleanCareer(value: unknown): Career | null {
   if (!isObject(value)) return null;
   const fresh = newCareer();
+  // Designs first: they join the part list, so owned parts and builds that use them check out.
+  const designs = cleanDesigns(value.designs);
+  registerDesigns(designs);
   const known = new Set<string>([...LAYOUTS.map((l) => l.id), ...PARTS.map((p) => p.id)]);
   const tier = Math.round(num(value.tier, 0));
   return {
@@ -221,6 +243,7 @@ export function cleanCareer(value: unknown): Career | null {
     // (Saves from before 1.8 have no trophies.)
     trophies: Array.isArray(value.trophies) ? value.trophies.map(cleanTrophy).filter((t): t is TrophyWon => t !== null) : [],
     orders: cleanOrders(value.orders),
+    designs,
   };
 }
 

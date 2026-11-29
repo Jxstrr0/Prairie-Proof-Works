@@ -16,6 +16,7 @@
 
 import * as THREE from 'three';
 import type { BoreId, SlotId } from '../data';
+import { lookBuild } from '../sim/design';
 import type { Build } from '../sim/rifle';
 import { ACTION_LENGTH, BARREL } from '../ui/rifle-drawing';
 import type { Kit } from './kit';
@@ -287,6 +288,8 @@ function splitMesh(mesh: THREE.Mesh, keep: (centre: THREE.Vector3) => boolean): 
  * without it the outline comes from the code shapes, like the turntable's.
  */
 export function buildXrayModel(build: Build, kit: Kit | null, look: XrayLook = DEFAULT_XRAY_LOOK): XrayModel {
+  // Your own designs borrow a catalogue part's shape, inside as well as out.
+  build = lookBuild(build);
   const root = buildRifleModel(build, DEFAULT_PALETTE, kit);
   const inner = root.children[0] as THREE.Group;
   const slots = Object.keys(look.slots) as SlotId[];
