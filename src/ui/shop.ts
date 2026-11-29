@@ -25,6 +25,7 @@ import { mountBackupReminder, mountSaves } from './saves';
 import { isLite, setLite } from './settings';
 import { wireSlider } from './slider';
 import { getCareer, setCareer } from './state';
+import { ordersHtml, wireOrders } from './orders';
 
 /** The shop's books: what's in the bank and what's coming up. */
 function booksHtml(): string {
@@ -172,6 +173,7 @@ export function mountShop(root: HTMLElement): void {
   (hero ?? root).insertAdjacentHTML(
     where,
     `${booksHtml()}
+    ${ordersHtml()}
     ${sponsorHtml()}
     ${workshopHtml()}
     <div id="s-saves"></div>
@@ -199,6 +201,13 @@ export function mountShop(root: HTMLElement): void {
   );
   wireUpgrade(root);
   wireSponsor(root);
+  wireOrders(root, () => {
+    const books = root.querySelector('#s-books');
+    if (books) books.outerHTML = booksHtml();
+  });
+  // The note about a lapsed order shows once.
+  const book = getCareer().orders;
+  if (book.lapsed) setCareer({ ...getCareer(), orders: { ...book, lapsed: null } });
   // The saves card and backup reminder read the saves first, so they arrive a moment later.
   const saves = root.querySelector<HTMLElement>('#s-saves');
   if (saves) void mountSaves(saves);

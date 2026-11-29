@@ -2238,3 +2238,31 @@ textarea {
 .quote figcaption {
   font-size: 0.875rem;
 }
+
+/* ---------- Custom orders ---------- */
+
+/* A brief as a checklist: a Done or Not yet chip, then the line. */
+.needs {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+}
+
+.needs__row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  padding: 0.3rem 0;
+  border-bottom: 1px dashed var(--rule);
+}
+
+.needs__row .paster {
+  flex: none;
+  min-width: 5.5em;
+  text-align: center;
+}
+
+/* The order bench gets a canola top edge, so it never passes for your own rifle. */
+.bench-card--order {
+  border-top-color: var(--hi);
+}

@@ -8,6 +8,7 @@
 
 import { BORES, LAYOUTS, PARTS, SLOTS, type Tier } from '../data';
 import { newCareer, type Career } from '../sim/career';
+import { setOrderBuild } from '../sim/orders';
 import type { MatchState } from '../sim/match';
 import { starterBuild, type Build } from '../sim/rifle';
 
@@ -101,6 +102,37 @@ export function saveDraft(build: Build, quiet = false): void {
     // Private mode or full storage: the build still works until reload.
   }
   if (!quiet) changed();
+}
+
+// ---------- Which bench: your match rifle, or a custom order ----------
+//
+// With a custom order taken, the Build and Range screens can switch to the
+// order bench. The choice isn't saved: a reload goes back to your own rifle.
+// Matches always use your own rifle (loadDraft).
+
+export type BenchId = 'own' | 'order';
+
+let bench: BenchId = 'own';
+
+/** The bench the Build and Range screens show: the order bench only while an order is taken. */
+export function getBench(): BenchId {
+  return bench === 'order' && career.orders.taken ? 'order' : 'own';
+}
+
+export function setBench(next: BenchId): void {
+  bench = next;
+}
+
+/** The rifle on the bench the Build and Range screens show. */
+export function loadBench(): Build {
+  const taken = career.orders.taken;
+  return getBench() === 'order' && taken ? taken.build : loadDraft();
+}
+
+/** Puts a rifle on the bench the Build and Range screens show. */
+export function saveBench(build: Build): void {
+  if (getBench() === 'order') setCareer(setOrderBuild(career, build));
+  else saveDraft(build);
 }
 
 /** Checks a build from a save or a build code. */
