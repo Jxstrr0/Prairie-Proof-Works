@@ -199,7 +199,7 @@ function cleanOrders(value: unknown): OrderBook {
   };
 }
 
-/** Your own designs: known slots and materials, sliders as numbers, a name. (Saves from before 1.19 have none.) */
+/** Your own designs: known slots and materials, sliders as numbers, a name. (Saves from before 1.20 have none.) */
 function cleanDesigns(value: unknown): Design[] {
   if (!Array.isArray(value)) return [];
   const designs: Design[] = [];

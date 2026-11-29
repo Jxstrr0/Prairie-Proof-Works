@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import { ACTION_LENGTH, BARREL } from '../ui/rifle-drawing';
 import type { Build } from '../sim/rifle';
+import type { SlotId } from '../data';
 import { lookBuild } from '../sim/design';
 import { copyPiece, type Kit } from './kit';
 import {
@@ -615,7 +616,7 @@ const ACTION_TOP: Record<string, number> = {
 const STOCK_DEPTH: Record<string, number> = { 'stock-walnut': 10, 'stock-chassis': 8, 'stock-laminated-target': 13 };
 
 /** Where each scope starts, from the front of the grip (the kit's x = 0). */
-const SCOPE_START: Record<string, number> = {
+export const SCOPE_START: Record<string, number> = {
   'sights-low-scope': 2,
   'sights-target-scope': -8,
   'sights-long-scope': -4,
@@ -765,6 +766,8 @@ function addPiece(parent: THREE.Group, kit: Kit, name: string, m: Mats, at: Plac
       mesh.geometry.translate(at.x ?? 0, at.y ?? 0, at.z ?? 0);
     }
     mesh.material = kitMaterial(matName, m);
+    // Kept for the x-ray (src/three/xray-model.ts), which re-dresses each piece by what it's made of.
+    mesh.userData.mat = matName;
     parent.add(mesh);
   }
 }
@@ -787,15 +790,20 @@ function kitRifle(build: Build, m: Mats, kit: Kit): THREE.Group {
   const e = a + length;
   const stretch = (e + 48 - STRETCH_FROM) / (NOMINAL_E + 48 - STRETCH_FROM);
   const g = new THREE.Group();
+  const mark = slotMarker(g);
 
   addPiece(g, kit, p.stock, m, { stretch });
+  mark('stock');
   addPiece(g, kit, `layout-${build.layout}`, m);
+  mark('action');
   addPiece(g, kit, p.barrel, m, { x: e });
+  mark('barrel');
 
   const b = BARREL[p.barrel] ?? { length: 155, thick: 6, taper: 0.8 };
   const muzzleX = e + b.length;
   const muzzleR = (b.thick * b.taper) / 2;
   if (p.muzzle !== 'muzzle-plain') addPiece(g, kit, p.muzzle, m, { x: muzzleX, girth: muzzleR / 3 });
+  mark('muzzle');
 
   if (p.sights.endsWith('scope')) {
     addPiece(g, kit, p.sights, m, { x: a + (SCOPE_START[p.sights] ?? 0) });
@@ -806,6 +814,7 @@ function kitRifle(build: Build, m: Mats, kit: Kit): THREE.Group {
     if (p.sights === 'sights-iron') addPiece(g, kit, 'sights-iron-rear', m, { x: e + 18, y: barrelRadius(p.barrel, e, e + 18) - 0.3 });
     else addPiece(g, kit, `${p.sights}-rear`, m, { x: a + 8, y: ACTION_TOP[build.layout] ?? 7 });
   }
+  mark('sights');
 
   const fore = e + 36;
   const side = -((STOCK_DEPTH[p.stock] ?? 12) / 2 + 1.5); // slings run down the left side
@@ -820,24 +829,50 @@ function kitRifle(build: Build, m: Mats, kit: Kit): THREE.Group {
       addPiece(g, kit, p.support, m, { stretch, z: side });
       break;
   }
+  mark('support');
   return g;
 }
 
 // ---------------------------------------------------------------- the whole rifle
 
+/**
+ * Labels pieces with the part slot they belong to (`userData.slot`), so
+ * the x-ray can tell the stock from the barrel. Call the returned
+ * function after adding each slot's pieces: it labels every mesh added
+ * since the last call.
+ */
+function slotMarker(parent: THREE.Group): (slot: SlotId) => void {
+  let done = parent.children.length;
+  return (slot) => {
+    for (const child of parent.children.slice(done)) {
+      child.traverse((o) => {
+        o.userData.slot ??= slot;
+      });
+    }
+    done = parent.children.length;
+  };
+}
+
 function codeRifle(build: Build, m: Mats): { inner: THREE.Group; depth: number } {
   const length = ACTION_LENGTH[build.layout] ?? 58;
   const shape: Shape = { a: 110, e: 110 + length };
   const inner = new THREE.Group();
+  const mark = slotMarker(inner);
   const st = stock(build.parts.stock, shape, m);
   inner.add(st.group);
+  mark('stock');
   inner.add(action(build.layout, shape, m));
+  mark('action');
   const b = barrel(build.parts.barrel, shape, m);
   inner.add(b.group);
+  mark('barrel');
   const mz = muzzle(build.parts.muzzle, b.muzzleX, b.muzzleR, m);
   if (mz) inner.add(mz);
+  mark('muzzle');
   inner.add(sights(build.parts.sights, shape, b.muzzleX, m));
+  mark('sights');
   inner.add(support(build.parts.support, shape, m, st.depth));
+  mark('support');
   return { inner, depth: st.depth };
 }
 
@@ -866,6 +901,7 @@ export function buildRifleModel(build: Build, palette: Palette = DEFAULT_PALETTE
     for (const z of [-1, 1]) {
       const paster = box(53, AXIS + 8, 26, 9, 0.6, m.paster, z * (depth / 2 + 0.3));
       paster.rotation.z = (4 * Math.PI) / 180;
+      paster.userData.slot = 'finish';
       inner.add(paster);
     }
   }
