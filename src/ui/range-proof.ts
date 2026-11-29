@@ -122,8 +122,11 @@ export function mountProof(root: HTMLElement, ctx: RangeContext): void {
       } else {
         call.textContent = 'Cease fire! It held. The range is safe.';
       }
+      // A new or heavier stamp goes in the rifle's logbook (once per build, not every shot).
+      const had = stampFor(proofKey(rifle));
+      const newStamp = result.stamped && (had === null || result.load > had) ? result.load : undefined;
       if (result.stamped) addStamp(proofKey(rifle), result.load);
-      ctx.record({ test: 'proof', stamped: result.stamped, burst: result.burst });
+      ctx.record({ test: 'proof', stamped: result.stamped, burst: result.burst, ...(newStamp ? { newStamp } : {}) });
       showStamp();
       ctx.log(
         `Proof · ${loadLabel(result.load)} · ${result.burst ? 'burst' : result.stamped ? 'held, stamped' : 'held'} · grade ${report.grade} · ${rifle.layout.name}`,

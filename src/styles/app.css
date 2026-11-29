@@ -2314,3 +2314,37 @@ textarea {
   border-radius: 10px;
   background: var(--paper-sunk);
 }
+
+/* ---------- Rifle logbooks (Build screen card, the logbook sheet, the wall on Standings) ---------- */
+
+.logbook {
+  margin: 0.75rem 0 0;
+  padding-left: 0;
+  list-style: none;
+  font-size: 0.9375rem;
+}
+
+.logbook li {
+  padding: 0.35rem 0;
+  border-bottom: 1px dashed var(--rule);
+}
+
+.logbook__drawing {
+  margin-top: 0.5rem;
+}
+
+/* Each rifle in the rack or on the wall: its side-view drawing, hung on a
+   sunk panel, above its name and record. */
+.wall__rifle .wall__art {
+  position: relative;
+  max-width: 22rem;
+  padding: 0 0.75rem;
+  border-radius: 12px;
+  background: var(--paper-sunk);
+}
+
+.wall__rifle .wall__art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}

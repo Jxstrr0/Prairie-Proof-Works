@@ -34,6 +34,7 @@ You can edit most things right in the GitHub app or website.
 | Offline play and the "new version" bar | `src/pwa/` (the service worker is built by `vite.config.ts`) |
 | The home-screen name and icons | `public/manifest.webmanifest`, `public/icons/` |
 | How fast barrels wear, what a worn barrel costs in accuracy, re-barrel prices | `src/data/wear.ts` |
+| Rifle logbooks and the wall (how many lines a book keeps, longest name, how many rifles fit on the wall) | `LOGBOOK` in `src/sim/logbook.ts`; the words are in `src/ui/logbook.ts` |
 | Workshop upgrade prices and what they do | `src/data/workshop.ts` (test hours and fees in `src/data/season.ts`) |
 
 Every change goes on a branch with a pull request. The **Check** run
