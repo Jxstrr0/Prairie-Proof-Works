@@ -5,7 +5,11 @@
 //
 // Options (all optional): PLAYTEST_SHOOTER=dev, PLAYTEST_SEASONS=3,
 // PLAYTEST_SEEDS=3 (tries per build it considers), PLAYTEST_THRIFT=0.15
-// (how much it minds spending: 0 buys anything that helps, 0.3 is careful).
+// (how much it minds spending: 0 buys anything that helps, 0.3 is careful),
+// PLAYTEST_GROUPS=1 (5-shot groups it shoots before each match) and
+// PLAYTEST_STRINGS=0 (20-shot heat strings before each match): more
+// testing wears the barrel faster. PLAYTEST_WEAR=0 turns barrel wear off,
+// to compare.
 // It writes a match-by-match log to playtest.txt in your temp folder and
 // prints where.
 //
@@ -16,7 +20,9 @@
 // best sponsor that will have it, builds the next workshop level when that
 // leaves $800 in the bank, and makes simple calls on the day (a lull when
 // it's windy, a rest when hot, a push when cool). It's a decent player, not
-// a perfect one, and doesn't know the dice.
+// a perfect one, and doesn't know the dice. Its barrel wears like yours
+// (sim/wear.ts), and it re-barrels once a barrel is three-quarters worn
+// and there's the money.
 //
 // What it found in 1.14 (the balance pass): see src/data/README.md.
 import { writeFileSync } from 'node:fs';
@@ -35,17 +41,24 @@ import { availableCalls, cleanSki, forecast, isFinished, matchProblems, matchRes
 import { fireProof, proofKey } from '../src/sim/proof';
 import { playRival, pointsFor } from '../src/sim/rivals';
 import { assembleRifle, starterBuild, type Build } from '../src/sim/rifle';
+import * as W from '../src/sim/wear';
 
 const env = (key: string, fallback: string): string => process.env[key] ?? fallback;
 const SHOOTER = env('PLAYTEST_SHOOTER', 'jo');
 const SEASONS = Number(env('PLAYTEST_SEASONS', '3'));
 const SEEDS = Number(env('PLAYTEST_SEEDS', '3'));
 const THRIFT = Number(env('PLAYTEST_THRIFT', '0.15'));
+const GROUPS = Number(env('PLAYTEST_GROUPS', '1'));
+const STRINGS = Number(env('PLAYTEST_STRINGS', '0'));
+const WEARS = env('PLAYTEST_WEAR', '1') !== '0';
+/** Wears the bot's barrel (unless PLAYTEST_WEAR=0). */
+const wear = (c: C.Career, rifle: { build: Build }, kind: 'group' | 'heat' | 'proof', shots: number): C.Career => (WEARS ? W.wearRifle(c, rifle, kind, shots) : c);
 const NEW_PARTS = ['stock-laminated-target', 'stock-adjustable', 'barrel-carbon', 'sights-benchrest-scope'];
 
 /** Shoots a whole match with simple calls. */
-function shoot(type: MatchTypeId, build: Build, shooter: string, seed: string, growth: C.Career['growth']): MatchState {
-  let s = startMatch(type, assembleRifle(build), shooter, seed, formFor(growth, shooter, type));
+function shoot(type: MatchTypeId, build: Build, shooter: string, seed: string, growth: C.Career['growth'], worn?: C.Career): MatchState {
+  const rifle = worn ? W.wornRifle(assembleRifle(build), worn) : assembleRifle(build);
+  let s = startMatch(type, rifle, shooter, seed, formFor(growth, shooter, type));
   while (!isFinished(s)) {
     const calls = availableCalls(s);
     let call: (typeof calls)[number] = 'steady';
@@ -134,9 +147,11 @@ it.skipIf(!process.env.PLAYTEST)('plays whole careers', () => {
   let c = C.hireShooter(C.newCareer(), SHOOTER);
   let build = starterBuild('break-open', 'small');
   const stamped = new Set<string>();
-  const log: string[] = [`Play-test: ${SHOOTER}, ${SEASONS} seasons, ${SEEDS} tries per build, thrift ${THRIFT}`];
+  const log: string[] = [`Play-test: ${SHOOTER}, ${SEASONS} seasons, ${SEEDS} tries per build, thrift ${THRIFT}, ${GROUPS} groups and ${STRINGS} heat strings a match`];
   for (let season = 1; season <= SEASONS; season++) {
     log.push('', `=== Season ${season} ===`);
+    let rebarrels = 0;
+    let rebarrelSpend = 0;
     while (!C.seasonOver(c)) {
       const m = C.nextMatch(c);
       if (!m) break;
@@ -150,6 +165,16 @@ it.skipIf(!process.env.PLAYTEST)('plays whole careers', () => {
         const other = SHOOTERS.find((s) => s.id !== c.shooterId && s.bestAt === m.type) ?? SHOOTERS.find((s) => s.id !== c.shooterId);
         if (other) c = C.hireSecondShooter(c, other.id) ?? c;
       }
+      // Re-barrel a barrel that's three-quarters worn, if it leaves the entry fee.
+      const barrel = build.parts.barrel;
+      if (W.wearShare(c, barrel) >= 0.75 && c.money - W.rebarrelCost(c, barrel) > m.fee + 100) {
+        const fresh = W.rebarrel(c, barrel);
+        if (fresh) {
+          rebarrels += 1;
+          rebarrelSpend += c.money - fresh.money;
+          c = fresh;
+        }
+      }
       const shooter = C.bestShooterFor(c, m.type) ?? SHOOTER;
       const budget = Math.max(0, c.money - m.fee - C.proofFee(c.tier) - 60);
       const next = C.invited(c) ? chooseBuild(c, m, budget, build, shooter) : build;
@@ -159,11 +184,20 @@ it.skipIf(!process.env.PLAYTEST)('plays whole careers', () => {
         c = bought;
         build = next;
         const key = proofKey(assembleRifle(build));
+        const rifle = assembleRifle(build);
         if (!stamped.has(key)) {
           c = C.spendOnTest(c, C.testHours('proof', c.tier), C.proofFee(c.tier)) ?? c;
+          c = wear(c, rifle, 'proof', 1);
           stamped.add(key);
         }
-        c = C.spendOnTest(c, 1, 5 * assembleRifle(build).bore.shotCost) ?? c;
+        for (let g = 0; g < GROUPS; g++) {
+          const tested = C.spendOnTest(c, 1, 5 * rifle.bore.shotCost);
+          if (tested) c = wear(tested, rifle, 'group', 5);
+        }
+        for (let h = 0; h < STRINGS; h++) {
+          const tested = C.spendOnTest(c, 1, 20 * rifle.bore.shotCost);
+          if (tested) c = wear(tested, rifle, 'heat', 20);
+        }
       }
       const paid = bought ? C.payEntry(c) : null;
       if (!paid) {
@@ -172,18 +206,20 @@ it.skipIf(!process.env.PLAYTEST)('plays whole careers', () => {
         log.push(`${m.name.padEnd(26)} ${why}, bank $${Math.round(c.money)}`);
         continue;
       }
-      const s = shoot(m.type, build, shooter, `real-${season}-${m.id}`, paid.growth);
+      const s = shoot(m.type, build, shooter, `real-${season}-${m.id}`, paid.growth, paid);
       const r = matchResult(s, paid.tier, paid.money);
       c = growCareer(C.finishMatch(paid, { medal: r.medal, display: r.display, total: r.total }, shooter, cleanSki(s)), s, r.medal).career;
+      if (WEARS) c = W.wearFromMatch(c, s.rifle, m.type);
       const res = c.results[c.results.length - 1];
       const place = res?.placings.find((p) => p.builderId === PLAYER_ID)?.place;
       log.push(
-        `${m.name.padEnd(26)} ${shooter.padEnd(7)} ${(r.medal ?? '-').padEnd(7)} ${r.display.padEnd(22)} ${place}/${res?.placings.length}  spent $${spent}  won $${(res?.purse ?? 0) + (res?.sponsorPay ?? 0)}  bank $${Math.round(c.money)}  workshop ${c.tier}  ${build.layout}/${build.bore}`,
+        `${m.name.padEnd(26)} ${shooter.padEnd(7)} ${(r.medal ?? '-').padEnd(7)} ${r.display.padEnd(22)} ${place}/${res?.placings.length}  barrel ${W.lifeLeftPercent(W.wearShare(c, build.parts.barrel))}%  spent $${spent}  won $${(res?.purse ?? 0) + (res?.sponsorPay ?? 0)}  bank $${Math.round(c.money)}  workshop ${c.tier}  ${build.layout}/${build.bore}`,
       );
     }
     const table = C.seasonStandings(c);
     log.push(
       `Standings: ${table.map((row) => `${row.builderId} ${row.points}`).join(', ')}`,
+      `Re-barrels ${rebarrels} ($${rebarrelSpend}), barrels now: ${Object.entries(c.barrelWear).map(([id, pts]) => `${id} ${Math.round(pts)}`).join(', ') || 'all fresh'}`,
       `Medals ${C.medalsThisSeason(c)}, bank $${Math.round(c.money)}, workshop ${c.tier}, new parts owned: ${NEW_PARTS.filter((id) => c.owned.includes(id)).join(', ') || 'none'}`,
     );
     c = C.startNextSeason(c);

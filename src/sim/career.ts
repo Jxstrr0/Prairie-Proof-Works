@@ -22,6 +22,7 @@ import { shooterSkill } from './match';
 import { lapseOrders, newOrderBook, type OrderBook } from './orders';
 import type { Design, DesignRecord } from './design';
 import { licensedParts, payRoyalties, type Licence } from './licences';
+import { forgetWear } from './wear';
 
 export interface SeasonResult {
   matchId: string;
@@ -89,6 +90,8 @@ export interface Career {
   designRecords: Record<string, DesignRecord>;
   /** Your designs licensed to rival shops this season (sim/licences.ts). */
   licences: Licence[];
+  /** Wear points on each barrel you own, by part id (sim/wear.ts). Missing means brand new. */
+  barrelWear: Record<string, number>;
 }
 
 /** The cheap starter parts (the first option in each slot) and the break-open layout: yours on day one. */
@@ -116,6 +119,7 @@ export function newCareer(): Career {
     designs: [],
     designRecords: {},
     licences: [],
+    barrelWear: {},
   };
 }
 
@@ -152,13 +156,14 @@ export function buyBuild(career: Career, build: Build): Career | null {
 /**
  * A part destroyed (a burst barrel): it's gone and must be bought again.
  * With the machine shop, a barrel is remade on the spot for part of its
- * price, if there's the money.
+ * price, if there's the money. Either way the next barrel starts fresh.
  */
 export function scrapPart(career: Career, partId: string): Career {
   const part = PARTS.find((p) => p.id === partId);
   const remake = part && part.slot === 'barrel' && career.tier >= UNLOCKS.machineShop ? Math.round(part.cost * SHOP.remakeShare) : null;
-  if (remake !== null && remake <= career.money) return { ...career, money: career.money - remake };
-  return { ...career, owned: career.owned.filter((id) => id !== partId) };
+  const fresh = forgetWear(career, [partId]);
+  if (remake !== null && remake <= career.money) return { ...fresh, money: career.money - remake };
+  return { ...fresh, owned: career.owned.filter((id) => id !== partId) };
 }
 
 /** The next workshop upgrade, or null at the machine shop. */

@@ -59,6 +59,7 @@ import { placingsTable, pointsTable } from './standings';
 import { ordinal, pointsLabel, shopName, type Placing } from '../sim/rivals';
 import { PLAYER_ID } from '../data/rivals';
 import { recordDesignMatch } from '../sim/design';
+import { wearFromMatch, wornRifle } from '../sim/wear';
 import { getCareer, getLive, getWorkshop, loadDraft, setCareer, setLive, stampFor } from './state';
 import { hasVenueView, mountVenueView } from './venue-view';
 import { trophyListHtml } from './trophies';
@@ -314,7 +315,8 @@ function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
     setCareer(paid);
     // The shooter brings their levels and traits to the line.
     const form = formFor(paid.growth, shooterId, m.type);
-    const state = startMatch(m.type, assembleRifle(loadDraft()), shooterId, `s${paid.season}-${m.id}-${Date.now()}`, form);
+    // The rifle as it really shoots: a worn barrel costs accuracy (sim/wear.ts).
+    const state = startMatch(m.type, wornRifle(assembleRifle(loadDraft()), paid), shooterId, `s${paid.season}-${m.id}-${Date.now()}`, form);
     setLive({ matchId: m.id, state });
     playLive(holder, m, state);
   });
@@ -348,8 +350,9 @@ function playLive(holder: HTMLElement, m: SeasonMatch, state: MatchState): void 
       // (At the championship, trophies too: who shot it, and whether the ski stage was clean.)
       const paid = finishMatch(getCareer(), { medal: result.medal, display: result.display, total: result.total }, done.shooterId, cleanSki(done));
       const grown = growCareer(paid, done, result.medal);
-      // Your own designs on the match rifle add the match to their record.
-      setCareer(recordDesignMatch(grown.career, loadDraft(), result.medal));
+      // Your own designs on the match rifle add the match to their record,
+      // and every shot of the match wears the barrel.
+      setCareer(wearFromMatch(recordDesignMatch(grown.career, loadDraft(), result.medal), done.rifle, done.typeId));
       setLive(null);
       finished = { match: m, state: done, purse, news: grown.news };
       render(holder);

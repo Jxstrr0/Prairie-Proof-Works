@@ -14,6 +14,7 @@ import type { Career } from './career';
 import type { Medal } from './match';
 import type { Grade } from './report';
 import type { Build } from './rifle';
+import { forgetWear } from './wear';
 
 export interface Design {
   /** "own-<shop token>-<n>": unique to this career, never reused. */
@@ -164,7 +165,7 @@ export function retireDesign(career: Career, designId: string, benchBuilds: read
   if (inUse) return null;
   const { [designId]: _gone, ...records } = career.designRecords;
   return {
-    ...career,
+    ...forgetWear(career, [designId]),
     designs: career.designs.filter((d) => d.id !== designId),
     owned: career.owned.filter((id) => id !== designId),
     designRecords: records,

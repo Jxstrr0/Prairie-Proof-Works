@@ -21,6 +21,7 @@ import { scrapPart, shopTimeLabel, spendOnTest, toBuy } from '../sim/career';
 import { dollars } from '../sim/rifle';
 import { getPart } from '../data';
 import { loadLabel, proofKey } from '../sim/proof';
+import { WEAR_WORD, accuracyLoss, lifeLeftPercent, wearRifle, wearShare, wearState, wornRifle } from '../sim/wear';
 
 type TestId = 'grouping' | 'heat' | 'proof';
 
@@ -93,13 +94,16 @@ export function mountRange(root: HTMLElement): void {
 
   let view: RifleView | null = null;
   const showRifle = (): void => {
-    const rifle = assembleRifle(build);
+    const career = getCareer();
+    const rifle = wornRifle(assembleRifle(build), career);
     if (view) view.show(build);
     else view = mountRifleView($('#r-rifle'), build, 'range');
-    const career = getCareer();
     $('#r-shop').textContent = `Shop time before the next match: ${shopTimeLabel(career.shopHours)} · bank ${dollars(career.money)}`;
     const proved = stampFor(proofKey(rifle));
-    $('#r-rifle-note').textContent = `${rifle.layout.name}, ${rifle.bore.name}. Accuracy ${rifle.stats.accuracy}, stiffness ${rifle.stats.stiffness}, cooling ${rifle.stats.cooling}, toughness ${rifle.stats.toughness}. ${proved === null ? 'No house proof yet.' : `House proof at ${loadLabel(proved)}.`}`;
+    const share = wearShare(career, build.parts.barrel);
+    const loss = accuracyLoss(share);
+    const barrel = `Barrel: ${WEAR_WORD[wearState(share)].toLowerCase()}, ${lifeLeftPercent(share)}% life left${loss ? ` (−${loss} accuracy)` : ''}.`;
+    $('#r-rifle-note').textContent = `${rifle.layout.name}, ${rifle.bore.name}. Accuracy ${rifle.stats.accuracy}, stiffness ${rifle.stats.stiffness}, cooling ${rifle.stats.cooling}, toughness ${rifle.stats.toughness}. ${barrel} ${proved === null ? 'No house proof yet.' : `House proof at ${loadLabel(proved)}.`}`;
   };
 
   const showLog = (): void => {
@@ -117,6 +121,7 @@ export function mountRange(root: HTMLElement): void {
     tier,
     money,
     getBuild: () => build,
+    getRifle: () => wornRifle(assembleRifle(build), getCareer()),
     fitPart: (slot: SlotId, partId: string) => {
       build = { ...build, parts: { ...build.parts, [slot]: partId } };
       // A hint's part is bought on the spot (the hint only names parts you can afford).
@@ -132,13 +137,14 @@ export function mountRange(root: HTMLElement): void {
     onBuildChange: (fn: () => void) => {
       buildListeners.push(fn);
     },
-    pay: (hours: number, fee: number) => {
+    pay: (hours, fee, shots) => {
       const career = getCareer();
       if (hours > career.shopHours) return 'Out of shop time: the next match is up. Head to the Calendar.';
       if (fee > career.money) return `Not enough money for the range fees (${dollars(fee)}).`;
       const paid = spendOnTest(career, hours, fee);
       if (!paid) return 'Can’t pay for that test.';
-      setCareer(paid);
+      // Every shot wears the barrel a little (sim/wear.ts).
+      setCareer(wearRifle(paid, assembleRifle(build), shots.kind, shots.count));
       showRifle();
       return null;
     },

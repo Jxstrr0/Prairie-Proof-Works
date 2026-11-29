@@ -96,7 +96,8 @@ export function mountProof(root: HTMLElement, ctx: RangeContext): void {
     gauge.classList.remove('gauge-frame--burst');
 
     const rifle = assembleRifle(ctx.getBuild());
-    const stop = ctx.blocked() ?? ctx.pay(testHours('proof', ctx.tier), proofFee(ctx.tier));
+    // A proof load is hard on a barrel: it wears it like several shots.
+    const stop = ctx.blocked() ?? ctx.pay(testHours('proof', ctx.tier), proofFee(ctx.tier), { kind: 'proof', count: 1 });
     if (stop) {
       call.textContent = stop;
       firing = false;

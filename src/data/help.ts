@@ -143,6 +143,7 @@ export interface GlossaryEntry {
 
 export const GLOSSARY: readonly GlossaryEntry[] = [
   { term: 'Action layout', meaning: 'How the rifle is put together and loaded: break-open, bolt, lever, pump and so on. It sets the base stats and how quickly the next shot is ready.' },
+  { term: 'Barrel life', meaning: 'Every shot wears the barrel a little: bigger bores, hot heat strings and proof loads wear it faster. Fresh, it shoots to its stats; past half its life it starts losing accuracy; shot out, it has lost a lot. Heavy and stainless barrels last longest. The Build screen shows how much is left.' },
   { term: 'Bedding', meaning: 'How the action sits in the stock. Good bedding helps accuracy and stiffness.' },
   { term: 'Bore class', meaning: 'Small bore, Mid bore or Long range. It sets the weight limit, heat per shot, wind drift and kick. Game classes, not real sizes.' },
   { term: 'Builder of the Year', meaning: 'The shop with the most points at the end of the season.' },
@@ -162,6 +163,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   { term: 'Proof load', meaning: 'A deliberately strong shot fired remotely from behind the wall, to test the rifle holds. Shown as ×1.00 to ×1.60.' },
   { term: 'Purse', meaning: 'Prize money. Gold takes the full purse; silver and bronze take a share.' },
   { term: 'Range officer', meaning: 'Runs the line and makes the safety calls. At the proof bench, that’s Marg Halvorsen.' },
+  { term: 'Re-barrel', meaning: 'Fitting a fresh copy of a worn barrel, on the Build screen. It costs part of the barrel’s price and a little shop time, less with the machine shop. Customers want a fresh barrel on their orders.' },
   { term: 'Reputation', meaning: 'Your shop’s name with customers, up to five stars (Shop screen, Custom orders). Handing over orders builds it, beating the brief builds it faster, and a late or dropped order costs some. More stars bring bigger orders and the clubs.' },
   { term: 'Second shooter', meaning: `A second shooter joins from season ${SECOND_SHOOTER.fromSeason}, or sooner after ${SECOND_SHOOTER.medals} medals in a season, for a one-off signing fee. With two, you pick who goes on the line for each match on the Calendar.` },
   { term: 'Skill stars', meaning: 'A shooter’s level at one kind of match, up to five stars. They come from shooting that kind of match for you, and each one steadies the hold and the wind reading.' },
