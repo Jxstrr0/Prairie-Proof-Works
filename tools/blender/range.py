@@ -6,6 +6,9 @@
 # public/assets/models/range.glb. See tools/blender/README.md.
 #
 # Run:  blender -b -P tools/blender/range.py -- <out.glb>
+#       blender -b -P tools/blender/range.py -- <out.glb> <club>
+# The second makes one summer club's own landmarks (windrow, brickyard or
+# railspur; see "the other clubs" below) for public/assets/models/club-<club>.glb.
 #
 # Sizes in metres. Blender is z-up: x across (right +), y downrange, z up.
 # The game turns it to three.js's y-up with downrange at -z. The rifle on
@@ -424,10 +427,11 @@ def berms():
         mound('berm-paper', 0, 57, 13, 6, 3.2, 1.6, 1.0, nx=48, ny=20),
         mound('berm-steel', 2, 128, 64, 12, 8.5, 3, 2.0, nx=90, ny=20),
     ]
-    # Long, low side berms down both edges of the range.
-    for sx in (-1, 1):
-        pieces.append(mound('berm-side', sx * 17, 64, 116, 5, 2.2, 1.2, 3.0 + sx, nx=80, ny=10, turn=True))
     part('berms', pieces, smooth_angle=80)
+    # Long, low side berms down both edges of the range (a piece of their
+    # own, so an open club can leave them out).
+    sides = [mound('berm-side', sx * 17, 64, 116, 5, 2.2, 1.2, 3.0 + sx, nx=80, ny=10, turn=True) for sx in (-1, 1)]
+    part('sideberms', sides, smooth_angle=80)
 
 
 def flags():
@@ -663,7 +667,11 @@ def shelterbelts():
                 trunks.append(t)
                 crowns.append(c)
             x += step * rng.uniform(0.8, 1.2)
-    # Two belts running downrange along the far sides, past the fence.
+    part('shelterbelts', crowns, smooth_angle=180)
+    part('trunks', trunks, smooth_angle=40)
+    # Two belts running downrange along the far sides, past the fence. A
+    # piece of their own, so a club on open ground can leave them out.
+    trunks, crowns = [], []
     for bx in (-85, 88):
         y = 25
         while y < 220:
@@ -671,8 +679,8 @@ def shelterbelts():
             trunks.append(t)
             crowns.append(c)
             y += 7 * rng.uniform(0.8, 1.2)
-    part('shelterbelts', crowns, smooth_angle=180)
-    part('trunks', trunks, smooth_angle=40)
+    part('sidebelts', crowns, smooth_angle=180)
+    part('sidetrunks', trunks, smooth_angle=40)
 
 
 def prairie():
@@ -710,6 +718,474 @@ def prairie():
     return part('prairie', pieces, smooth_angle=30)
 
 
+# ---------------------------------------------------------------- the other clubs
+#
+# Sightline is the home club: the range above, as it is. The other summer
+# clubs share it (the same shelter, bench and flags), and each adds its own
+# landmarks, saved to their own small file (club-<name>.glb) that only
+# loads on that club's match days. Which shared pieces a club leaves out,
+# and its colours, are in src/data/clubs.ts. Everything here is made up:
+# no real places, no names or signs on anything.
+
+def club_mats():
+    material('hay', '#ffffff', 1)           # coloured per point (the windrows)
+    material('clay', '#ffffff', 1)          # coloured per point (the brickyard pit)
+    material('brick', '#9a5340', 0.95)
+    material('mast', '#c9ced2', 0.4, 0.6)
+    material('windsock', '#e0662c', 0.9)
+    material('turbine', '#e9ebec', 0.45)
+    material('elevator', '#8e3b2c', 0.85)   # the grain elevator's painted siding
+    material('ballast', '#8d877c', 1)
+    material('tie', '#4b3c30', 1)
+    material('rail', '#5a524b', 0.5, 0.7)
+    material('car-grey', '#a3a7a8', 0.6, 0.3)
+    material('car-tan', '#b29a7c', 0.65, 0.3)
+    material('car-rust', '#7d3d2a', 0.7, 0.2)
+
+
+def heights(name, mat, x0, x1, y0, y1, step, height, colour, tile=2.0):
+    """A patch of shaped ground: height(x, y) gives each point's height and
+    colour(position, normal) its colour. Squares wholly under the ground are
+    left out."""
+    nx, ny = int(round((x1 - x0) / step)), int(round((y1 - y0) / step))
+    bm = bmesh.new()
+    grid = []
+    for j in range(ny + 1):
+        y = y0 + (y1 - y0) * j / ny
+        grid.append([bm.verts.new((x0 + (x1 - x0) * i / nx, y, height(x0 + (x1 - x0) * i / nx, y))) for i in range(nx + 1)])
+    for j in range(ny):
+        for i in range(nx):
+            quad = (grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i])
+            if max(v.co.z for v in quad) > -0.02:
+                bm.faces.new(quad)
+    loose = [v for v in bm.verts if not v.link_faces]
+    bmesh.ops.delete(bm, geom=loose, context='VERTS')
+    ob = from_bm(bm, name, mat)
+    me = ob.data
+    me.shade_smooth()
+    attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
+    me.color_attributes.active_color = attr
+    me.color_attributes.default_color_name = attr.name
+    for v in me.vertices:
+        attr.data[v.index].color = tuple(min(1.0, max(0.0, c)) for c in colour(v.co, v.normal)) + (1.0,)
+    top_uvs(ob, tile)
+    return ob
+
+
+def mix(a, b, t):
+    t = min(1.0, max(0.0, t))
+    return tuple(a[c] + (b[c] - a[c]) * t for c in range(3))
+
+
+# ----- Windrow Range: long, open and windy
+
+def windrows():
+    """Cut hay raked into long rows across the fields either side, waiting to
+    be baled: low, lumpy ridges, sun-bleached on top."""
+    bm = bmesh.new()
+    fields = [
+        # (x0, x1, y0, y1, spacing): the rows run downrange (y).
+        (-150, -45, 20, 270, 6.5),
+        (24, 140, -110, -14, 6.0),
+    ]
+    for x0, x1, y0, y1, gap in fields:
+        x = x0
+        while x <= x1:
+            n = int((y1 - y0) / 3)
+            rings = []
+            for k in range(n + 1):
+                y = y0 + (y1 - y0) * k / n
+                # A gentle wander where the rake swung, and lumps along it.
+                cx = x + math.sin(y * 0.03 + x) * 0.8
+                lump = 1 + noise.noise(Vector((x * 0.7, y * 0.25, 1))) * 0.45
+                ends = smooth(min(k, n - k) / 2)
+                w, h = 1.0 * lump, 0.75 * lump * ends
+                # Ragged: each point pushed about a little, like loose hay.
+                rings.append([
+                    bm.verts.new((cx + math.cos(a) * w * (1 + noise.noise(Vector((x + a * 3, y * 0.9, 2))) * 0.25), y, max(0.0, math.sin(a) * h * (1 + noise.noise(Vector((x, y * 1.3, a * 5))) * 0.3)) - 0.03))
+                    for a in (0, math.pi * 0.3, math.pi * 0.5, math.pi * 0.7, math.pi)
+                ])
+            for r0, r1 in zip(rings, rings[1:]):
+                for i in range(4):
+                    bm.faces.new((r0[i], r0[i + 1], r1[i + 1], r1[i]))
+            x += gap
+    ob = from_bm(bm, 'windrows', 'hay')
+    me = ob.data
+    me.shade_smooth()
+    attr = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
+    me.color_attributes.active_color = attr
+    me.color_attributes.default_color_name = attr.name
+    # Fresh-cut hay: greener and darker than the pale stubble round it.
+    pale, deep = srgb('#b9a35c'), srgb('#5f5630')
+    for v in me.vertices:
+        k = smooth(v.co.z / 0.4) * 0.8 + noise.noise(v.co * 0.6) * 0.2
+        attr.data[v.index].color = mix(deep, pale, k) + (1.0,)
+    top_uvs(ob, 1.0)
+    return part('windrows', [ob], smooth_angle=80)
+
+
+def windsock(at=(33, -12)):
+    """The club's windsock on a tall mast behind the line, standing straight
+    out in the wind: orange and white bands."""
+    x, y = at
+    top = 6.5
+    pieces = [
+        box((x, y, 0.1), (0.7, 0.7, 0.2), 'concrete', 0.02),
+        rod((x, y, 0.2), (x, y, top), 0.07, 'mast', 10, r2=0.05),
+        lathe([(0, 0), (0, 0.09), (0.12, 0.09), (0.14, 0)], 'mast', 10, at=(x, y, top), axis=(0, 0, 1)),
+    ]
+    # The swivel arm and the hoop the sock hangs from.
+    # (The wind comes from behind the line on the right, so the sock
+    # stands out downrange and to the left, side-on to the crowd.)
+    flat = Vector((-0.5, 0.85, 0)).normalized()
+    start = Vector((x, y, top - 0.1)) + flat * 0.5
+    pieces.append(rod((x, y, top - 0.1), start, 0.025, 'mast', 6))
+    axis = (flat + Vector((0, 0, -0.2))).normalized()
+    pieces.append(lathe([(0, 0.46), (0.04, 0.46), (0.04, 0.42), (0, 0.42)], 'mast', 16, at=start, axis=axis, closed=True))
+    # The sock: five bands, narrowing, drooping a little at the tail.
+    length = 3.4
+    for k in range(5):
+        t0, t1 = k / 5, (k + 1) / 5
+        r0, r1 = 0.44 - 0.24 * t0, 0.44 - 0.24 * t1
+        prof = [(t0 * length, r0), (t1 * length, r1), (t1 * length, r1 - 0.015), (t0 * length, r0 - 0.015)]
+        pieces.append(lathe(prof, 'windsock' if k % 2 == 0 else 'white', 16, at=start, axis=axis, closed=True))
+    # Guy wires down to three stakes.
+    for t in (0.3, 2.4, 4.5):
+        pieces.append(rod((x, y, top * 0.7), (x + 2.6 * math.cos(t), y + 2.6 * math.sin(t), 0), 0.006, 'dark', 4))
+    return part('windsock', pieces, smooth_angle=40)
+
+
+def turbines():
+    """A wind farm far out on the horizon, the blades still: tall white
+    towers, plain, with no names or marks."""
+    pieces = []
+    spots = [(-250, 400, 0.2), (-135, 445, 1.1), (-30, 470, 0.6), (330, -130, 0.9), (360, 70, 0.4), (250, 430, 1.4)]
+    for x, y, turn in spots:
+        hub = 50
+        pieces.append(lathe([(0, 0), (0, 2.0), (hub, 1.15), (hub, 0)], 'turbine', 16, at=(x, y, 0), axis=(0, 0, 1)))
+        # Facing the wind (from the right, +x), so the rotor is on that side.
+        pieces.append(box((x - 0.8, y, hub + 1), (6, 2.3, 2.3), 'turbine', 0.6))
+        pieces.append(lathe([(0, 0), (0, 1.1), (1.2, 0.9), (2.4, 0)], 'turbine', 12, at=(x + 2.2, y, hub + 1), axis=(1, 0, 0)))
+        for b in range(3):
+            a = turn + b * 2 * math.pi / 3
+            d = Vector((0, math.cos(a), math.sin(a)))
+            root = Vector((x + 2.8, y, hub + 1))
+            pieces.append(beam(root + d * 0.8, root + d * 7, 0.35, 2.1, 'turbine'))
+            pieces.append(beam(root + d * 7, root + d * 25, 0.25, 1.1, 'turbine'))
+    return part('turbines', pieces, smooth_angle=40)
+
+
+def windrow():
+    windrows()
+    windsock()
+    turbines()
+
+
+# ----- Old Brickyard Range: steel in the old clay pit
+
+PIT_DEPTH = 4.5
+
+
+def pit_reach(x, y):
+    """How far a point is outside the pit's floor (m; less than 0 inside it)."""
+    hx, back, r = 13.0, 62.0, 8.0
+    qx, qy = abs(x) - (hx - r), y - (back - r)
+    return math.hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - r
+
+
+def pit_height(x, y):
+    """The old clay pit: the lane and the targets sit on its floor, with cut
+    clay banks round three sides (low near the firing line) and the old
+    ground level above them."""
+    d = pit_reach(x, y)
+    if d < 0:
+        return -0.08
+    deep = PIT_DEPTH * smooth((y - 2) / 22)
+    # Two lifts with a narrow bench between, as the clay was dug.
+    wall = smooth(d / 2.4) * 0.55 + smooth((d - 3.4) / 2.2) * 0.45
+    # Gullies washed down the faces, and lumps on top.
+    rough = noise.noise(Vector((x * 0.35, y * 0.35, 7))) * 0.35 + noise.noise(Vector((x * 1.4, y * 1.4, 3))) * 0.12
+    edge = smooth((74 - abs(x)) / 18) * smooth((176 - y) / 22)
+    return (deep * wall + rough * min(1.0, d / 3)) * edge - 0.05
+
+
+def pit_colour(co, n):
+    flat = smooth((n.z - 0.65) / 0.25)
+    # Layers in the cut clay: red, orange, a pale sandy band, dark red.
+    band = math.sin(co.z * 2.6 + noise.noise(co * 0.15) * 2.0)
+    layers = mix(srgb('#9b4c33'), srgb('#bd7650'), band * 0.5 + 0.5)
+    layers = mix(layers, srgb('#cfa27a'), smooth((band - 0.75) / 0.2))
+    grass = mix(srgb('#a2925c'), srgb('#bfa86c'), noise.noise(co * 0.3) * 0.5 + 0.5)
+    floor = srgb('#a8694b')
+    # Grass on the old ground level, the cut clay down the faces, and the
+    # worn red floor of the pit.
+    c = mix(layers, grass, flat * smooth((co.z - 0.4) / 1.0) + smooth(1 - co.z / 0.5) * smooth((pit_reach(co.x, co.y) - 0.5) / 1.5))
+    c = mix(floor, c, smooth(pit_reach(co.x, co.y) / 0.8))
+    j = 1 + noise.noise(co * 0.8) * 0.08
+    return tuple(v * j for v in c)
+
+
+def pit():
+    ob = heights('pit', 'clay', -74, 74, 4, 178, 1.6, pit_height, pit_colour, tile=3.0)
+    return part('brickyard-pit', [ob], smooth_angle=80)
+
+
+def brick_chimney(x, y, height, base=3.2, top_r=0.9, square=False):
+    """A brickworks chimney: a plinth, a tapering shaft, iron bands and a corbelled cap."""
+    pieces = [box((x, y, 2.2), (base, base, 4.4), 'brick', 0.05)]
+    pieces.append(box((x, y, 4.5), (base + 0.3, base + 0.3, 0.3), 'brick', 0.04))
+    shaft = height - 4.6
+    if square:
+        bm = bmesh.new()
+        lo, hi = base * 0.36, top_r
+        vs = [bm.verts.new((x + sx * r, y + sy * r, z)) for z, r in ((4.6, lo), (height, hi)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        for i in range(4):
+            j = (i + 1) % 4
+            bm.faces.new((vs[i], vs[j], vs[j + 4], vs[i + 4]))
+        pieces.append(from_bm(bm, 'shaft', 'brick'))
+        pieces.append(box((x, y, height + 0.25), (hi * 2 + 0.35, hi * 2 + 0.35, 0.5), 'brick', 0.03))
+    else:
+        pieces.append(lathe([(0, 0), (0, base * 0.42), (shaft, top_r), (shaft, 0)], 'brick', 20, at=(x, y, 4.6), axis=(0, 0, 1)))
+        pieces.append(lathe([(0, 0), (0, top_r + 0.2), (0.7, top_r + 0.25), (0.7, top_r - 0.1), (0.4, 0)], 'brick', 20, at=(x, y, height), axis=(0, 0, 1)))
+        for k in range(1, 6):
+            z = 4.6 + shaft * k / 6
+            r = base * 0.42 + (top_r - base * 0.42) * k / 6
+            pieces.append(lathe([(0, r + 0.03), (0.12, r + 0.03), (0.12, r - 0.02), (0, r - 0.02)], 'dark', 20, at=(x, y, z), axis=(0, 0, 1), closed=True))
+    return pieces
+
+
+def kilns():
+    """The old beehive kilns by the club's gate: brick domes on round walls,
+    each with its arched doorway, and a short square stack beside them."""
+    pieces = []
+    for x, y in ((29, -21), (29, -12.5), (29, -4)):
+        pieces.append(lathe([(0, 0), (0, 3.3), (1.8, 3.3)] + [(1.8 + 2.6 * math.sin(t * math.pi / 2), 3.3 * math.cos(t * math.pi / 2) + 0.001) for t in (0.25, 0.5, 0.75, 1.0)], 'brick', 24, at=(x, y, 0), axis=(0, 0, 1)))
+        # The doorway, facing the club (towards -x): a dark opening with an arch.
+        pieces.append(box((x - 3.15, y, 1.0), (0.4, 1.3, 2.0), 'dark'))
+        pieces.append(lathe([(0, 0), (0, 0.66), (0.42, 0.66), (0.42, 0)], 'dark', 12, at=(x - 3.36, y, 2.0), axis=(1, 0, 0)))
+        # A brick band round the foot, and the iron hoops that hold the dome.
+        pieces.append(lathe([(0, 3.45), (0.5, 3.45), (0.5, 3.25), (0, 3.25)], 'brick', 24, at=(x, y, 0), axis=(0, 0, 1), closed=True))
+        for z, r in ((2.6, 3.06), (3.4, 2.48)):
+            pieces.append(lathe([(0, r + 0.04), (0.1, r + 0.04), (0.1, r - 0.05), (0, r - 0.05)], 'dark', 24, at=(x, y, z), axis=(0, 0, 1), closed=True))
+    pieces += brick_chimney(33.5, -8, 15, base=2.4, top_r=0.55, square=True)
+    return part('brickyard-kilns', pieces, smooth_angle=35, uvs=1.0)
+
+
+def brick_stacks():
+    """Pallets of old bricks, stacked where the yard left them."""
+    pieces = []
+    for x, y, turn, tall in ((20, 3, 0.1, 1.0), (21.6, 5.2, -0.2, 0.7), (-15, 7, 0.3, 0.9), (-16.4, 9.4, 0.0, 1.1), (-12.2, 30, 0.5, 0.8), (12.6, 40, -0.4, 0.6), (24, -15, 0.2, 1.0), (24.4, -17.2, 0.0, 0.8)):
+        bits = [
+            box((0, 0, 0.07), (1.2, 1.2, 0.14), 'timber', 0.01),
+            box((0, 0, 0.14 + tall / 2), (1.1, 1.1, tall), 'brick', 0.015),
+        ]
+        for b in bits:
+            b.data.transform(Matrix.Translation((x, y, 0)) @ Matrix.Rotation(turn, 4, 'Z'))
+        pieces += bits
+    return part('brickyard-stacks', pieces, smooth_angle=30, uvs=1.0)
+
+
+def brickyard():
+    pit()
+    pieces = brick_chimney(-42, 160, 24)
+    part('brickyard-chimney', pieces, smooth_angle=35, uvs=1.0)
+    kilns()
+    brick_stacks()
+
+
+# ----- Rail Spur Rifle Club: the grain elevator and the rail line
+
+def gable_roof(x, y, z, w, d, rise, mat, over=0.3, along='x'):
+    """A plain gable roof on a w (x) by d (y) building whose walls stop at
+    height z; the ridge runs along x (or y), `rise` above the eaves."""
+    bm = bmesh.new()
+    if along == 'x':
+        a = [(x - w / 2 - over, y - d / 2 - over, z - over * rise / (d / 2)), (x + w / 2 + over, y - d / 2 - over, z - over * rise / (d / 2))]
+        b = [(x - w / 2 - over, y + d / 2 + over, z - over * rise / (d / 2)), (x + w / 2 + over, y + d / 2 + over, z - over * rise / (d / 2))]
+        r = [(x - w / 2 - over, y, z + rise), (x + w / 2 + over, y, z + rise)]
+    else:
+        a = [(x - w / 2 - over, y - d / 2 - over, z - over * rise / (w / 2)), (x - w / 2 - over, y + d / 2 + over, z - over * rise / (w / 2))]
+        b = [(x + w / 2 + over, y - d / 2 - over, z - over * rise / (w / 2)), (x + w / 2 + over, y + d / 2 + over, z - over * rise / (w / 2))]
+        r = [(x, y - d / 2 - over, z + rise), (x, y + d / 2 + over, z + rise)]
+    va = [bm.verts.new(p) for p in a]
+    vb = [bm.verts.new(p) for p in b]
+    vr = [bm.verts.new(p) for p in r]
+    bm.faces.new((va[0], va[1], vr[1], vr[0]))
+    bm.faces.new((vb[1], vb[0], vr[0], vr[1]))
+    ob = from_bm(bm, 'roof', mat)
+    solid = ob.modifiers.new('thick', 'SOLIDIFY')
+    solid.thickness = 0.15
+    out = [bake(ob)]
+    # The gable ends, filled in.
+    for k in (0, 1):
+        bm = bmesh.new()
+        if along == 'x':
+            ex = x - w / 2 if k == 0 else x + w / 2
+            vs = [bm.verts.new(p) for p in ((ex, y - d / 2, z), (ex, y + d / 2, z), (ex, y, z + rise))]
+        else:
+            ey = y - d / 2 if k == 0 else y + d / 2
+            vs = [bm.verts.new(p) for p in ((x - w / 2, ey, z), (x + w / 2, ey, z), (x, ey, z + rise))]
+        bm.faces.new(vs)
+        g = from_bm(bm, 'gable', 'elevator')
+        solid = g.modifiers.new('thick', 'SOLIDIFY')
+        solid.thickness = 0.2
+        out.append(bake(g))
+    return out
+
+
+def building(x, y, z0, w, d, h, rise, along='x', corners=True):
+    """A painted timber building: walls, white corner boards and a gable roof."""
+    pieces = [box((x, y, z0 + h / 2), (w, d, h), 'elevator', 0.03)]
+    if corners:
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                pieces.append(box((x + sx * w / 2, y + sy * d / 2, z0 + h / 2), (0.22, 0.22, h), 'white', 0.01))
+    pieces += gable_roof(x, y, z0 + h, w, d, rise, 'roof', along=along)
+    return pieces
+
+
+def elevator(ex=-44, ey=175, name='railspur-elevator'):
+    """A plain wooden country grain elevator beside the line, the prairie's
+    tallest building: the tall house, the cupola on its ridge, the
+    driveway shed, an annex, the little office, and the spout down to the
+    track. No name on it."""
+    pieces = [box((ex - 1, ey, 0.3), (24, 12, 0.6), 'concrete', 0.03)]
+    pieces += building(ex, ey, 0.6, 9.5, 9.5, 20.5, 3.2, along='x')
+    pieces += building(ex, ey, 21.1 + 1.6, 3.4, 4.2, 3.4, 1.4, along='y')
+    # The driveway shed on its right, where trucks drive through to tip.
+    pieces += building(ex + 7.0, ey, 0.6, 4.5, 9.5, 6.5, 1.6, along='x', corners=False)
+    pieces.append(box((ex + 7.0, ey - 4.77, 2.8), (3.4, 0.06, 4.0), 'dark'))
+    # The annex on its left, joined by a gallery up top.
+    pieces += building(ex - 10.5, ey + 0.5, 0.6, 6.5, 8, 15, 1.8, along='y')
+    pieces.append(box((ex - 6.0, ey, 17.6), (3.0, 1.6, 1.8), 'elevator', 0.02))
+    # The office by the track, with its door and window, and its stovepipe.
+    pieces += building(ex + 9.5, ey - 7, 0.0, 3.6, 3.0, 2.8, 1.0, along='x')
+    pieces.append(box((ex + 9.0, ey - 8.52, 1.1), (0.9, 0.05, 2.0), 'white'))
+    pieces.append(box((ex + 10.4, ey - 8.52, 1.6), (0.8, 0.05, 0.8), 'glass'))
+    pieces.append(rod((ex + 10.6, ey - 6.6, 2.8), (ex + 10.6, ey - 6.6, 4.6), 0.08, 'bolt', 8))
+    # Small windows high on the house and the cupola.
+    for z in (6, 13, 19):
+        pieces.append(box((ex + 2.4, ey - 4.77, z), (0.9, 0.06, 0.9), 'white'))
+        pieces.append(box((ex + 2.4, ey - 4.81, z), (0.7, 0.04, 0.7), 'glass'))
+    pieces.append(box((ex, ey - 2.12, 24.0), (0.9, 0.06, 0.9), 'glass'))
+    # The loading spout, from high on the house down over the track.
+    pieces.append(rod((ex - 2.5, ey - 4.8, 15), (ex - 2.5, ey - 11.0, 5.2), 0.22, 'roof', 8))
+    pieces.append(rod((ex - 2.5, ey - 4.8, 15), (ex - 2.5, ey - 5.6, 16.2), 0.05, 'dark', 4))
+    return part(name, pieces, smooth_angle=35, uvs=1.0)
+
+
+def track(y0, x0, x1, ties_from, ties_to, name):
+    """Track on a ballast bank, running across (x): ties where you can see them."""
+    pieces = []
+    bm = bmesh.new()
+    prof = [(-2.6, -0.05), (-1.5, 0.6), (1.5, 0.6), (2.6, -0.05)]
+    ends = [[bm.verts.new((x, y0 + py, pz)) for py, pz in prof] for x in (x0, x1)]
+    for i in range(3):
+        bm.faces.new((ends[0][i], ends[0][i + 1], ends[1][i + 1], ends[1][i]))
+    pieces.append(from_bm(bm, 'ballast', 'ballast'))
+    for s in (-0.72, 0.72):
+        pieces.append(box(((x0 + x1) / 2, y0 + s, 0.83), (x1 - x0, 0.07, 0.15), 'rail'))
+    x = ties_from
+    while x < ties_to:
+        pieces.append(box((x, y0, 0.68), (0.22, 2.6, 0.16), 'tie'))
+        x += 0.65
+    for p in pieces:
+        top_uvs(p, 1.0)
+    return part(name, pieces, smooth_angle=30)
+
+
+def truck(x, y, z=0.9):
+    """A pair of wheel sets under a car."""
+    pieces = [box((x, y, z + 0.15), (2.6, 2.4, 0.4), 'dark', 0.04)]
+    for dx in (-0.9, 0.9):
+        pieces.append(rod((x + dx, y - 0.85, z - 0.0), (x + dx, y + 0.85, z), 0.45, 'dark', 12))
+    return pieces
+
+
+def hopper(x, y, mat, z=0.9):
+    """A covered hopper car: a long round-shouldered body, three hopper
+    bays underneath, the roof walk, ladders at the ends and two trucks."""
+    pieces = [box((x, y, z + 2.7), (15.5, 3.1, 3.2), mat, 0.6, 3)]
+    for k in (-1, 0, 1):
+        bm = bmesh.new()
+        cx = x + k * 4.6
+        top = [(cx - 2.0, y - 1.4, z + 1.2), (cx + 2.0, y - 1.4, z + 1.2), (cx + 2.0, y + 1.4, z + 1.2), (cx - 2.0, y + 1.4, z + 1.2)]
+        low = [(cx - 0.6, y - 0.7, z + 0.35), (cx + 0.6, y - 0.7, z + 0.35), (cx + 0.6, y + 0.7, z + 0.35), (cx - 0.6, y + 0.7, z + 0.35)]
+        vt = [bm.verts.new(p) for p in top]
+        vl = [bm.verts.new(p) for p in low]
+        for i in range(4):
+            j = (i + 1) % 4
+            bm.faces.new((vt[j], vt[i], vl[i], vl[j]))
+        bm.faces.new(list(reversed(vl)))
+        pieces.append(from_bm(bm, 'bay', mat))
+    pieces.append(box((x, y, z + 4.33), (14.5, 0.6, 0.05), 'dark'))
+    for sx in (-1, 1):
+        pieces.append(box((x + sx * 7.9, y, z + 1.25), (0.6, 2.9, 0.15), 'dark'))
+        pieces.append(box((x + sx * 8.4, y, z + 0.95), (0.6, 0.3, 0.25), 'dark'))
+        pieces += truck(x + sx * 5.6, y, z)
+    return pieces
+
+
+def boxcar(x, y, z=0.9):
+    """An old boxcar on a short length of track by the clubhouse: the club's
+    storage shed. Ribbed sides, a sliding door, the roof walk."""
+    pieces = [box((x, y, z + 2.55), (12.5, 3.0, 3.1), 'car-rust', 0.05)]
+    for k in range(-10, 11):
+        for sy in (-1, 1):
+            pieces.append(box((x + k * 0.6, y + sy * 1.52, z + 2.55), (0.08, 0.06, 3.1), 'car-rust'))
+    pieces.append(box((x, y - 1.56, z + 2.4), (2.6, 0.06, 2.8), 'car-rust', 0.02))
+    pieces.append(box((x, y - 1.6, z + 3.85), (6.0, 0.06, 0.1), 'dark'))
+    pieces.append(box((x, y, z + 4.13), (12.5, 0.6, 0.06), 'dark'))
+    for sx in (-1, 1):
+        pieces.append(box((x + sx * 6.5, y, z + 1.05), (0.6, 2.8, 0.15), 'dark'))
+        pieces += truck(x + sx * 4.4, y, z)
+    return pieces
+
+
+def lever_stage(x=16, y=-16):
+    """The lever-match stage: a dusty plank deck with a rail to lean on, a
+    plain window barricade, a barrel and a square bale."""
+    timber = []
+    for k in range(9):
+        timber.append(box((x - 2.4 + k * 0.6, y, 0.2), (0.56, 3.2, 0.06), 'timber-light', 0.006))
+    for dx in (-2.6, 2.6):
+        for dy in (-1.4, 1.4):
+            timber.append(box((x + dx, y + dy, 0.09), (0.15, 0.15, 0.18), 'timber', 0.01))
+    # The rail along the front (facing downrange, +y).
+    for dx in (-2.0, 0.0, 2.0):
+        timber.append(box((x + dx, y + 1.5, 0.75), (0.12, 0.12, 1.1), 'timber', 0.01))
+    timber.append(box((x, y + 1.5, 1.25), (4.6, 0.12, 0.12), 'timber-light', 0.01))
+    # A window barricade at the left end: two posts and two crossbars.
+    for dx in (-0.6, 0.6):
+        timber.append(box((x - 3.6 + dx, y + 1.2, 1.0), (0.12, 0.12, 2.0), 'timber', 0.01))
+    for z in (0.9, 1.6):
+        timber.append(box((x - 3.6, y + 1.2, z), (1.4, 0.08, 0.14), 'timber-light', 0.01))
+    other = [lathe([(0, 0), (0, 0.29), (0.1, 0.31), (0.45, 0.33), (0.8, 0.31), (0.9, 0.29), (0.9, 0)], 'timber', 16, at=(x + 3.4, y - 0.5, 0), axis=(0, 0, 1))]
+    for z in (0.15, 0.75):
+        other.append(lathe([(0, 0.315), (0.05, 0.315), (0.05, 0.29), (0, 0.29)], 'dark', 16, at=(x + 3.4, y - 0.5, z), axis=(0, 0, 1), closed=True))
+    other.append(box((x + 3.4, y + 0.6, 0.22), (1.0, 0.5, 0.44), 'bale', 0.04))
+    return part('railspur-stage', timber + other, smooth_angle=30, uvs=1.0)
+
+
+def railspur():
+    elevator()
+    # The main line across, beyond the steel, and a short siding of its own
+    # by the clubhouse for the club's old boxcar.
+    track(164, -420, 420, -170, -28, 'railspur-track')
+    cars = []
+    for k, mat in enumerate(('car-grey', 'car-tan', 'car-grey', 'car-rust', 'car-grey', 'car-tan')):
+        cars += hopper(-64 - k * 17.4, 164, mat)
+    part('railspur-cars', cars, smooth_angle=35)
+    track(-4, 23, 42, 23.3, 42, 'railspur-siding')
+    part('railspur-boxcar', boxcar(32, -4), smooth_angle=30, uvs=1.0)
+    # An older elevator down the line behind the club, seen from the crowd.
+    elevator(190, -62, 'railspur-old-elevator')
+    lever_stage()
+
+
+CLUBS = {'windrow': windrow, 'brickyard': brickyard, 'railspur': railspur}
+
+
 def build():
     reset()
     common.SEG = 1.5
@@ -729,8 +1205,17 @@ def build():
 
 
 if __name__ == '__main__':
-    out = sys.argv[sys.argv.index('--') + 1]
-    build()
+    args = sys.argv[sys.argv.index('--') + 1:]
+    out = args[0]
+    if len(args) > 1:
+        # One club's own landmarks: blender -b -P range.py -- club-windrow.glb windrow
+        reset()
+        common.SEG = 1.5
+        mats()
+        club_mats()
+        CLUBS[args[1]]()
+    else:
+        build()
     total = 0
     for ob in sorted(bpy.context.scene.objects, key=lambda o: o.name):
         n = triangles(ob)

@@ -5,7 +5,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { LAYOUTS, PARTS } from '../src/data';
+import { SEASON, WINTER_VENUE } from '../src/data/season';
 import { starterBuild, type Build } from '../src/sim/rifle';
+import { CLUBS, clubFor } from '../src/data/clubs';
 import { parseKit, type Kit } from '../src/three/kit';
 import { buildRifleModel, disposeModel, MATERIAL_NAMES } from '../src/three/rifle-model';
 import { PANELS } from '../src/three/surfaces';
@@ -220,6 +222,55 @@ describe('the Blender range', () => {
     const bench = new THREE.Box3().setFromObject(kit.get('bench')!);
     expect(bench.max.y).toBeGreaterThan(0.82);
     expect(bench.max.y).toBeLessThan(0.86);
+  });
+});
+
+describe('the summer clubs', () => {
+  it('has a look for every summer range on the calendar, and only the home club has no file of its own', () => {
+    for (const m of SEASON.filter((x) => x.range !== WINTER_VENUE)) {
+      expect(clubFor(m.range).range, m.range).toBe(m.range);
+    }
+    for (const club of Object.values(CLUBS)) {
+      expect(club.file === null, club.id).toBe(club.id === 'sightline');
+    }
+    // Anything unknown is shot at the home club.
+    expect(clubFor('Nowhere').id).toBe('sightline');
+  });
+
+  it('only leaves out range pieces that exist', async () => {
+    const kit = await readKit('range.glb');
+    for (const club of Object.values(CLUBS)) {
+      for (const name of club.hide) expect(kit.has(name), `${club.id}: ${name}`).toBe(true);
+    }
+  });
+
+  it('loads each club’s own landmarks, none of them on the lane or the firing line', async () => {
+    const own: Record<string, string[]> = {
+      windrow: ['windrows', 'windsock', 'turbines'],
+      brickyard: ['brickyard-pit', 'brickyard-chimney', 'brickyard-kilns', 'brickyard-stacks'],
+      railspur: ['railspur-elevator', 'railspur-old-elevator', 'railspur-track', 'railspur-cars', 'railspur-siding', 'railspur-boxcar', 'railspur-stage'],
+    };
+    for (const club of Object.values(CLUBS)) {
+      if (!club.file) continue;
+      const kit = await readKit(club.file);
+      expect([...kit.keys()].sort(), club.id).toEqual([...own[club.id]!].sort());
+      for (const [name, piece] of kit) {
+        if (name === 'brickyard-pit') continue; // its floor is the lane, just under the ground
+        // Nothing stands in the shooting lanes between the line and 60 m downrange (10 m either side).
+        let inLane = false;
+        const p = new THREE.Vector3();
+        piece.updateMatrixWorld(true);
+        piece.traverse((obj) => {
+          if (!(obj instanceof THREE.Mesh)) return;
+          const pos = obj.geometry.getAttribute('position');
+          for (let i = 0; i < pos.count; i++) {
+            p.fromBufferAttribute(pos, i).applyMatrix4(obj.matrixWorld);
+            if (Math.abs(p.x) < 10 && p.z > -60 && p.z < 3 && p.y > 0.05) inLane = true;
+          }
+        });
+        expect(inLane, `${club.id}: ${name}`).toBe(false);
+      }
+    }
   });
 });
 

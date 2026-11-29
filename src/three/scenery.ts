@@ -2,7 +2,8 @@
 // place up close and not a set of painted boxes:
 //
 // - Photos (Poly Haven, CC0; see CREDITS.md): weathered timber, board-formed
-//   concrete, sandbag hessian, prairie grass and wind-packed snow. Like the rifle's wood they
+//   concrete, sandbag hessian, prairie grass, wind-packed snow and old red
+//   brick (the Old Brickyard's chimney and kilns). Like the rifle's wood they
 //   are stored "evened out" (an average grey with the photo's light and
 //   dark in it), so the colour set in Blender still decides the colour: the
 //   game multiplies the two. Each photo is also used as a bump picture, so
@@ -22,8 +23,8 @@
 import * as THREE from 'three';
 
 /** The photos, by file name in public/assets/textures/. */
-export type Photo = 'range-grass' | 'range-timber' | 'range-concrete' | 'range-hessian' | 'range-snow';
-const PHOTOS: readonly Photo[] = ['range-grass', 'range-timber', 'range-concrete', 'range-hessian', 'range-snow'];
+export type Photo = 'range-grass' | 'range-timber' | 'range-concrete' | 'range-hessian' | 'range-snow' | 'range-brick';
+const PHOTOS: readonly Photo[] = ['range-grass', 'range-timber', 'range-concrete', 'range-hessian', 'range-snow', 'range-brick'];
 
 /**
  * Which photo goes on which Blender material (tools/blender/range.py and
@@ -42,6 +43,13 @@ export const SCENERY: Record<string, { photo: Photo; tile: number; bump: number 
   earth: { photo: 'range-grass', tile: 1.25, bump: 0.15 },
   lath: { photo: 'range-timber', tile: 0.6, bump: 0.5 },
   snow: { photo: 'range-snow', tile: 3, bump: 0.15 },
+  // The other summer clubs' own pieces (src/data/clubs.ts).
+  hay: { photo: 'range-grass', tile: 1, bump: 0.2 },
+  clay: { photo: 'range-concrete', tile: 4, bump: 0.35 },
+  brick: { photo: 'range-brick', tile: 1, bump: 0.5 },
+  elevator: { photo: 'range-timber', tile: 1.2, bump: 0.25 },
+  ballast: { photo: 'range-concrete', tile: 0.8, bump: 0.6 },
+  tie: { photo: 'range-timber', tile: 0.6, bump: 0.4 },
 };
 
 const photos = new Map<Photo, THREE.Texture>();

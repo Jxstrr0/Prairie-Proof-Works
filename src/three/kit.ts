@@ -1,6 +1,7 @@
 // Loads the models made in Blender (tools/blender/): the rifle parts kit,
-// the range, the winter venue and match day's people. Each is one .glb file in public/assets/models/, squeezed
-// small with meshopt compression. They load once and are shared by every
+// the range, the other clubs' landmarks, the winter venue and match day's
+// people. Each is one .glb file in public/assets/models/, squeezed small
+// with meshopt compression. They load once and are shared by every
 // 3D view after that.
 //
 // If a file can't load (no signal on the very first visit, say), the
@@ -58,7 +59,8 @@ export function loadKit(file: string): Promise<Kit | null> {
       // The same for the people's fabric photos.
       .then((kit) => (file === PEOPLE ? loadCloth().then(() => kit) : kit))
       // And the venues' timber, concrete, hessian, grass and snow photos.
-      .then((kit) => (file === RANGE || file === WINTER ? loadScenery().then(() => kit) : kit))
+      // (and the other clubs' own pieces, club-*.glb, use the same photos).
+      .then((kit) => (file === RANGE || file === WINTER || file.startsWith('club-') ? loadScenery().then(() => kit) : kit))
       .catch(() => null);
     loads.set(file, load);
   }

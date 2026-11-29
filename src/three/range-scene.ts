@@ -14,12 +14,17 @@
 // In the light theme it's a summer afternoon; in the dark theme, a summer
 // evening with the sun going down beyond the steel.
 //
+// The same range stands in for all four summer clubs: Sightline (the home
+// club, and the Range screen) as it is, and the others with their own
+// landmarks and colours (src/data/clubs.ts).
+//
 // The scene is still: it draws once, and again only when the rifle or the
 // screen size changes, so it costs nothing while you read. That also
 // makes the sun's shadows cheap: they're worked out once per drawing.
 
 import * as THREE from 'three';
 import type { Build } from '../sim/rifle';
+import { CLUBS, type Club, type ClubId } from '../data/clubs';
 import { loadKit, RANGE, RIFLE_PARTS, type Kit } from './kit';
 import { buildRifleModel, disposeModel } from './rifle-model';
 import { dressScenery, grassTufts, groundMaterial, groundMesh, type Land } from './scenery';
@@ -227,12 +232,16 @@ const SHADOW_REACH = 12;
 /**
  * The Blender range, ready to add to the scene: the cards get the painted
  * rings, and the front sandbag is kept apart so it can hide under a bipod.
+ * At another club, it leaves out the pieces that club doesn't have, repaints
+ * a few, and adds the club's own landmarks (`own`).
  */
-function blenderRange(kit: Kit): { group: THREE.Group; sandbag: THREE.Object3D | null } {
+function blenderRange(kit: Kit, club: Club, own: Kit | null): { group: THREE.Group; sandbag: THREE.Object3D | null } {
   const group = new THREE.Group();
   group.name = 'range';
   let sandbag: THREE.Object3D | null = null;
-  for (const [name, src] of kit) {
+  const pieces = [...kit].filter(([name]) => !club.hide.includes(name));
+  if (own) pieces.push(...own);
+  for (const [name, src] of pieces) {
     const piece = src.clone(true);
     piece.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
@@ -245,14 +254,17 @@ function blenderRange(kit: Kit): { group: THREE.Group; sandbag: THREE.Object3D |
         obj.material = card;
         cardUVs(obj);
       } else {
-        const own = material.clone();
-        obj.material = own;
-        dressScenery(obj, own);
+        const copy = material.clone();
+        const paint = club.paint[copy.name];
+        if (paint) copy.color.set(paint);
+        if (name === 'lane') copy.color.multiply(new THREE.Color(club.lane));
+        obj.material = copy;
+        dressScenery(obj, copy);
       }
       const near = new THREE.Box3().setFromObject(obj).distanceToPoint(new THREE.Vector3()) < SHADOW_REACH;
       // The roof would put the whole bench in shade, so it lets the sun through.
       obj.castShadow = near && name !== 'shelter';
-      obj.receiveShadow = near || name === 'berms' || name === 'lane';
+      obj.receiveShadow = near || name === 'berms' || name === 'sideberms' || name === 'lane' || name === 'brickyard-pit';
     });
     if (name === 'sandbag-front') sandbag = piece;
     group.add(piece);
@@ -282,16 +294,20 @@ function cardUVs(mesh: THREE.Mesh): void {
  * Everything around the rifle: the sky, clouds, ground, the sun (with
  * shadows around the firing line), the grass and the range itself.
  * Code-made boxes stand in until the Blender range loads; then it swaps in
- * and `redraw` is called. Match day (match-scene.ts) uses this too. Given
+ * and `redraw` is called. Match day (match-scene.ts) uses this too, at
+ * whichever club the match is (`club`, the home club unless given). Given
  * the renderer, the sky also becomes the reflections, with film-like
  * contrast.
  */
-export function addRangeBackdrop(scene: THREE.Scene, redraw: () => void, renderer?: THREE.WebGLRenderer): void {
+export function addRangeBackdrop(scene: THREE.Scene, redraw: () => void, renderer?: THREE.WebGLRenderer, clubId: ClubId = 'sightline'): void {
   const look = currentLook();
+  const club = CLUBS[clubId];
+  const land: Land = { ...LAND, ...club.land };
   // Everything goes in one group, so a theme switch can swap the lot (relightRange).
   const backdrop = new THREE.Group();
   backdrop.name = 'backdrop';
   backdrop.userData.look = look;
+  backdrop.userData.club = clubId;
   scene.add(backdrop);
   scene.fog = new THREE.Fog(new THREE.Color(look.fog), look.fogNear, look.fogFar);
   if (renderer) {
@@ -318,7 +334,7 @@ export function addRangeBackdrop(scene: THREE.Scene, redraw: () => void, rendere
   backdrop.add(skyDome(look.sky));
   backdrop.add(cloudLayer(look.sky));
 
-  let ground = groundMesh(groundMaterial(LAND));
+  let ground = groundMesh(groundMaterial(land));
   backdrop.add(ground);
   backdrop.add(grassTufts(GRASS));
   // Code-made stand-ins, until the Blender range arrives.
@@ -337,16 +353,17 @@ export function addRangeBackdrop(scene: THREE.Scene, redraw: () => void, rendere
   standIn.add(plates);
   backdrop.add(standIn);
 
-  void loadKit(RANGE).then((rangeKit) => {
+  // The club's own landmarks load alongside; if they can't, it's still a range.
+  void Promise.all([loadKit(RANGE), club.file ? loadKit(club.file) : null]).then(([rangeKit, own]) => {
     if (!rangeKit || !backdrop.parent) return;
     backdrop.remove(standIn);
     disposeModel(standIn);
     // The grass photo came with the range: the ground gets it now.
     backdrop.remove(ground);
     disposeModel(ground);
-    ground = groundMesh(groundMaterial(LAND));
+    ground = groundMesh(groundMaterial(land));
     backdrop.add(ground);
-    backdrop.add(blenderRange(rangeKit).group);
+    backdrop.add(blenderRange(rangeKit, club, own).group);
     redraw();
   });
 }
@@ -361,11 +378,16 @@ export function relightRange(scene: THREE.Scene, redraw: () => void, renderer: T
   if (!old || old.userData.look === currentLook()) return false;
   scene.remove(old);
   disposeModel(old);
-  addRangeBackdrop(scene, redraw, renderer);
+  addRangeBackdrop(scene, redraw, renderer, old.userData.club as ClubId);
   return true;
 }
 
-export function mountRangeScene(container: HTMLElement, build: Build): RangeScene {
+/**
+ * The rifle on the bench at a club: the Range screen (the home club), or
+ * the Calendar's next-match card (`card`), whose camera stands where that
+ * club's landmarks are in the picture.
+ */
+export function mountRangeScene(container: HTMLElement, build: Build, club: ClubId = 'sightline', card = false): RangeScene {
   const stage = createStage(container, { aspect: 16 / 10, fov: 42, alpha: false, shadows: true });
   const { scene, camera } = stage;
   let sandbag: THREE.Object3D | null = null;
@@ -374,6 +396,10 @@ export function mountRangeScene(container: HTMLElement, build: Build): RangeScen
   // the rifle downrange.
   camera.position.set(0.6, 1.3, 1.45);
   camera.lookAt(-0.15, 0.92, -6);
+  if (card) {
+    camera.position.set(...CLUBS[club].card.at);
+    camera.lookAt(...CLUBS[club].card.look);
+  }
 
   let model: THREE.Group | null = null;
   let current = build;
@@ -404,7 +430,7 @@ export function mountRangeScene(container: HTMLElement, build: Build): RangeScen
     stage.render();
   };
 
-  addRangeBackdrop(scene, redraw, stage.renderer);
+  addRangeBackdrop(scene, redraw, stage.renderer, club);
   show(build);
 
   void loadKit(RIFLE_PARTS).then((rifleKit) => {

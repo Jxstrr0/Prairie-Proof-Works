@@ -12,6 +12,7 @@
 import type { PlateShape, Posture } from '../data/matches';
 import { SHOOTERS } from '../data/matches';
 import { WINTER_VENUE } from '../data/season';
+import { clubFor } from '../data/clubs';
 import type { MatchState } from '../sim/match';
 import type { Build } from '../sim/rifle';
 import type { MatchScene, RangeCall, ShotView, StageView } from '../three/match-scene';
@@ -37,12 +38,14 @@ const POSTURE: Record<Posture, string> = { bench: 'at the shooting bench', prone
 const SHAPES: Record<PlateShape, string> = { circle: 'circle', square: 'square', diamond: 'diamond' };
 
 /** Words for the 3D picture, for screen readers. */
-export function describeStage(view: StageView, shooterName: string): string {
+export function describeStage(view: StageView, shooterName: string, range?: string): string {
   const targets =
     view.scoring === 'rings'
       ? `a paper card at ${view.distanceM} m, shown close up in the spotting scope`
       : `${view.shots} ${SHAPES[view.plateShape]} steel plates at ${view.distanceM} m, shown close up in the spotting scope`;
-  return `Match day in 3D: ${shooterName} ${POSTURE[view.posture]} on the firing line, ${targets}. Wind ${Math.round(view.windKmh)} km/h on the flags. Marg the range officer stands behind the line and the crowd watches from behind the rope.`;
+  return `Match day in 3D: ${shooterName} ${POSTURE[view.posture]} on the firing line, ${targets}. Wind ${Math.round(view.windKmh)} km/h on the flags. Marg the range officer stands behind the line and the crowd watches from behind the rope.${
+    range && range !== WINTER_VENUE ? ` ${clubFor(range).range}: ${clubFor(range).describe}.` : ''
+  }`;
 }
 
 interface Live {
@@ -93,12 +96,15 @@ export function mountMatchView(slot: HTMLElement, state: MatchState, view: Stage
       fresh.scene?.setRifle(build);
     };
     document.addEventListener('ppw:theme', onTheme);
-    // The Snowfence Nordic Centre has its own snowy scenery; everywhere else uses the range.
+    // The Snowfence Nordic Centre has its own snowy scenery; the summer
+    // clubs share the range, each with its own landmarks (src/data/clubs.ts).
     const winter = venue === WINTER_VENUE;
+    const club = clubFor(venue).id;
     Promise.all([import('../three/match-scene'), winter ? import('../three/winter-scene') : null])
       .then(([mod, snow]) => {
         if (live !== fresh || !host.isConnected) return; // moved on while it loaded
-        fresh.scene = mod.mountMatchScene(host, build, fresh.view, snow ? { backdrop: snow.addWinterBackdrop, winter: true } : undefined, state.shooterId);
+        const place = snow ? { backdrop: snow.addWinterBackdrop, winter: true } : mod.clubVenue(club);
+        fresh.scene = mod.mountMatchScene(host, build, fresh.view, place, state.shooterId);
         if (fresh.shots.length) fresh.scene.settle(fresh.shots);
       })
       .catch(() => {
@@ -108,7 +114,7 @@ export function mountMatchView(slot: HTMLElement, state: MatchState, view: Stage
         if (live === fresh) live = null;
       });
   }
-  entry.host.setAttribute('aria-label', describeStage(view, name));
+  entry.host.setAttribute('aria-label', describeStage(view, name, venue));
 
   const current = entry;
   return {
