@@ -58,6 +58,7 @@ import { MEDAL_WORD, resultsHtml, showStage } from './match';
 import { placingsTable, pointsTable } from './standings';
 import { ordinal, pointsLabel, shopName, type Placing } from '../sim/rivals';
 import { PLAYER_ID } from '../data/rivals';
+import { recordDesignMatch } from '../sim/design';
 import { getCareer, getLive, getWorkshop, loadDraft, setCareer, setLive, stampFor } from './state';
 import { hasVenueView, mountVenueView } from './venue-view';
 import { trophyListHtml } from './trophies';
@@ -345,7 +346,8 @@ function playLive(holder: HTMLElement, m: SeasonMatch, state: MatchState): void 
       // (At the championship, trophies too: who shot it, and whether the ski stage was clean.)
       const paid = finishMatch(getCareer(), { medal: result.medal, display: result.display, total: result.total }, done.shooterId, cleanSki(done));
       const grown = growCareer(paid, done, result.medal);
-      setCareer(grown.career);
+      // Your own designs on the match rifle add the match to their record.
+      setCareer(recordDesignMatch(grown.career, loadDraft(), result.medal));
       setLive(null);
       finished = { match: m, state: done, purse, news: grown.news };
       render(holder);

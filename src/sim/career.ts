@@ -20,7 +20,7 @@ import { raceMatch, standings, type Placing } from './rivals';
 import { formFor, type Growth } from './form';
 import { shooterSkill } from './match';
 import { lapseOrders, newOrderBook, type OrderBook } from './orders';
-import type { Design } from './design';
+import type { Design, DesignRecord } from './design';
 
 export interface SeasonResult {
   matchId: string;
@@ -82,6 +82,8 @@ export interface Career {
   orders: OrderBook;
   /** Your own designs (the parts line, at the machine shop), oldest first (sim/design.ts). */
   designs: Design[];
+  /** Each design's track record on the range and at matches, by design id. */
+  designRecords: Record<string, DesignRecord>;
 }
 
 /** The cheap starter parts (the first option in each slot) and the break-open layout: yours on day one. */
@@ -107,6 +109,7 @@ export function newCareer(): Career {
     trophies: [],
     orders: newOrderBook(),
     designs: [],
+    designRecords: {},
   };
 }
 

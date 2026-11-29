@@ -6,13 +6,26 @@
 import { buzz, play } from '../audio/sound';
 import { STATS, UNLOCKS, type PartOption } from '../data';
 import { DESIGN, DESIGN_SLOTS, getDesignSlot, type DesignSlotId } from '../data/design';
-import { blankDesign, defaultDesignName, designNumbers, designPart, makePrototype, prototypeCost, prototypeProblem, type Design } from '../sim/design';
+import {
+  blankDesign,
+  blankRecord,
+  defaultDesignName,
+  designNumbers,
+  designPart,
+  isProven,
+  makePrototype,
+  prototypeCost,
+  prototypeProblem,
+  provenChecklist,
+  retireDesign,
+  type Design,
+} from '../sim/design';
 import { shopTimeLabel } from '../sim/career';
 import { dollars } from '../sim/rifle';
 import { statChanges } from './build';
-import { escapeHtml, openDialog } from './sheet';
+import { askConfirm, escapeHtml, openDialog } from './sheet';
 import { wireSlider } from './slider';
-import { getCareer, setCareer } from './state';
+import { getCareer, loadDraft, setCareer } from './state';
 
 /** A slider's position in words: "Heavy 3", "Middle", "Plain". */
 function sliderWord(low: string, high: string, n: number, min: number): string {
@@ -25,11 +38,31 @@ function designRow(d: Design): string {
   const part: PartOption = designPart(d);
   const t = getDesignSlot(d.slot);
   const material = t.materials.find((m) => m.id === d.material)?.name ?? '';
-  const owned = getCareer().owned.includes(d.id);
+  const career = getCareer();
+  const owned = career.owned.includes(d.id);
+  const record = career.designRecords[d.id] ?? blankRecord();
+  const proven = isProven(record);
+  const tally = [
+    record.group ? `best group ${record.group}` : '',
+    record.heat ? `best heat string ${record.heat}` : '',
+    record.matches ? `${record.matches} ${record.matches === 1 ? 'match' : 'matches'}, ${record.medals} ${record.medals === 1 ? 'medal' : 'medals'}` : '',
+    record.bursts ? `burst ${record.bursts} ${record.bursts === 1 ? 'time' : 'times'}` : '',
+  ].filter(Boolean);
   return `<li class="upgrade">
-      <p><strong>${escapeHtml(d.name)}</strong> <span class="type-chip">${material} ${t.noun}</span></p>
+      <p><strong>${escapeHtml(d.name)}</strong> <span class="type-chip">${material} ${t.noun}</span> <span class="paster${proven ? '' : ' paster--quiet'}">${proven ? 'Proven' : 'Prototype'}</span></p>
       <p class="small">${escapeHtml(statChanges(part))}</p>
       <p class="small pencil">${part.weightKg.toFixed(1)} kg · ${dollars(part.cost)} a copy · ${owned ? 'one in the shop' : 'none in the shop'} · designed in season ${d.season}</p>
+      ${tally.length ? `<p class="small">Record: ${tally.join(' · ')}.</p>` : ''}
+      ${
+        proven
+          ? ''
+          : `<details class="lesson"><summary>To prove it</summary><ul class="needs">${provenChecklist(record)
+              .map(
+                (n) => `<li class="needs__row"><span class="paster${n.met ? '' : ' paster--quiet'}">${n.met ? 'Done' : 'Not yet'}</span><span>${n.text}</span></li>`,
+              )
+              .join('')}</ul><p class="small pencil">Fit it to a rifle and test it on the range, then take it to a match.</p></details>`
+      }
+      <p><button type="button" class="button button--quiet" data-retire="${d.id}">Retire it</button></p>
     </li>`;
 }
 
@@ -40,7 +73,7 @@ export function designsHtml(): string {
   const book = career.designs;
   return `<section class="card" id="s-designs">
       <h2 class="card__heading" tabindex="-1">Your parts line</h2>
-      <p class="pencil small">The machine shop can make barrels and stocks to your own design. Pick a material, set the sliders, name it, and make a prototype (${dollars(DESIGN.toolingFee)} tooling and ${DESIGN.prototypeHours} h on top of the part). It then shows in the Build screen’s part lists, ready to fit.</p>
+      <p class="pencil small">The machine shop can make barrels and stocks to your own design. Pick a material, set the sliders, name it, and make a prototype (${dollars(DESIGN.toolingFee)} tooling and ${DESIGN.prototypeHours} h on top of the part). It then shows in the Build screen’s part lists, ready to fit. Prove it on the range and at a match.</p>
       ${book.length ? `<ol class="upgrades">${book.map(designRow).join('')}</ol>` : '<p class="pencil">No designs yet.</p>'}
       ${
         book.length < DESIGN.maxDesigns
@@ -52,15 +85,47 @@ export function designsHtml(): string {
 
 /** The parts line card's buttons. `onChange` redraws anything else that shows money or shop time. */
 export function wireDesigns(root: HTMLElement, onChange?: () => void): void {
+  const redraw = (): void => {
+    const card = root.querySelector('#s-designs');
+    if (card) card.outerHTML = designsHtml();
+    wireDesigns(root, onChange);
+    onChange?.();
+    root.querySelector<HTMLElement>('#s-designs .card__heading')?.focus();
+  };
+  for (const button of root.querySelectorAll<HTMLButtonElement>('[data-retire]')) {
+    button.addEventListener('click', () => {
+      const id = button.dataset.retire ?? '';
+      const d = getCareer().designs.find((x) => x.id === id);
+      if (!d) return;
+      const next = retireDesign(getCareer(), id, [loadDraft()]);
+      if (!next) {
+        void askConfirm({
+          title: 'Still on a rifle',
+          text: `${d.name} is fitted to a rifle on one of your benches. Fit something else there first, then retire it.`,
+          yes: 'Go to Build',
+          no: 'Close',
+        }).then((go) => {
+          if (go) location.hash = '#build';
+        });
+        return;
+      }
+      void askConfirm({
+        title: `Retire ${d.name}?`,
+        text: 'It comes out of the design book, with the copy in your shop. Its record goes too. This can’t be undone.',
+        yes: 'Retire it',
+        no: 'Keep it',
+        danger: true,
+      }).then((yes) => {
+        if (!yes) return;
+        const done = retireDesign(getCareer(), id, [loadDraft()]);
+        if (done) setCareer(done);
+        redraw();
+      });
+    });
+  }
   for (const button of root.querySelectorAll<HTMLButtonElement>('[data-design]')) {
     button.addEventListener('click', () => {
-      openDesignSheet(button.dataset.design === 'stock' ? 'stock' : 'barrel', () => {
-        const card = root.querySelector('#s-designs');
-        if (card) card.outerHTML = designsHtml();
-        wireDesigns(root, onChange);
-        onChange?.();
-        root.querySelector<HTMLElement>('#s-designs .card__heading')?.focus();
-      });
+      openDesignSheet(button.dataset.design === 'stock' ? 'stock' : 'barrel', redraw);
     });
   }
 }

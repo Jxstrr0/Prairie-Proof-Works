@@ -144,7 +144,7 @@ export function mountGrouping(root: HTMLElement, ctx: RangeContext): void {
       call.textContent = 'Cease fire! The line is safe.';
       const laneName = lane === 'paper' ? '' : ` · ${LANES.find((l) => l.id === lane)?.name.toLowerCase()}`;
       // Custom orders count the paper lane only.
-      if (lane === 'paper') ctx.record('group', report.grade);
+      if (lane === 'paper') ctx.record({ test: 'group', grade: report.grade });
       ctx.log(`Group${laneName} · ${result.group.toFixed(1)} mm · grade ${report.grade} · ${result.shots.length} shots · ${rifle.layout.name}`);
       showReport(reportCard, report, `Score ${score.total} of ${result.shots.length * 10}, ${score.xCount} in the X ring. ${laneNote(lane, rifle, result.shots)}`.trim(), ctx);
       firing = false;

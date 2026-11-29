@@ -11,6 +11,8 @@
 import { PARTS, STAT_IDS, UNLOCKS, addDesignParts, partFits, type PartOption, type Stats } from '../data';
 import { DESIGN, DESIGN_SLOTS, getDesignSlot, type DesignSlotId } from '../data/design';
 import type { Career } from './career';
+import type { Medal } from './match';
+import type { Grade } from './report';
 import type { Build } from './rifle';
 
 export interface Design {
@@ -151,9 +153,91 @@ export function makePrototype(career: Career, settings: Pick<Design, 'slot' | 'm
   };
 }
 
-/** Takes a design out of the book. Copies you own stay usable until they leave the shop. */
-export function retireDesign(career: Career, designId: string): Career {
-  return { ...career, designs: career.designs.filter((d) => d.id !== designId) };
+/**
+ * Takes a design out of the book, with the copy in your shop, to make room
+ * for a new one. Null if a rifle on a bench (yours or an order's) still
+ * uses it: fit something else first.
+ */
+export function retireDesign(career: Career, designId: string, benchBuilds: readonly Build[]): Career | null {
+  if (!career.designs.some((d) => d.id === designId)) return null;
+  const inUse = [...benchBuilds, ...(career.orders.taken ? [career.orders.taken.build] : [])].some((b) => Object.values(b.parts).includes(designId));
+  if (inUse) return null;
+  const { [designId]: _gone, ...records } = career.designRecords;
+  return { ...career, designs: career.designs.filter((d) => d.id !== designId), owned: career.owned.filter((id) => id !== designId), designRecords: records };
+}
+
+// ---------- A design's track record ----------
+//
+// Every range test and match with a rifle carrying one of your designs adds
+// to that design's record. A design is "proven" once it has held a house
+// proof, grouped B or better (or run a heat string at B or better), and
+// shot a match.
+
+export interface DesignRecord {
+  /** Best grouping test grade on the paper lane, and best heat string grade. */
+  group: Grade | null;
+  heat: Grade | null;
+  /** Held a house proof on some rifle. */
+  proved: boolean;
+  /** Times a rifle carrying it burst on the proof bench (a design barrel is scrapped like any other). */
+  bursts: number;
+  /** Matches shot with it, and medals won. */
+  matches: number;
+  medals: number;
+}
+
+export function blankRecord(): DesignRecord {
+  return { group: null, heat: null, proved: false, bursts: 0, matches: 0, medals: 0 };
+}
+
+const GRADE_ORDER: readonly Grade[] = ['A', 'B', 'C', 'D', 'F'];
+const best = (a: Grade | null, b: Grade): Grade => (a !== null && GRADE_ORDER.indexOf(a) <= GRADE_ORDER.indexOf(b) ? a : b);
+const atLeastB = (g: Grade | null): boolean => g !== null && GRADE_ORDER.indexOf(g) <= 1;
+
+/** Your designs fitted to this build. */
+function designsOn(career: Career, build: Build): string[] {
+  const mine = new Set(career.designs.map((d) => d.id));
+  return [...new Set(Object.values(build.parts))].filter((id) => mine.has(id));
+}
+
+function updateRecords(career: Career, build: Build, change: (r: DesignRecord) => DesignRecord): Career {
+  const ids = designsOn(career, build);
+  if (ids.length === 0) return career;
+  const records = { ...career.designRecords };
+  for (const id of ids) records[id] = change(records[id] ?? blankRecord());
+  return { ...career, designRecords: records };
+}
+
+export type RangeResult =
+  | { test: 'group'; grade: Grade }
+  | { test: 'heat'; grade: Grade }
+  | { test: 'proof'; stamped: boolean; burst: boolean };
+
+/** Notes a range test on every design fitted to the tested rifle. */
+export function recordDesignTest(career: Career, build: Build, result: RangeResult): Career {
+  return updateRecords(career, build, (r) => {
+    if (result.test === 'group') return { ...r, group: best(r.group, result.grade) };
+    if (result.test === 'heat') return { ...r, heat: best(r.heat, result.grade) };
+    return { ...r, proved: r.proved || result.stamped, bursts: r.bursts + (result.burst ? 1 : 0) };
+  });
+}
+
+/** Notes a match shot with your rifle on every design fitted to it. */
+export function recordDesignMatch(career: Career, build: Build, medal: Medal): Career {
+  return updateRecords(career, build, (r) => ({ ...r, matches: r.matches + 1, medals: r.medals + (medal ? 1 : 0) }));
+}
+
+/** What a design still needs to be proven, as a checklist. */
+export function provenChecklist(record: DesignRecord): { text: string; met: boolean }[] {
+  return [
+    { text: 'Held a house proof', met: record.proved },
+    { text: 'Grouped B or better, or a heat string at B or better', met: atLeastB(record.group) || atLeastB(record.heat) },
+    { text: 'Shot a match', met: record.matches > 0 },
+  ];
+}
+
+export function isProven(record: DesignRecord | undefined): boolean {
+  return record !== undefined && provenChecklist(record).every((x) => x.met);
 }
 
 // ---------- How a design looks ----------

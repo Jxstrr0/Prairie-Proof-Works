@@ -16,6 +16,7 @@ import { mountRifleView, type RifleView } from './rifle-view';
 import { getBench, getCareer, getWorkshop, loadBench, saveBench, setCareer, stampFor } from './state';
 import { benchHtml, wireBench } from './orders';
 import { recordOrderTest } from '../sim/orders';
+import { recordDesignTest } from '../sim/design';
 import { scrapPart, shopTimeLabel, spendOnTest, toBuy } from '../sim/career';
 import { dollars } from '../sim/rifle';
 import { getPart } from '../data';
@@ -161,8 +162,10 @@ export function mountRange(root: HTMLElement): void {
         wireBench(root);
       }
     },
-    record: (test, grade) => {
-      if (getBench() === 'order') setCareer(recordOrderTest(getCareer(), test, grade, build));
+    record: (result) => {
+      let career = recordDesignTest(getCareer(), build, result);
+      if (getBench() === 'order' && result.test !== 'proof') career = recordOrderTest(career, result.test, result.grade, build);
+      setCareer(career);
     },
     nextSeed: (kind: string) => {
       runs += 1;
