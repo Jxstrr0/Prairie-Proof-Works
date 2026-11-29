@@ -21,7 +21,7 @@ import { assembleRifle, type Build } from '../sim/rifle';
 import { ORDER_BRIEFS } from '../data/orders';
 import { newOrderBook, type OrderBook } from '../sim/orders';
 import { proofKey } from '../sim/proof';
-import { registerDesigns, type Design } from '../sim/design';
+import { blankRecord, registerDesigns, type Design, type DesignRecord } from '../sim/design';
 import { DESIGN, DESIGN_SLOTS } from '../data/design';
 
 export const SAVE_PREFIX = 'PPW1:';
@@ -216,6 +216,19 @@ function cleanDesigns(value: unknown): Design[] {
   return designs.slice(0, DESIGN.maxDesigns);
 }
 
+/** Each design's track record, for designs that still exist. (Saves from before 1.20 have none.) */
+function cleanDesignRecords(value: unknown, designs: readonly Design[]): Record<string, DesignRecord> {
+  const records: Record<string, DesignRecord> = {};
+  if (!isObject(value)) return records;
+  for (const d of designs) {
+    const r = value[d.id];
+    if (!isObject(r)) continue;
+    const count = (v: unknown): number => Math.max(0, Math.round(num(v, 0)));
+    records[d.id] = { ...blankRecord(), group: grade(r.group), heat: grade(r.heat), proved: r.proved === true, bursts: count(r.bursts), matches: count(r.matches), medals: count(r.medals) };
+  }
+  return records;
+}
+
 /** A career with every field checked; anything missing takes the new-career value. */
 export function cleanCareer(value: unknown): Career | null {
   if (!isObject(value)) return null;
@@ -244,6 +257,7 @@ export function cleanCareer(value: unknown): Career | null {
     trophies: Array.isArray(value.trophies) ? value.trophies.map(cleanTrophy).filter((t): t is TrophyWon => t !== null) : [],
     orders: cleanOrders(value.orders),
     designs,
+    designRecords: cleanDesignRecords(value.designRecords, designs),
   };
 }
 

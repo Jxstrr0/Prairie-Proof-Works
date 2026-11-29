@@ -122,6 +122,7 @@ export const LESSONS: readonly Lesson[] = [
     paragraphs: [
       'The machine shop can make barrels and stocks to your own design (Shop screen, Your parts line). Pick a material, then set the sliders: a heavy barrel is stiffer and cools better but handles slower; a long one is more accurate; hand-lapping buys accuracy with money. Stocks trade heft for handling, and fitting one to the shooter costs money but helps both.',
       'Name it and make a prototype: the first copy, plus tooling and four hours of shop time. It then shows in the part lists on the Build screen like any other part, and more copies can be bought at its price. A design never changes once made; a better idea is a new design.',
+      'Every range test and match with a rifle carrying your design goes on its record. A design is Proven once it has held a house proof, grouped B or better (or run a heat string at B or better), and shot a match. The book holds six; retire one you’re done with to make room (fit something else first if a rifle still uses it).',
     ],
   },
   {

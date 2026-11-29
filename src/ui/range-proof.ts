@@ -122,6 +122,7 @@ export function mountProof(root: HTMLElement, ctx: RangeContext): void {
         call.textContent = 'Cease fire! It held. The range is safe.';
       }
       if (result.stamped) addStamp(proofKey(rifle), result.load);
+      ctx.record({ test: 'proof', stamped: result.stamped, burst: result.burst });
       showStamp();
       ctx.log(
         `Proof · ${loadLabel(result.load)} · ${result.burst ? 'burst' : result.stamped ? 'held, stamped' : 'held'} · grade ${report.grade} · ${rifle.layout.name}`,

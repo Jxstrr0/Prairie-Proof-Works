@@ -7,7 +7,21 @@ import { DESIGN, DESIGN_SLOTS } from '../src/data/design';
 import { SEASON } from '../src/data/season';
 import { RIVALS } from '../src/data/rivals';
 import * as C from '../src/sim/career';
-import { blankDesign, designLook, designNumbers, lookBuild, makePrototype, prototypeCost, prototypeProblem, type Design } from '../src/sim/design';
+import {
+  blankDesign,
+  designLook,
+  designNumbers,
+  isProven,
+  lookBuild,
+  makePrototype,
+  prototypeCost,
+  prototypeProblem,
+  provenChecklist,
+  recordDesignMatch,
+  recordDesignTest,
+  retireDesign,
+  type Design,
+} from '../src/sim/design';
 import { rivalBuild } from '../src/sim/rivals';
 import { assembleRifle, starterBuild } from '../src/sim/rifle';
 import { cleanCareer, decodeSave, encodeSave } from '../src/save/codes';
@@ -157,5 +171,66 @@ describe('looks, rivals and saves', () => {
     const old: Record<string, unknown> = { ...C.newCareer() };
     delete old.designs;
     expect(cleanCareer(old)?.designs).toEqual([]);
+  });
+});
+
+describe('track records, proving and retiring', () => {
+  const withDesign = (): { career: C.Career; id: string; build: ReturnType<typeof starterBuild> } => {
+    const made = makePrototype(machineShop(), { slot: 'barrel', material: 'stainless', sliders: { lapping: 3 } }, 'Record', 'rec');
+    if (!made) throw new Error('not made');
+    const id = made.designs[0]?.id ?? '';
+    const plain = starterBuild('bolt-medium', 'mid');
+    return { career: made, id, build: { ...plain, parts: { ...plain.parts, barrel: id } } };
+  };
+
+  it('range tests and matches add to the record of designs on the rifle, and only those', () => {
+    const { career, id, build } = withDesign();
+    expect(recordDesignTest(career, starterBuild('bolt-medium', 'mid'), { test: 'group', grade: 'A' })).toBe(career);
+    let c = recordDesignTest(career, build, { test: 'group', grade: 'C' });
+    c = recordDesignTest(c, build, { test: 'group', grade: 'B' });
+    c = recordDesignTest(c, build, { test: 'group', grade: 'D' });
+    expect(c.designRecords[id]?.group).toBe('B');
+    c = recordDesignTest(c, build, { test: 'proof', stamped: false, burst: true });
+    expect(c.designRecords[id]).toMatchObject({ proved: false, bursts: 1 });
+    c = recordDesignTest(c, build, { test: 'proof', stamped: true, burst: false });
+    c = recordDesignMatch(c, build, null);
+    c = recordDesignMatch(c, build, 'silver');
+    expect(c.designRecords[id]).toMatchObject({ proved: true, matches: 2, medals: 1 });
+    expect(career.designRecords[id]).toBeUndefined();
+  });
+
+  it('proven needs a house proof, a B, and a match', () => {
+    const { career, id, build } = withDesign();
+    let c = recordDesignTest(career, build, { test: 'proof', stamped: true, burst: false });
+    c = recordDesignTest(c, build, { test: 'heat', grade: 'C' });
+    c = recordDesignMatch(c, build, null);
+    expect(isProven(c.designRecords[id])).toBe(false);
+    expect(provenChecklist(c.designRecords[id] ?? ({} as never)).map((x) => x.met)).toEqual([true, false, true]);
+    c = recordDesignTest(c, build, { test: 'heat', grade: 'B' });
+    expect(isProven(c.designRecords[id])).toBe(true);
+    expect(isProven(undefined)).toBe(false);
+  });
+
+  it('retiring takes the design, its copy and its record, but not while a bench rifle uses it', () => {
+    const { career, id, build } = withDesign();
+    const tested = recordDesignTest(career, build, { test: 'group', grade: 'A' });
+    expect(retireDesign(tested, id, [build])).toBeNull();
+    const gone = retireDesign(tested, id, [starterBuild('bolt-medium', 'mid')]);
+    expect(gone?.designs).toEqual([]);
+    expect(gone?.owned).not.toContain(id);
+    expect(gone?.designRecords[id]).toBeUndefined();
+    expect(retireDesign(tested, 'own-nope-9', [])).toBeNull();
+    // A taken order's rifle counts as a bench too.
+    const taken = { briefId: 'marty-first', build, dueBefore: 1, tested: { key: '', group: null, heat: null } };
+    expect(retireDesign({ ...tested, orders: { ...tested.orders, taken } }, id, [])).toBeNull();
+  });
+
+  it('records survive a save code; records for unknown designs are dropped', () => {
+    const { career, id, build } = withDesign();
+    const c = recordDesignMatch(recordDesignTest(career, build, { test: 'heat', grade: 'B' }), build, 'gold');
+    const back = decodeSave(encodeSave({ v: 1, career: c, build, stamps: [], live: null, savedAt: 1 }));
+    expect(back?.career.designRecords).toEqual(c.designRecords);
+    const junk = cleanCareer({ ...c, designRecords: { [id]: { group: 'Z', matches: -4, proved: 'yes' }, 'own-ghost-1': { matches: 3 } } });
+    expect(junk?.designRecords).toEqual({ [id]: { group: null, heat: null, proved: false, bursts: 0, matches: 0, medals: 0 } });
   });
 });
