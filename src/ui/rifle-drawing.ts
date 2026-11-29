@@ -10,6 +10,7 @@
 
 import { LAYOUTS, PARTS, SLOTS } from '../data';
 import type { Build } from '../sim/rifle';
+import { lookBuild } from '../sim/design';
 
 const AXIS = 50;
 
@@ -229,6 +230,8 @@ export function describeBuild(build: Build): string {
 
 /** The whole drawing as an SVG string. */
 export function drawRifle(build: Build): string {
+  // Your own designs borrow a ready-made part's look.
+  build = lookBuild(build);
   const length = ACTION_LENGTH[build.layout] ?? 58;
   const shape: Shape = { actionStart: 110, actionEnd: 110 + length };
   const fin = build.parts.finish;

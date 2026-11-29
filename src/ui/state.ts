@@ -9,6 +9,7 @@
 import { BORES, LAYOUTS, PARTS, SLOTS, type Tier } from '../data';
 import { newCareer, type Career } from '../sim/career';
 import { setOrderBuild } from '../sim/orders';
+import { registerDesigns } from '../sim/design';
 import type { MatchState } from '../sim/match';
 import { starterBuild, type Build } from '../sim/rifle';
 
@@ -41,6 +42,8 @@ export function getCareer(): Career {
 
 export function setCareer(next: Career): void {
   career = next;
+  // Your own designs are parts too: keep them on the part list.
+  registerDesigns(career.designs);
   changed();
 }
 
@@ -165,6 +168,7 @@ export function allStamps(): [string, number][] {
 /** Puts a whole saved game in place (no listeners called: it's already saved). */
 export function restoreState(saved: { career: Career; build: Build; stamps: [string, number][]; live: LiveMatch | null }): void {
   career = saved.career;
+  registerDesigns(career.designs);
   live = saved.live;
   stamps.clear();
   for (const [key, load] of saved.stamps) stamps.set(key, load);

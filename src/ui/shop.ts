@@ -26,6 +26,7 @@ import { isLite, setLite } from './settings';
 import { wireSlider } from './slider';
 import { getCareer, setCareer } from './state';
 import { ordersHtml, wireOrders } from './orders';
+import { designsHtml, wireDesigns } from './designs';
 
 /** The shop's books: what's in the bank and what's coming up. */
 function booksHtml(): string {
@@ -125,7 +126,7 @@ function volumeLabel(v: number): string {
 /** "Bolt-action (long), Long range and 6 parts" for what a level unlocks. */
 function unlocksLine(tier: Tier): string {
   const names = [...LAYOUTS.filter((l) => l.unlockTier === tier).map((l) => l.name), ...BORES.filter((b) => b.unlockTier === tier).map((b) => b.name)];
-  const parts = PARTS.filter((p) => p.unlockTier === tier).length;
+  const parts = PARTS.filter((p) => p.unlockTier === tier && !p.design).length;
   if (parts) names.push(`${parts} ${parts === 1 ? 'part' : 'parts'}`);
   return names.length ? `Unlocks ${names.join(', ')}.` : '';
 }
@@ -176,6 +177,7 @@ export function mountShop(root: HTMLElement): void {
     ${ordersHtml()}
     ${sponsorHtml()}
     ${workshopHtml()}
+    ${designsHtml()}
     <div id="s-saves"></div>
     <section class="card">
       <h2 class="card__heading">Settings</h2>
@@ -201,6 +203,10 @@ export function mountShop(root: HTMLElement): void {
   );
   wireUpgrade(root);
   wireSponsor(root);
+  wireDesigns(root, () => {
+    const books = root.querySelector('#s-books');
+    if (books) books.outerHTML = booksHtml();
+  });
   wireOrders(root, () => {
     const books = root.querySelector('#s-books');
     if (books) books.outerHTML = booksHtml();
@@ -242,6 +248,11 @@ function wireUpgrade(root: HTMLElement): void {
     if (books) books.outerHTML = booksHtml();
     const card = root.querySelector('#s-workshop');
     if (card) card.outerHTML = workshopHtml();
+    // The machine shop opens your own parts line.
+    if (!root.querySelector('#s-designs')) {
+      root.querySelector('#s-workshop')?.insertAdjacentHTML('afterend', designsHtml());
+      wireDesigns(root);
+    }
     wireUpgrade(root);
     root.querySelector<HTMLElement>('#s-workshop .card__heading')?.focus();
   });

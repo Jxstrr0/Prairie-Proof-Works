@@ -93,7 +93,8 @@ export function suggestPart(rifle: Rifle, stat: StatId, tier: Tier, money: numbe
     const fitted = PARTS.find((p) => p.id === rifle.build.parts[slot]);
     const now = fitted?.stats[stat] ?? 0;
     for (const part of PARTS) {
-      if (part.slot !== slot || part.id === fitted?.id) continue;
+      // Hints name catalogue parts only, never one of your own designs.
+      if (part.slot !== slot || part.id === fitted?.id || part.design) continue;
       if (!partFits(part, rifle.layout.id, rifle.bore.id, tier)) continue;
       const extra = part.cost - (fitted?.cost ?? 0);
       if (extra > money) continue;

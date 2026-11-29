@@ -147,7 +147,9 @@ export function mountBuild(root: HTMLElement): void {
   const fillSlotOptions = (): void => {
     for (const select of slotSelects) {
       const slot = select.dataset.slot as SlotId;
-      const options = PARTS.filter((p) => p.slot === slot && partFits(p, build.layout, build.bore, 5));
+      // Your own designs show too (only this career's: the part list can hold another save's).
+      const mine = new Set(getCareer().designs.map((d) => d.id));
+      const options = PARTS.filter((p) => p.slot === slot && (!p.design || mine.has(p.id) || p.id === build.parts[slot]) && partFits(p, build.layout, build.bore, 5));
       select.innerHTML = options
         .map((p) =>
           optionHtml({

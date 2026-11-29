@@ -89,6 +89,8 @@ export interface PartOption {
   layouts?: readonly string[];
   /** Only fits these bore classes. Leave out to fit all. */
   bores?: readonly BoreId[];
+  /** Your own design (sim/design.ts), not a part from the catalogue. */
+  design?: true;
 }
 
 export interface WorkshopTier {
