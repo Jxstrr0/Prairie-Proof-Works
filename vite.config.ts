@@ -54,7 +54,7 @@ export default defineConfig({
     sourcemap: false,
     // three.js (the 3D) is one big download of its own, loaded only when a
     // 3D view is shown, so its size doesn't slow the first load.
-    chunkSizeWarningLimit: 700,
+    chunkSizeWarningLimit: 760,
   },
   test: {
     include: ['tests/**/*.test.ts'],

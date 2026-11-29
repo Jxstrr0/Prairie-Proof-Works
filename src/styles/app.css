@@ -1292,6 +1292,65 @@ a.button {
   border: 2px solid var(--ink);
 }
 
+/* "Look closer" sits in the turntable's bottom corner. */
+.rifle-frame {
+  position: relative;
+}
+
+.stage-closer {
+  position: absolute;
+  right: 0.4rem;
+  bottom: 0.4rem;
+  min-height: 44px;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.9rem;
+  background: var(--paper-raised);
+}
+
+/* The close-up: nearly the whole screen, the studio picture filling it. */
+.sheet--inspect {
+  width: min(60rem, calc(100vw - 1rem));
+  height: calc(100dvh - 2rem);
+  max-height: none;
+  padding: 0.75rem;
+  overflow: hidden;
+}
+
+.sheet--inspect[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sheet--inspect h2 {
+  margin: 0;
+}
+
+.inspect-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  /* Fixed colour: the studio backdrop, the same in both themes. */
+  background: #47434a;
+}
+
+.inspect-stage:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Every drag and pinch here moves the rifle, not the page. */
+.inspect-stage .stage-canvas {
+  touch-action: none;
+  cursor: grab;
+}
+
+.inspect-help {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
 /* The venue picture on the Calendar's next-match card. */
 .venue-view {
   margin: 0.75rem 0;

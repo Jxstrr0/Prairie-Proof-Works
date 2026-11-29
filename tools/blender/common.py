@@ -16,6 +16,18 @@ from mathutils import Matrix, Vector
 
 MATS = {}
 
+# How finely round things and outlines are cut. The range and winter venue use
+# the defaults; the rifle parts kit, which you see up close, turns them up
+# (rifle_parts.py sets SEG = 2, OUTLINE_ROUNDS = 5, OUTLINE_BEVEL = 5).
+SEG = 1.0
+OUTLINE_ROUNDS = 3
+OUTLINE_BEVEL = 2
+
+
+def segs_of(n):
+    """n segments around, scaled by SEG."""
+    return max(3, int(round(n * SEG)))
+
 
 def reset():
     """Starts from an empty scene."""
@@ -73,17 +85,31 @@ def bake(ob):
 
 # ---------- Shapes ----------
 
-def lathe(profile, mat, segs=24, at=(0, 0, 0), axis=None, name='lathe', closed=False):
+def lathe(profile, mat, segs=24, at=(0, 0, 0), axis=None, name='lathe', closed=False, ridges=None, exact=False):
     """A round part turned along +x: profile is [(x, radius), ...].
     Repeat a point to get a sharp step. axis rotates it to point another way.
-    closed=True joins the last point back to the first (rings and tubes with a hole)."""
+    closed=True joins the last point back to the first (rings and tubes with a hole).
+    ridges=(count, depth, x0, x1) cuts that many grooves around it between x0
+    and x1, like the grip on a turret cap or a focus ring. exact=True keeps
+    segs as given (a hex nut is 6), whatever SEG says."""
     bm = bmesh.new()
     rings = []
+    if ridges:
+        segs = ridges[0] * 2
+    elif not exact:
+        segs = segs_of(segs)
     for x, r in profile:
         if r <= 1e-6:
             rings.append([bm.verts.new((x, 0, 0))])
             continue
-        rings.append([bm.verts.new((x, r * math.cos(2 * math.pi * i / segs), r * math.sin(2 * math.pi * i / segs))) for i in range(segs)])
+        ring = []
+        for i in range(segs):
+            rr = r
+            if ridges and i % 2 and ridges[2] - 1e-6 <= x <= ridges[3] + 1e-6:
+                rr = r - ridges[1]
+            a = 2 * math.pi * i / segs
+            ring.append(bm.verts.new((x, rr * math.cos(a), rr * math.sin(a))))
+        rings.append(ring)
     for r0, r1 in zip(rings, rings[1:]):
         if len(r0) == 1 and len(r1) == 1:
             continue
@@ -119,30 +145,33 @@ def rod(a, b, r, mat, segs=12, r2=None):
     return lathe([(0, 0), (0, r), (length, r if r2 is None else r2), (length, 0)], mat, segs, at=a, axis=b - a, name='rod')
 
 
-def box(centre, size, mat, bevel=0.0, segs=2, name='box'):
-    """A box centred on a point, with rounded edges if bevel > 0."""
+def box(centre, size, mat, bevel=0.0, segs=2, name='box', tilt=0.0):
+    """A box centred on a point, with rounded edges if bevel > 0.
+    tilt turns it about the across (y) axis, in degrees: nose up is positive."""
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)
     if bevel > 0:
         bmesh.ops.bevel(bm, geom=list(bm.edges), offset=min(bevel, min(size) * 0.49), segments=segs, profile=0.5, affect='EDGES', clamp_overlap=True)
+    if tilt:
+        bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(-tilt), 3, 'Y'), verts=bm.verts)
     bmesh.ops.translate(bm, vec=Vector(centre), verts=bm.verts)
     return from_bm(bm, name, mat)
 
 
 def sphere(centre, r, mat, scale=(1, 1, 1), segs=16, rings=10):
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=segs, v_segments=rings, radius=r)
+    bmesh.ops.create_uvsphere(bm, u_segments=segs_of(segs), v_segments=segs_of(rings), radius=r)
     bmesh.ops.scale(bm, vec=Vector(scale), verts=bm.verts)
     bmesh.ops.translate(bm, vec=Vector(centre), verts=bm.verts)
     return from_bm(bm, 'sphere', mat)
 
 
-def chaikin(loop, rounds=3):
+def chaikin(loop, rounds=None):
     """Rounds the corners of a closed outline by cutting them off a few times.
     Points marked sharp stay put. Unlike a spline it never bulges outside."""
     pts = [(p[0], p[1], len(p) > 2 and p[2]) for p in loop]
-    for _ in range(rounds):
+    for _ in range(OUTLINE_ROUNDS if rounds is None else rounds):
         out = []
         n = len(pts)
         for i, (x, y, sharp) in enumerate(pts):
@@ -157,7 +186,7 @@ def chaikin(loop, rounds=3):
     return [(x, y, True) for x, y, _ in pts]
 
 
-def outline(name, loops, depth, round_r, mat, y=0.0, res=8, bevel_res=2, smooth=False):
+def outline(name, loops, depth, round_r, mat, y=0.0, res=8, bevel_res=None, smooth=False):
     """A flat side-view outline pushed out to a solid `depth` thick (across, Blender y),
     with its edges rounded by round_r (which also grows the outline by round_r).
     loops[0] is the outside, any more are holes. Points are (x, up) or
@@ -165,12 +194,14 @@ def outline(name, loops, depth, round_r, mat, y=0.0, res=8, bevel_res=2, smooth=
     rounds them by corner cutting, which follows the points more closely)."""
     if smooth:
         loops = [chaikin(loop) for loop in loops]
+        # Corner cutting already made the curve: straight steps between its points.
+        res = 1
     cu = bpy.data.curves.new(name, 'CURVE')
     cu.dimensions = '2D'
     cu.fill_mode = 'BOTH'
     cu.extrude = max(0.001, depth / 2 - round_r)
     cu.bevel_depth = round_r
-    cu.bevel_resolution = bevel_res
+    cu.bevel_resolution = OUTLINE_BEVEL if bevel_res is None else bevel_res
     cu.resolution_u = res
     cu.materials.append(MATS[mat])
     for loop in loops:
@@ -203,6 +234,7 @@ def quad_path(start, ctrls, steps=16):
 
 def tube(pts, r, mat, segs=10, name='tube'):
     """A round tube through a list of points (levers, guards, cables)."""
+    segs = segs_of(segs)
     return sweep(pts, [(r * math.cos(2 * math.pi * i / segs), r * math.sin(2 * math.pi * i / segs)) for i in range(segs)], mat, name)
 
 
@@ -260,7 +292,21 @@ def cut(target, cutters, op='DIFFERENCE'):
     return target
 
 
-def part(name, objs, smooth_angle=35):
+def slice_off(body, keep_box, mat):
+    """Splits a piece off a solid: the part of `body` inside the box made by
+    keep_box() becomes a new object in `mat` (a grip cap, say), and is cut
+    away from `body`. keep_box is called twice, so it makes a fresh box each time."""
+    piece = body.copy()
+    piece.data = body.data.copy()
+    link(piece)
+    piece.data.materials.clear()
+    piece.data.materials.append(MATS[mat])
+    cut(piece, [keep_box()], 'INTERSECT')
+    cut(body, [keep_box()])
+    return piece
+
+
+def part(name, objs, smooth_angle=35, weighted=False):
     """Joins pieces into one named object, shaded smooth with sharp edges kept."""
     objs = [o for o in objs if o is not None]
     for o in objs:
@@ -281,6 +327,13 @@ def part(name, objs, smooth_angle=35):
     bm.free()
     me.shade_smooth()
     me.set_sharp_from_angle(angle=math.radians(smooth_angle))
+    if weighted:
+        # Big flat faces keep flat light and the rounded edges between them
+        # take the curve, so machined parts look crisp instead of puffy.
+        # (The export applies it.)
+        wn = ob.modifiers.new('weighted', 'WEIGHTED_NORMAL')
+        wn.keep_sharp = True
+        wn.weight = 50
     return ob
 
 

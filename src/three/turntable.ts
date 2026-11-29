@@ -20,7 +20,7 @@ export interface Turntable {
 }
 
 export function mountTurntable(container: HTMLElement, build: Build): Turntable {
-  const stage = createStage(container, { aspect: 2.1, fov: 32, alpha: true, reflections: true });
+  const stage = createStage(container, { aspect: 2.1, fov: 32, alpha: true, studio: true });
   const { scene, camera, canvas } = stage;
   camera.position.set(0, 0.28, 1.3);
   camera.lookAt(0, -0.02, 0);

@@ -20,6 +20,7 @@ import * as THREE from 'three';
 import { ACTION_LENGTH, BARREL } from '../ui/rifle-drawing';
 import type { Build } from '../sim/rifle';
 import { copyPiece, type Kit } from './kit';
+import { checkering, detailUV, stippling, WOOD_TILE, woodMap, type Wood } from './surfaces';
 
 /** The drawing's barrel centre line (in its own y-down numbers). */
 const AXIS = 50;
@@ -52,32 +53,122 @@ export const DEFAULT_PALETTE: Palette = {
   paster: '#ffc629',
 };
 
-type Mats = Record<'wood' | 'walnut' | 'synthetic' | 'metal' | 'dark' | 'strap' | 'rest' | 'paster' | 'rubber' | 'glass', THREE.Material>;
+/** Every material name the Blender kit may use (tools/blender/rifle_parts.py mats()); each gets its own finish here. */
+export const MATERIAL_NAMES = [
+  'wood',
+  'walnut',
+  'synthetic',
+  'metal',
+  'dark',
+  'bright',
+  'stainless',
+  'strap',
+  'rest',
+  'paster',
+  'rubber',
+  'glass',
+  'marks',
+  'spacer',
+] as const;
+type MatName = (typeof MATERIAL_NAMES)[number];
+type Mats = Record<MatName, THREE.Material>;
 
-function materials(palette: Palette, finish: string): Mats {
-  const metalColour = finish === 'finish-satin' ? palette.satin : finish === 'finish-ceramic' ? palette.ceramic : palette.metal;
+/** How each metal finish looks: its colour, how rough, how metallic, and how much clear lacquer on top. */
+interface Finish {
+  colour: string;
+  rough: number;
+  metal: number;
+  coat: number;
+}
+
+function finishLook(palette: Palette, finish: string): Finish {
+  switch (finish) {
+    case 'finish-satin':
+      return { colour: palette.satin, rough: 0.34, metal: 1, coat: 0 };
+    case 'finish-ceramic':
+      // A sprayed coating: flatter, hardly any shine.
+      return { colour: palette.ceramic, rough: 0.62, metal: 0.25, coat: 0.08 };
+    case 'finish-oiled':
+      return { colour: palette.metal, rough: 0.24, metal: 0.85, coat: 0.7 };
+    default:
+      // Blued (and the sponsor's rifle, which is blued under its paster).
+      return { colour: palette.metal, rough: 0.3, metal: 0.85, coat: 0.35 };
+  }
+}
+
+/**
+ * The wood: the theme's colour times the wood photo (once it has loaded),
+ * under a coat of clear lacquer, with the stock's checkering as a bump
+ * picture. Before the photo loads (and in the tests) it uses the small
+ * grain picture drawn in code.
+ */
+function woodMaterial(colour: string, kind: Wood, stockId: string, gloss: number): THREE.MeshPhysicalMaterial {
+  const photo = woodMap(kind);
+  const mat = new THREE.MeshPhysicalMaterial({
+    // The photo is stored evened out at half brightness, so twice the colour gives the colour.
+    color: new THREE.Color(colour).multiplyScalar(photo ? 2 : 1),
+    roughness: 0.55,
+    clearcoat: gloss,
+    clearcoatRoughness: 0.16,
+  });
+  const map = photo ?? woodGrain();
+  if (map) mat.map = map;
+  const bump = stockId ? checkering(stockId) : null;
+  if (bump) {
+    bump.channel = 1; // the bump picture uses the second set of texture positions (detailUVs)
+    mat.normalMap = bump;
+    mat.normalScale.set(0.9, 0.9);
+  }
+  return mat;
+}
+
+function materials(palette: Palette, finish: string, stockId = ''): Mats {
+  const look = finishLook(palette, finish);
   const std = (colour: string, roughness: number, metalness = 0): THREE.MeshStandardMaterial =>
     new THREE.MeshStandardMaterial({ color: new THREE.Color(colour), roughness, metalness });
-  const dark = new THREE.Color(metalColour).multiplyScalar(0.45);
-  const wood = std(palette.wood, 0.6);
-  const walnut = std(palette.walnut, 0.5);
-  // Wood grain (a picture drawn in code), only where there's a page to draw it on.
-  const grain = woodGrain();
-  if (grain) {
-    wood.map = grain;
-    walnut.map = grain;
+  const dark = new THREE.Color(look.colour).multiplyScalar(0.45);
+  const synthetic = std(palette.synthetic, 0.78);
+  const stipple = stippling();
+  if (stipple) {
+    synthetic.normalMap = stipple;
+    synthetic.normalScale.set(0.6, 0.6);
   }
   return {
-    wood,
-    walnut,
-    synthetic: std(palette.synthetic, 0.85),
-    metal: std(metalColour, finish === 'finish-ceramic' ? 0.6 : 0.35, 0.55),
-    dark: new THREE.MeshStandardMaterial({ color: dark, roughness: 0.5, metalness: 0.4 }),
+    wood: woodMaterial(palette.wood, 'hardwood', stockId, 0.9),
+    // Walnut is oiled rather than lacquered: a softer shine.
+    walnut: woodMaterial(palette.walnut, 'walnut', stockId, 0.6),
+    synthetic,
+    metal: new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(look.colour),
+      roughness: look.rough,
+      metalness: look.metal,
+      clearcoat: look.coat,
+      clearcoatRoughness: 0.12,
+    }),
+    dark: new THREE.MeshStandardMaterial({ color: dark, roughness: 0.42, metalness: 0.6 }),
+    // Polished steel: the bolt and trigger.
+    bright: std('#d6d8da', 0.13, 1),
+    stainless: std(palette.satin, 0.26, 1),
     strap: std(palette.strap, 0.9),
     rest: std(palette.rest, 0.85),
     paster: std(palette.paster, 0.9),
-    rubber: std('#1c1c1b', 0.95),
-    glass: new THREE.MeshStandardMaterial({ color: 0x1d3347, roughness: 0.08, metalness: 0.3 }),
+    rubber: std('#1c1c1b', 0.85),
+    // Lens glass: nearly black, glossy, with the purple-green shimmer of a lens coating.
+    glass: new THREE.MeshPhysicalMaterial({
+      color: 0x0d1822,
+      roughness: 0.03,
+      metalness: 0,
+      ior: 1.8,
+      clearcoat: 1,
+      clearcoatRoughness: 0.02,
+      iridescence: 1,
+      iridescenceIOR: 2.1,
+      iridescenceThicknessMinimum: 280,
+      iridescenceThicknessMaximum: 760,
+      envMapIntensity: 2.2,
+    }),
+    marks: std('#ecebe4', 0.5),
+    spacer: std('#ecebe4', 0.4),
   };
 }
 
@@ -456,15 +547,33 @@ function kitMaterial(name: string, m: Mats): THREE.Material {
   return (m as Record<string, THREE.Material>)[name] ?? m.metal;
 }
 
-/** Side-on texture positions for wood, so the grain runs along the stock. */
-function grainUVs(geo: THREE.BufferGeometry): void {
+/**
+ * Side-on texture positions, so wood grain runs along the stock: `uv` for
+ * the wood photo (or the stipple on synthetic), and `uv1` for the
+ * checkering, from where each point was before the stock stretched.
+ */
+function surfaceUVs(geo: THREE.BufferGeometry, tile: number, before: Float32Array | null, offset: number): void {
   const pos = geo.getAttribute('position');
   const uv = new Float32Array(pos.count * 2);
+  const uv1 = new Float32Array(pos.count * 2);
   for (let i = 0; i < pos.count; i++) {
-    uv[i * 2] = pos.getX(i) / 96;
-    uv[i * 2 + 1] = (pos.getY(i) + pos.getZ(i) * 0.6) / 48;
+    uv[i * 2] = pos.getX(i) / tile + offset;
+    uv[i * 2 + 1] = (pos.getY(i) + pos.getZ(i) * 0.6) / tile + offset * 0.37;
+    const x = before ? before[i * 3]! : pos.getX(i);
+    const y = before ? before[i * 3 + 1]! : pos.getY(i);
+    const [u, v] = detailUV(x, y);
+    uv1[i * 2] = u;
+    uv1[i * 2 + 1] = v;
   }
   geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
+}
+
+/** A small number from a part id, so each stock shows its own patch of the wood photo. */
+function idOffset(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 997;
+  return h / 997;
 }
 
 interface Place {
@@ -480,6 +589,10 @@ interface Place {
 function addPiece(parent: THREE.Group, kit: Kit, name: string, m: Mats, at: Place = {}): void {
   for (const mesh of copyPiece(kit, name)) {
     const geo = mesh.geometry;
+    const matName = (mesh.material as THREE.Material).name;
+    const textured = matName === 'wood' || matName === 'walnut' || matName === 'synthetic';
+    // Where the points were before stretching (the checkering stays put on the grip).
+    const before = textured ? Float32Array.from(geo.getAttribute('position').array) : null;
     if (at.stretch && at.stretch !== 1) {
       const pos = geo.getAttribute('position');
       for (let i = 0; i < pos.count; i++) {
@@ -489,8 +602,10 @@ function addPiece(parent: THREE.Group, kit: Kit, name: string, m: Mats, at: Plac
     }
     if (at.girth) geo.scale(1, at.girth, at.girth);
     geo.translate(at.x ?? 0, at.y ?? 0, at.z ?? 0);
-    const matName = (mesh.material as THREE.Material).name;
-    if (matName === 'wood' || matName === 'walnut') grainUVs(geo);
+    if (textured) {
+      const tile = matName === 'synthetic' ? 18 : WOOD_TILE[matName === 'walnut' ? 'walnut' : 'hardwood'];
+      surfaceUVs(geo, tile, before, idOffset(name));
+    }
     mesh.material = kitMaterial(matName, m);
     parent.add(mesh);
   }
@@ -575,8 +690,9 @@ function codeRifle(build: Build, m: Mats): { inner: THREE.Group; depth: number }
  * missing a piece) the rifle is built from code shapes.
  */
 export function buildRifleModel(build: Build, palette: Palette = DEFAULT_PALETTE, kit: Kit | null = null): THREE.Group {
-  const m = materials(palette, build.parts.finish);
   const fromKit = kit !== null && kitHas(kit, build);
+  // The checkering only lines up with the Blender stocks.
+  const m = materials(palette, build.parts.finish, fromKit ? build.parts.stock : '');
   let inner: THREE.Group;
   let depth: number;
   if (fromKit) {

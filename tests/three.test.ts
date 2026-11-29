@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { LAYOUTS, PARTS } from '../src/data';
 import { starterBuild, type Build } from '../src/sim/rifle';
 import { parseKit, type Kit } from '../src/three/kit';
-import { buildRifleModel, disposeModel } from '../src/three/rifle-model';
+import { buildRifleModel, disposeModel, MATERIAL_NAMES } from '../src/three/rifle-model';
+import { PANELS } from '../src/three/surfaces';
 
 /** True if any vertex of the model is not a real number. */
 function hasBrokenNumbers(root: THREE.Object3D): boolean {
@@ -119,6 +120,35 @@ describe('3D rifle from the Blender parts kit', () => {
     }
   });
 
+  it('uses only material names the game knows how to finish', async () => {
+    const kit = await readKit('rifle-parts.glb');
+    const known = new Set(MATERIAL_NAMES);
+    const unknown = new Set<string>();
+    for (const piece of kit.values()) {
+      piece.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          const name = (o.material as THREE.Material).name;
+          if (!known.has(name as never)) unknown.add(name);
+        }
+      });
+    }
+    expect([...unknown]).toEqual([]);
+  });
+
+  it('gives wooden stocks two sets of texture positions: wood grain and checkering', async () => {
+    const kit = await readKit('rifle-parts.glb');
+    const model = buildRifleModel(starterBuild('bolt-medium', 'mid'), undefined, kit);
+    let wooden = 0;
+    model.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshPhysicalMaterial && o.material.clearcoat > 0 && o.material.metalness === 0) {
+        wooden += 1;
+        expect(o.geometry.getAttribute('uv')).toBeDefined();
+        expect(o.geometry.getAttribute('uv1')).toBeDefined();
+      }
+    });
+    expect(wooden).toBeGreaterThan(0);
+  });
+
   it('stretches the stock to fit: a long bolt is longer than a short one', async () => {
     const kit = await readKit('rifle-parts.glb');
     const short = size(buildRifleModel(starterBuild('bolt-short', 'mid'), undefined, kit)).x;
@@ -132,6 +162,23 @@ describe('3D rifle from the Blender parts kit', () => {
     disposeModel(buildRifleModel(starterBuild('bolt-short', 'mid'), undefined, kit));
     const after = new THREE.Box3().setFromObject(kit.get('stock-hardwood')!).getSize(new THREE.Vector3());
     expect(after.x).toBeCloseTo(before.x, 6);
+  });
+});
+
+describe('the stock checkering', () => {
+  it('only lists stocks that exist, inside the drawn area', () => {
+    const stocks = new Set(PARTS.filter((p) => p.slot === 'stock').map((p) => p.id));
+    for (const [id, panels] of Object.entries(PANELS)) {
+      expect(stocks.has(id), id).toBe(true);
+      for (const panel of panels) {
+        for (const [x, y] of panel) {
+          expect(x).toBeGreaterThan(0);
+          expect(x).toBeLessThan(256);
+          expect(y).toBeGreaterThan(-40);
+          expect(y).toBeLessThan(24);
+        }
+      }
+    }
   });
 });
 

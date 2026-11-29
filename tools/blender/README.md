@@ -9,10 +9,11 @@ only the `.glb` files the scripts make do, in `public/assets/models/`.
 | `rifle_parts.py` | `rifle-parts.glb` | Every stock, action (one per layout), barrel, muzzle device, sight, scope (and its rings) and support, as separate named pieces. The game puts them together (`src/three/rifle-model.ts`). |
 | `range.py` | `range.glb` | The firing-line shelter, bench, sandbags, proof wall, paper frames and cards, steel plates on stands, berms, the mown lane, wind flags, distance posts, and the farmland beyond. |
 | `winter.py` | `winter.glb` | The Snowfence Nordic Centre: shooting mats, five-circle target boards at 50 m (the piece `targets`), the snow backstop and backboard, slatted snow fences, the ski trail and penalty loop, timing hut, scoreboard, stand, floodlights, wind flags, spruce woods and drifts. |
-| `common.py` | | Shared shape helpers: outlines pushed out into rounded solids, lathe-turned round parts, tubes, straps, bevelled boxes, boolean cuts. |
+| `common.py` | | Shared shape helpers: outlines pushed out into rounded solids, lathe-turned round parts (with grip ridges if asked), tubes, straps, bevelled boxes, boolean cuts and slicing a piece off a solid (grip caps). |
 
 Everything is made from those simple steps, so there are no outside
-models or pictures to credit (see `CREDITS.md`). Designs are made up: no
+models to credit (see `CREDITS.md`; the wood photos the game paints on
+the stocks are credited there). Designs are made up: no
 real maker's look, model or markings, and targets are plain paper and
 steel shapes only.
 
@@ -44,9 +45,15 @@ the tests open the files and build every rifle from them.
   `layout-<layout id>`, iron and aperture sights are `<id>-front` and
   `<id>-rear`, scopes are `<id>` plus `<id>-ring`. A test checks every
   part has its piece.
-- **Material names** pick the theme colour: `wood`, `walnut`,
-  `synthetic`, `metal` (follows the finish), `dark`, `rubber`, `glass`,
-  `strap`, `rest`, `paster`. The colours set in Blender are only for
+- **Material names** pick the theme colour and finish: `wood`, `walnut`
+  (wood photo, clear lacquer, checkering), `synthetic` (stippled),
+  `metal` (follows the finish: blued, oiled, satin or ceramic), `dark`,
+  `bright` (polished bolts and triggers), `stainless` (the stainless
+  barrel, whatever the finish), `rubber`, `glass` (coated lenses),
+  `strap`, `rest`, `paster`, `marks` (white turret lines) and `spacer`
+  (the white line behind a butt pad or grip cap). A test fails if the
+  file uses a name the game doesn't know (`MATERIAL_NAMES` in
+  `src/three/rifle-model.ts`). The colours set in Blender are only for
   previews. The range keeps its Blender colours, except `card`, which the
   game paints with target rings. The winter venue keeps its own too; only
   `lamp` changes, glowing in the dark theme's evening race.
@@ -57,7 +64,13 @@ the tests open the files and build every rifle from them.
   top of each action (for rear sights) and the stock thickness (for
   slings) are copied in `rifle-model.ts` (`ACTION_TOP`, `STOCK_DEPTH`);
   change both together.
-- **Keep it light for phones.** The whole parts kit is about 63,000
-  triangles (one rifle shows about 10,000), the range about 17,000 and
-  the winter venue about 20,000.
-  The scripts print the counts.
+- **Checkering lines up with the stock outlines.** The panels are drawn
+  in code from outlines in `src/three/surfaces.ts` (`PANELS`), in the
+  same side-view numbers as the stocks here. Move a stock's grip or
+  fore-end and move its panels too.
+- **Keep it light for phones.** The rifle kit is cut finer than the
+  scenery (`common.SEG = 2` and finer outlines, set in `build()`), since
+  "Look closer" shows it full screen: the whole kit is about 170,000
+  triangles and 710 KB, and one rifle shows about 25,000 to 35,000. The
+  range is about 17,000 and the winter venue about 20,000. The scripts
+  print the counts.

@@ -10,6 +10,7 @@
 
 import type { Build } from '../sim/rifle';
 import { describeBuild, drawRifle } from './rifle-drawing';
+import { escapeHtml, openDialog } from './sheet';
 import { canUse3d, isLite } from './settings';
 
 export type ViewKind = 'turntable' | 'range';
@@ -22,6 +23,43 @@ function label(kind: ViewKind, build: Build): string {
   return kind === 'turntable'
     ? `${describeBuild(build)} Drag sideways or use the arrow keys to turn it.`
     : `The range: ${describeBuild(build).replace(/^Side view of a/, 'a').replace(/\.$/, '')} on the shooting bench, paper targets at 50 m and steel plates beyond.`;
+}
+
+/**
+ * The "Look closer" button on the turntable: opens the rifle full size in a
+ * photo studio, to turn and zoom right in on (src/three/inspect.ts).
+ */
+function closerButton(current: () => Build): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'button button--quiet stage-closer';
+  button.textContent = 'Look closer';
+  button.addEventListener('click', () => {
+    const build = current();
+    const dialog = openDialog(
+      'sheet--inspect',
+      `<div class="sheet__top">
+        <h2 class="card__heading">Your rifle up close</h2>
+        <button type="button" class="button button--quiet" id="inspect-done">Done</button>
+      </div>
+      <div class="inspect-stage" id="inspect-stage" tabindex="0" role="img"
+        aria-label="${escapeHtml(describeBuild(build))} In a photo studio, to turn and zoom."></div>
+      <p class="inspect-help">Drag to turn it. Pinch to zoom in where you point, and slide it with two fingers. Arrow keys turn it; + and − zoom.</p>`,
+      'Your rifle up close',
+    );
+    dialog.querySelector('#inspect-done')?.addEventListener('click', () => dialog.close());
+    const box = dialog.querySelector<HTMLElement>('#inspect-stage')!;
+    import('../three/inspect')
+      .then((mod) => {
+        if (!dialog.open) return;
+        const view = mod.mountInspect(box, build);
+        dialog.addEventListener('close', () => view.dispose());
+      })
+      .catch(() => {
+        box.textContent = 'The close-up view could not load. Try again with a signal.';
+      });
+  });
+  return button;
 }
 
 export function mountRifleView(container: HTMLElement, first: Build, kind: ViewKind): RifleView {
@@ -46,6 +84,7 @@ export function mountRifleView(container: HTMLElement, first: Build, kind: ViewK
         if (kind === 'turntable') host.tabIndex = 0;
         container.replaceChildren(host);
         view3d = 'mountTurntable' in mod ? mod.mountTurntable(host, build) : mod.mountRangeScene(host, build);
+        if (kind === 'turntable') container.append(closerButton(() => build));
       })
       .catch(() => {
         // No 3D after all (an old phone, or the download failed): keep the drawing.
