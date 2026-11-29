@@ -98,7 +98,7 @@ export function mountMatchView(slot: HTMLElement, state: MatchState, view: Stage
     Promise.all([import('../three/match-scene'), winter ? import('../three/winter-scene') : null])
       .then(([mod, snow]) => {
         if (live !== fresh || !host.isConnected) return; // moved on while it loaded
-        fresh.scene = mod.mountMatchScene(host, build, fresh.view, snow ? { backdrop: snow.addWinterBackdrop, winter: true } : undefined);
+        fresh.scene = mod.mountMatchScene(host, build, fresh.view, snow ? { backdrop: snow.addWinterBackdrop, winter: true } : undefined, state.shooterId);
         if (fresh.shots.length) fresh.scene.settle(fresh.shots);
       })
       .catch(() => {
