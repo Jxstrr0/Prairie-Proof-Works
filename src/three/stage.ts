@@ -57,7 +57,7 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
 
   if (options.shadows) {
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
   }
 
   const scene = new THREE.Scene();
@@ -118,6 +118,8 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
       resize.disconnect();
       disposeModel(scene);
       envMap?.dispose();
+      // A view's own reflections (the range makes them from its sky).
+      if (scene.environment && scene.environment !== envMap) scene.environment.dispose();
       renderer.dispose();
       stages.delete(stage);
     },

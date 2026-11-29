@@ -41,7 +41,7 @@ export interface MatchScene {
 }
 
 /** Adds the scenery around the match: sky, ground, lights and the range. Calls `redraw` when more of it loads. */
-export type Backdrop = (scene: THREE.Scene, redraw: () => void) => void;
+export type Backdrop = (scene: THREE.Scene, redraw: () => void, renderer?: THREE.WebGLRenderer) => void;
 
 /** Range pieces match day hides: the Range screen's own targets and the flags' cloth (match-props draws moving ones). */
 const HIDE = new Set(['steel', 'cards', 'frames', 'targets']);
@@ -190,18 +190,25 @@ export function mountMatchScene(container: HTMLElement, build: Build, first: Sta
     if (bag) bag.visible = current.parts.support !== 'support-bipod' && current.parts.support !== 'support-front-rest';
   };
   // The scenery: the range, or another venue's.
-  backdrop(scene, () => {
-    if (!stage.alive()) return;
-    hideRangePieces(scene);
-    placeRifle();
-    stage.render();
-  });
+  backdrop(
+    scene,
+    () => {
+      if (!stage.alive()) return;
+      hideRangePieces(scene);
+      placeRifle();
+      stage.render();
+    },
+    renderer,
+  );
   hideRangePieces(scene);
   // Room in the sun's shadows for the mat, the range officer and the crowd.
   const sun = scene.getObjectByName('sun');
   if (sun instanceof THREE.DirectionalLight) {
     Object.assign(sun.shadow.camera, { left: -4, right: 11, top: 8, bottom: -6 });
     sun.shadow.camera.updateProjectionMatrix();
+    // Match day redraws its shadows every frame while it moves, so a smaller
+    // shadow picture than the still Range screen's keeps phones cool.
+    sun.shadow.mapSize.set(1024, 1024);
   }
   placeRifle();
   void loadKit(RIFLE_PARTS).then((k) => {

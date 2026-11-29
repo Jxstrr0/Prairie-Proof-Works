@@ -76,6 +76,39 @@ npm packages), so no font is loaded from another site.
   match day's people). Changes: as for the denim, with the contrast
   lowered instead.
 
+- **Sparse Grass** by Amal Kumar. Source:
+  <https://polyhaven.com/a/sparse_grass>. Licence: CC0
+  (<https://creativecommons.org/publicdomain/zero/1.0/>). File:
+  `public/assets/textures/range-grass.jpg` (the ground, berms and lane on
+  the range). Changes: colour photo (2K) turned grey and evened out to an
+  average grey so the game's own colours tint it, contrast raised a
+  little, resized to 1024 px.
+- **Rough Wood** by Rob Tuytel. Source: <https://polyhaven.com/a/rough_wood>.
+  Licence: CC0 (<https://creativecommons.org/publicdomain/zero/1.0/>).
+  File: `public/assets/textures/range-timber.jpg` (the range's timber:
+  the shelter, bench, frames, clubhouse, poles and the Snowfence fences).
+  Changes: as for the grass, resized to 512 px.
+- **Concrete Floor 02** by Rob Tuytel. Source:
+  <https://polyhaven.com/a/concrete_floor_02>. Licence: CC0
+  (<https://creativecommons.org/publicdomain/zero/1.0/>). File:
+  `public/assets/textures/range-concrete.jpg` (the firing-line pad and
+  the proof wall). Changes: as for the grass, contrast lowered, resized
+  to 512 px.
+- **Rough Linen** by colormass (photography) and Rico Cilliers
+  (processing). Source: <https://polyhaven.com/a/rough_linen>. Licence:
+  CC0 (<https://creativecommons.org/publicdomain/zero/1.0/>). File:
+  `public/assets/textures/range-hessian.jpg` (the sandbags). Changes: a
+  corner of the 1K photo, turned grey and evened out, weave contrast
+  raised, resized to 256 px.
+- **Snow 02** by Rob Tuytel. Source: <https://polyhaven.com/a/snow_02>.
+  Licence: CC0 (<https://creativecommons.org/publicdomain/zero/1.0/>).
+  File: `public/assets/textures/range-snow.jpg` (the snow at the Snowfence
+  Nordic Centre). Changes: the small twigs and marks painted out, turned
+  grey and evened out, contrast lowered, resized to 512 px.
+- The evening-up script for all these photos is
+  `tools/textures/even.py`. The sky, clouds, fields, grass tufts and
+  spruce trees are made in code or in Blender, so they need no credit.
+
 The icons, the target card, `public/favicon.svg` and the home-screen icons
 in `public/icons/` (drawn from the favicon) are made for this game, so they
 need no credit. So are the checkering and stippling on the stocks, drawn
