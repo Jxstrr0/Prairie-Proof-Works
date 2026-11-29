@@ -20,7 +20,19 @@ import * as THREE from 'three';
 import { ACTION_LENGTH, BARREL } from '../ui/rifle-drawing';
 import type { Build } from '../sim/rifle';
 import { copyPiece, type Kit } from './kit';
-import { checkering, detailUV, stippling, WOOD_TILE, woodMap, type Wood } from './surfaces';
+import {
+  CARBON_CELL,
+  CARBON_CELLS,
+  carbonWeave,
+  checkering,
+  detailUV,
+  laminate,
+  LAMINATE_LAYER,
+  stippling,
+  WOOD_TILE,
+  woodMap,
+  type Wood,
+} from './surfaces';
 
 /** The drawing's barrel centre line (in its own y-down numbers). */
 const AXIS = 50;
@@ -31,7 +43,11 @@ export const UNIT_M = 0.0035;
 export interface Palette {
   wood: string;
   walnut: string;
+  /** The light sheets of a laminated stock (the dark ones are walnut). */
+  laminate: string;
   synthetic: string;
+  /** Carbon fibre, as the theme sees it; the weave picture adds the pattern. */
+  carbon: string;
   metal: string;
   satin: string;
   ceramic: string;
@@ -44,7 +60,9 @@ export interface Palette {
 export const DEFAULT_PALETTE: Palette = {
   wood: '#a8743f',
   walnut: '#6e4529',
+  laminate: '#9a6a3c',
   synthetic: '#4b4d4a',
+  carbon: '#1f2023',
   metal: '#2a2b2d',
   satin: '#b9bcbd',
   ceramic: '#59606a',
@@ -57,7 +75,9 @@ export const DEFAULT_PALETTE: Palette = {
 export const MATERIAL_NAMES = [
   'wood',
   'walnut',
+  'laminate',
   'synthetic',
+  'carbon',
   'metal',
   'dark',
   'bright',
@@ -122,6 +142,46 @@ function woodMaterial(colour: string, kind: Wood, stockId: string, gloss: number
   return mat;
 }
 
+/**
+ * A laminated stock: thin sheets of light wood and walnut glued up and
+ * shaped, under a thick lacquer. The layer picture carries the colours,
+ * so the material itself is white.
+ */
+function laminateMaterial(palette: Palette, stockId: string): THREE.MeshPhysicalMaterial {
+  const map = laminate(palette.laminate, palette.walnut);
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: map ? 0xffffff : new THREE.Color(palette.laminate),
+    roughness: 0.5,
+    clearcoat: 1,
+    clearcoatRoughness: 0.1,
+  });
+  mat.name = 'laminate';
+  if (map) mat.map = map;
+  const bump = stockId ? checkering(stockId) : null;
+  if (bump) {
+    bump.channel = 1;
+    mat.normalMap = bump;
+    mat.normalScale.set(0.9, 0.9);
+  }
+  return mat;
+}
+
+/** Carbon fibre under a deep clear coat: the weave shows through the shine. */
+function carbonMaterial(colour: string): THREE.MeshPhysicalMaterial {
+  const map = carbonWeave();
+  const mat = new THREE.MeshPhysicalMaterial({
+    // The weave picture is fairly light, so the dark theme colour, brightened, tints it.
+    color: new THREE.Color(colour).multiplyScalar(map ? 3 : 1),
+    roughness: 0.32,
+    metalness: 0.15,
+    clearcoat: 1,
+    clearcoatRoughness: 0.04,
+  });
+  mat.name = 'carbon';
+  if (map) mat.map = map;
+  return mat;
+}
+
 function materials(palette: Palette, finish: string, stockId = ''): Mats {
   const look = finishLook(palette, finish);
   const std = (colour: string, roughness: number, metalness = 0): THREE.MeshStandardMaterial =>
@@ -137,7 +197,9 @@ function materials(palette: Palette, finish: string, stockId = ''): Mats {
     wood: woodMaterial(palette.wood, 'hardwood', stockId, 0.9),
     // Walnut is oiled rather than lacquered: a softer shine.
     walnut: woodMaterial(palette.walnut, 'walnut', stockId, 0.6),
+    laminate: laminateMaterial(palette, stockId),
     synthetic,
+    carbon: carbonMaterial(palette.carbon),
     metal: new THREE.MeshPhysicalMaterial({
       color: new THREE.Color(look.colour),
       roughness: look.rough,
@@ -301,6 +363,19 @@ function stock(id: string, s: Shape, m: Mats): { group: THREE.Group; depth: numb
         ),
       );
       return { group: g, depth: 12 };
+    case 'stock-laminated-target': {
+      // Benchrest-like, deep and square, from striped sheets of wood.
+      const body = extrude([[12, A - 7], [a, A - 6], [fore + 14, A - 2], [fore + 14, A + 14], [a + 10, A + 14], [a - 6, A + 24], [26, A + 24], [12, A + 14]], 13, m.laminate);
+      laminateUVs(body.geometry, null);
+      g.add(body);
+      return { group: g, depth: 13 };
+    }
+    case 'stock-adjustable':
+      // A sporter body with a raised cheek piece on two posts.
+      g.add(extrude([[12, A - 4], [a, A - 4], [fore, A - 2], [fore, A + 6], [a + 6, A + 10], [a - 6, A + 22], [a - 22, A + 22], [a - 30, A + 12], [36, A + 26], [12, A + 26]], 12, m.wood));
+      g.add(box(52, A - 10, 44, 5, 9, m.wood));
+      for (const x of [40, 64]) g.add(rod(P(x, A - 7), P(x, A - 3), 0.9, m.bright));
+      return { group: g, depth: 12 };
     case 'stock-walnut':
       g.add(extrude([[12, A - 6], [a, A - 4], [fore - 16, A - 2], [fore - 16, A + 6], [a + 4, A + 8], [a - 10, A + 10], [34, A + 24], [12, A + 24]], 10, m.walnut));
       return { group: g, depth: 10 };
@@ -397,6 +472,13 @@ function barrel(id: string, s: Shape, m: Mats): { group: THREE.Group; muzzleX: n
       g.add(flute);
     }
   }
+  if (id === 'barrel-carbon') {
+    // Carbon fibre wound over the liner, from just past the breech to near the muzzle.
+    const at = (x: number): number => r0 + ((r1 - r0) * (x - x0)) / b.length;
+    const sleeve = along(x0 + 15, x1 - 9, at(x0 + 15) + 0.75, at(x1 - 9) + 0.75, m.carbon, 0, 32);
+    sleeve.geometry = carbonUVs(sleeve.geometry);
+    g.add(sleeve);
+  }
   if (id === 'barrel-shop-made') {
     // The shop's own mark: a yellow band near the breech.
     g.add(along(x0 + 10, x0 + 22, r0 + 0.4, r0 + 0.4, m.paster));
@@ -481,6 +563,10 @@ function sights(id: string, s: Shape, muzzleX: number, m: Mats): THREE.Group {
       scope(a - 4, e + 60, 5.5, 9);
       g.add(box(a + 38, AXIS - 30, 8, 6, 8, m.metal)); // the turret
       break;
+    case 'sights-benchrest-scope':
+      scope(a - 12, e + 104, 4, 7.5);
+      g.add(box(a + 40, AXIS - 30, 7, 10, 7, m.metal)); // the tall turret
+      break;
   }
   return g;
 }
@@ -525,10 +611,15 @@ const ACTION_TOP: Record<string, number> = {
 };
 
 /** How thick each stock is at the butt, so slings hang just beside it. */
-const STOCK_DEPTH: Record<string, number> = { 'stock-walnut': 10, 'stock-chassis': 8 };
+const STOCK_DEPTH: Record<string, number> = { 'stock-walnut': 10, 'stock-chassis': 8, 'stock-laminated-target': 13 };
 
 /** Where each scope starts, from the front of the grip (the kit's x = 0). */
-const SCOPE_START: Record<string, number> = { 'sights-low-scope': 2, 'sights-target-scope': -8, 'sights-long-scope': -4 };
+const SCOPE_START: Record<string, number> = {
+  'sights-low-scope': 2,
+  'sights-target-scope': -8,
+  'sights-long-scope': -4,
+  'sights-benchrest-scope': -12,
+};
 
 /** Stocks and slings are modelled for a 64-long action; parts ahead of here stretch to fit. */
 const STRETCH_FROM = 124;
@@ -569,6 +660,64 @@ function surfaceUVs(geo: THREE.BufferGeometry, tile: number, before: Float32Arra
   geo.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
 }
 
+/**
+ * Texture positions for a laminated stock: across the stock (z) picks
+ * the sheet, so the flat sides show one sheet and the curves cut through
+ * the stripes. A little of the height leans in, because a real stock's
+ * sides are never quite parallel to its sheets.
+ */
+function laminateUVs(geo: THREE.BufferGeometry, before: Float32Array | null): void {
+  const pos = geo.getAttribute('position');
+  const uv = new Float32Array(pos.count * 2);
+  const uv1 = new Float32Array(pos.count * 2);
+  const stack = 16 * LAMINATE_LAYER; // one picture is 16 sheets
+  for (let i = 0; i < pos.count; i++) {
+    const along = pos.getX(i);
+    uv[i * 2] = along / 140;
+    uv[i * 2 + 1] = 0.5 + (pos.getZ(i) + pos.getY(i) * 0.2 + Math.sin(along * 0.03) * 1.6) / stack;
+    const x = before ? before[i * 3]! : pos.getX(i);
+    const y = before ? before[i * 3 + 1]! : pos.getY(i);
+    const [u, v] = detailUV(x, y);
+    uv1[i * 2] = u;
+    uv1[i * 2 + 1] = v;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
+}
+
+/**
+ * Texture positions for carbon wrapped round the barrel: along it, and
+ * round it. Round the back the angle jumps from one end to the other, so
+ * each triangle is unshared and any that straddle the jump are put back
+ * together. Returns the new (unshared) geometry.
+ */
+function carbonUVs(source: THREE.BufferGeometry): THREE.BufferGeometry {
+  const geo = source.index ? source.toNonIndexed() : source;
+  const pos = geo.getAttribute('position');
+  const picture = CARBON_CELLS * CARBON_CELL;
+  // How many whole pictures fit round the thickest part, so the weave meets itself.
+  let r = 0;
+  for (let i = 0; i < pos.count; i++) r = Math.max(r, Math.hypot(pos.getY(i), pos.getZ(i)));
+  const around = Math.max(1, Math.round((2 * Math.PI * r) / picture));
+  // How far round each point is, 0 to 1, starting underneath.
+  const turn = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) turn[i] = Math.atan2(pos.getZ(i), -pos.getY(i)) / (2 * Math.PI) + 0.5;
+  for (let t = 0; t < pos.count; t += 3) {
+    const hi = Math.max(turn[t]!, turn[t + 1]!, turn[t + 2]!);
+    const lo = Math.min(turn[t]!, turn[t + 1]!, turn[t + 2]!);
+    if (hi - lo < 0.5) continue;
+    // This triangle straddles the seam on top: carry its low corners a full turn on.
+    for (let k = t; k < t + 3; k++) if (hi - turn[k]! > 0.5) turn[k]! += 1;
+  }
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    uv[i * 2] = pos.getX(i) / picture;
+    uv[i * 2 + 1] = turn[i]! * around;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return geo;
+}
+
 /** A small number from a part id, so each stock shows its own patch of the wood photo. */
 function idOffset(id: string): number {
   let h = 0;
@@ -590,7 +739,7 @@ function addPiece(parent: THREE.Group, kit: Kit, name: string, m: Mats, at: Plac
   for (const mesh of copyPiece(kit, name)) {
     const geo = mesh.geometry;
     const matName = (mesh.material as THREE.Material).name;
-    const textured = matName === 'wood' || matName === 'walnut' || matName === 'synthetic';
+    const textured = matName === 'wood' || matName === 'walnut' || matName === 'synthetic' || matName === 'laminate';
     // Where the points were before stretching (the checkering stays put on the grip).
     const before = textured ? Float32Array.from(geo.getAttribute('position').array) : null;
     if (at.stretch && at.stretch !== 1) {
@@ -602,9 +751,17 @@ function addPiece(parent: THREE.Group, kit: Kit, name: string, m: Mats, at: Plac
     }
     if (at.girth) geo.scale(1, at.girth, at.girth);
     geo.translate(at.x ?? 0, at.y ?? 0, at.z ?? 0);
-    if (textured) {
+    if (matName === 'laminate') laminateUVs(geo, before);
+    else if (textured) {
       const tile = matName === 'synthetic' ? 18 : WOOD_TILE[matName === 'walnut' ? 'walnut' : 'hardwood'];
       surfaceUVs(geo, tile, before, idOffset(name));
+    }
+    // Carbon wraps round the barrel, so it's mapped before the barrel moves into place.
+    if (matName === 'carbon') {
+      geo.translate(-(at.x ?? 0), -(at.y ?? 0), -(at.z ?? 0));
+      mesh.geometry = carbonUVs(geo);
+      if (mesh.geometry !== geo) geo.dispose();
+      mesh.geometry.translate(at.x ?? 0, at.y ?? 0, at.z ?? 0);
     }
     mesh.material = kitMaterial(matName, m);
     parent.add(mesh);

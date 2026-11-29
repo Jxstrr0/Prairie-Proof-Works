@@ -149,6 +149,31 @@ describe('3D rifle from the Blender parts kit', () => {
     expect(wooden).toBeGreaterThan(0);
   });
 
+  it('maps the laminated stock and the carbon barrel, and the weave meets itself round the barrel', async () => {
+    const kit = await readKit('rifle-parts.glb');
+    const build = starterBuild('bolt-medium', 'mid');
+    build.parts = { ...build.parts, stock: 'stock-laminated-target', barrel: 'barrel-carbon', sights: 'sights-benchrest-scope' };
+    const model = buildRifleModel(build, undefined, kit);
+    expect(model.userData.fromKit).toBe(true);
+    const found = new Set<string>();
+    model.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const name = (o.material as THREE.Material).name;
+      if (name !== 'laminate' && name !== 'carbon') return;
+      found.add(name);
+      const uv = o.geometry.getAttribute('uv');
+      expect(uv).toBeDefined();
+      if (name === 'carbon') {
+        // No triangle stretches the weave right round the barrel (the seam is mended).
+        for (let i = 0; i < uv.count; i += 3) {
+          const vs = [uv.getY(i), uv.getY(i + 1), uv.getY(i + 2)];
+          expect(Math.max(...vs) - Math.min(...vs)).toBeLessThan(1);
+        }
+      }
+    });
+    expect([...found].sort()).toEqual(['carbon', 'laminate']);
+  });
+
   it('stretches the stock to fit: a long bolt is longer than a short one', async () => {
     const kit = await readKit('rifle-parts.glb');
     const short = size(buildRifleModel(starterBuild('bolt-short', 'mid'), undefined, kit)).x;

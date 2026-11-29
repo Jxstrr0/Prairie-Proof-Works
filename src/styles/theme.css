@@ -49,6 +49,8 @@
   /* The rifle drawing */
   --wood: #a8743f;
   --wood-walnut: #6e4529;
+  --wood-laminate: #9a6a3c;
+  --carbon: #1f2023;
   --synthetic: #4b4d4a;
   --metal: #2a2b2d;
   --metal-satin: #b9bcbd;
@@ -98,6 +100,8 @@
 
   --wood: #b88250;
   --wood-walnut: #8a5a38;
+  --wood-laminate: #a8784a;
+  --carbon: #3a3c41;
   --synthetic: #6a6d69;
   --metal: #9da1a6;
   --metal-satin: #d7dadb;
@@ -148,6 +152,8 @@
 
     --wood: #b88250;
     --wood-walnut: #8a5a38;
+    --wood-laminate: #a8784a;
+    --carbon: #3a3c41;
     --synthetic: #6a6d69;
     --metal: #9da1a6;
     --metal-satin: #d7dadb;
