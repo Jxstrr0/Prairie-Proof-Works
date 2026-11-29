@@ -59,6 +59,8 @@ npm packages), so no font is loaded from another site.
   (<https://creativecommons.org/publicdomain/zero/1.0/>). File:
   `public/assets/textures/wood-hardwood.jpg` (the plain hardwood stocks).
   Changes: as for the walnut.
+- The laminated stock's stripes and the carbon barrel's weave are drawn
+  in code (`src/three/surfaces.ts`), so they need no credit.
 
 The icons, the target card, `public/favicon.svg` and the home-screen icons
 in `public/icons/` (drawn from the favicon) are made for this game, so they

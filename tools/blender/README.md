@@ -46,7 +46,9 @@ the tests open the files and build every rifle from them.
   `<id>-rear`, scopes are `<id>` plus `<id>-ring`. A test checks every
   part has its piece.
 - **Material names** pick the theme colour and finish: `wood`, `walnut`
-  (wood photo, clear lacquer, checkering), `synthetic` (stippled),
+  (wood photo, clear lacquer, checkering), `laminate` (glued-up sheets
+  of light wood and walnut, striped in code), `synthetic` (stippled),
+  `carbon` (carbon fibre weave, drawn in code, under a deep clear coat),
   `metal` (follows the finish: blued, oiled, satin or ceramic), `dark`,
   `bright` (polished bolts and triggers), `stainless` (the stainless
   barrel, whatever the finish), `rubber`, `glass` (coated lenses),
@@ -70,7 +72,7 @@ the tests open the files and build every rifle from them.
   fore-end and move its panels too.
 - **Keep it light for phones.** The rifle kit is cut finer than the
   scenery (`common.SEG = 2` and finer outlines, set in `build()`), since
-  "Look closer" shows it full screen: the whole kit is about 170,000
-  triangles and 710 KB, and one rifle shows about 25,000 to 35,000. The
+  "Look closer" shows it full screen: the whole kit is about 200,000
+  triangles and 820 KB with the 1.12 parts, and one rifle shows about 25,000 to 35,000. The
   range is about 17,000 and the winter venue about 20,000. The scripts
   print the counts.

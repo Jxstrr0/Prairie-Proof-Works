@@ -169,7 +169,9 @@ export function readPalette(): import('./rifle-model').Palette {
   return {
     wood: v('--wood', '#a8743f'),
     walnut: v('--wood-walnut', '#6e4529'),
+    laminate: v('--wood-laminate', '#9a6a3c'),
     synthetic: v('--synthetic', '#4b4d4a'),
+    carbon: v('--carbon', '#1f2023'),
     metal: v('--metal', '#2a2b2d'),
     satin: v('--metal-satin', '#b9bcbd'),
     ceramic: v('--metal-ceramic', '#59606a'),

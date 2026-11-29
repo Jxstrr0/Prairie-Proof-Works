@@ -49,7 +49,7 @@ ACTION_LENGTH = {
 BARREL = {
     'barrel-sporter': (150, 5, 0.7), 'barrel-standard': (158, 6.5, 0.75), 'barrel-heavy': (162, 9, 0.85),
     'barrel-fluted': (162, 8.5, 0.85), 'barrel-bull': (150, 12, 1), 'barrel-stainless': (165, 8.5, 0.85),
-    'barrel-shop-made': (166, 8.5, 0.85),
+    'barrel-shop-made': (166, 8.5, 0.85), 'barrel-carbon': (164, 9, 0.92),
 }
 
 
@@ -70,6 +70,8 @@ def mats():
     material('paster', '#ffc629', 0.8)
     material('marks', '#ecebe4', 0.5)           # white lines engraved on turrets
     material('spacer', '#ecebe4', 0.4)          # the thin white line behind a butt pad or grip cap
+    material('laminate', '#9a6a3c', 0.5)        # glued-up layers of wood, striped in the game
+    material('carbon', '#1b1c1f', 0.35)         # carbon fibre weave, drawn in the game
 
 
 # ---------------------------------------------------------------- stocks
@@ -176,6 +178,43 @@ def chassis():
               for x, z in ((40, 4), (70, 1)) for s in (-1, 1)]
     screws += [lathe([(0, 0), (0, 1.1), (0.5, 1.1), (0.8, 0.7), (0.8, 0)], 'dark', 12, at=(108, s * 5.6, -16), axis=(0, s, 0)) for s in (-1, 1)]
     return part('stock-chassis', [fore, skeleton, riser, grip, well] + risers + screws + butt_pad(9, 11.5, -24.5, 8), weighted=True)
+
+
+def laminated_target():
+    """A laminated target stock: high straight comb, upright grip with a palm
+    swell, and a deep flat fore-end with a rail underneath for a hand stop."""
+    depth = 13
+    pts = [(12.5, 10, True), (70, 10), (90, 7.5), (100, 2.5), (108, -1.5), (110, -2), (224, -2, True), (226, -6), (223, -15.5, True),
+           (148, -15.5), (134, -14.5), (124, -10.5), (117, -12), (113, -28), (105, -31.5), (97, -28.5), (93, -16), (84, -18.5), (40, -24),
+           (14.5, -27.5, True), (12.5, -23, True)]
+    body = outline('stock-laminated-target', [pts], depth, R, 'laminate', smooth=True)
+    rail = box((190, 0, -18.3), (52, 6, 2.2), 'metal', 0.5)
+    cut(rail, [box((x, 0, -19.5), (1.6, 8, 1.4), 'metal', 0.2) for x in range(168, 214, 5)])
+    stop = box((176, 0, -21.5), (8, 7, 4.5), 'synthetic', 1.2)
+    screws = [screw((x, 0, -19.45), (0, 0, -1), 0.8) for x in (167, 213)]
+    return part('stock-laminated-target', [body, rail, stop, stud(40, -27)] + screws + butt_pad(10, 12.6, -30, depth), weighted=True)
+
+
+def adjustable():
+    """An adjustable match stock: a wooden body cut down at the comb, a
+    cheek piece on two polished posts with lock knobs, and a hooked butt
+    plate on a slide that moves up and down."""
+    depth = 12
+    pts = [(14, 4.5, True), (60, 4), (90, 3.5), (100, 1), (108, -1.5), (110, -2), (222, -2, True), (224, -5.5), (221, -10, True),
+           (150, -10), (130, -10.5), (119, -12), (114, -28), (106, -31.5), (98, -28.5), (94, -15), (70, -17.5), (36, -22.5),
+           (16.5, -24, True), (14, -20, True)]
+    body = outline('stock-adjustable', [pts], depth, R, 'wood', smooth=True)
+    cheek = outline('cheek', [[(26, 15.2), (74, 14.7), (82, 12.2), (26, 11.2)]], 9.5, 2.2, 'wood', smooth=True)
+    posts = [rod((x, 0, 3.5), (x, 0, 12), 1.35, 'bright', 14) for x in (38, 66)]
+    collars = [lathe([(0, 0), (0, 2.3), (1.6, 2.3), (1.6, 0)], 'metal', 20, at=(x, 0, 3.6), axis=(0, 0, 1)) for x in (38, 66)]
+    knobs = [lathe([(0, 0), (0, 1.8), (1.2, 1.8), (1.2, 0)], 'metal', 0, at=(x, RIGHT * 5.9, 2), axis=(0, RIGHT, 0), ridges=(14, 0.2, 0, 1.2))
+             for x in (38, 66)]
+    # The butt plate's slide: a polished bar behind the wood, and the plate on it.
+    slide = box((10.2, 0, -8), (2.4, 5, 30), 'bright', 0.6)
+    plate = outline('plate', [[(3.5, 13, True), (8.2, 13, True), (8.2, -24, True), (6.5, -27), (1.5, -31), (3.5, -24)]], 13, 1.4, 'rubber', smooth=True)
+    clamp = box((9.3, 0, -9), (3.5, 8, 5), 'metal', 0.8)
+    wheel = lathe([(0, 0), (0, 2.4), (1.4, 2.4), (1.4, 0)], 'metal', 0, at=(9.3, RIGHT * 4, -9), axis=(0, RIGHT, 0), ridges=(16, 0.2, 0, 1.4))
+    return part('stock-adjustable', [body, cheek, slide, plate, clamp, wheel, stud(42, -24.5), stud(205, -10)] + posts + collars + knobs, weighted=True)
 
 
 # ---------------------------------------------------------------- actions
@@ -401,6 +440,12 @@ def barrel(name):
             flutes.append(sphere((x0, d(x0) * math.cos(t), d(x0) * math.sin(t)), 1.0, 'metal', segs=10, rings=6))
             flutes.append(sphere((x1, d(x1) * math.cos(t), d(x1) * math.sin(t)), 1.0, 'metal', segs=10, rings=6))
         cut(pieces[0], flutes)
+    if name == 'barrel-carbon':
+        # Carbon fibre wound over the liner, from just past the shank to a
+        # steel sleeve at the muzzle.
+        x0, x1 = 15, length - 9
+        pieces.append(lathe([(x0, r_at(x0) - 0.2), (x0, r_at(x0) + 0.35), (x0 + 0.6, r_at(x0) + 0.75), (x1 - 0.6, r_at(x1) + 0.75), (x1, r_at(x1) + 0.35),
+                             (x1, r_at(x1) - 0.2)], 'carbon', 32, closed=True))
     if name == 'barrel-shop-made':
         # The shop's own mark: a yellow band near the breech, and a step turned in by hand.
         pieces.append(lathe([(18, r0 + 0.35), (30, r0 + 0.35), (30, r_at(30) - 0.1), (18, r0 - 0.1)], 'paster', 24, closed=True))
@@ -490,9 +535,9 @@ def scope(name, length, tube_r, obj_r, kind):
     dot = box((17, 0, up + tube_r + 1.55), (0.5, 0.6, 0.2), 'marks')
     lens_rear = lathe([(1.5, 0), (1.5, eye - 1.3), (1.75, eye - 1.3), (1.75, 0)], 'glass', 32, at=(0, 0, up))
     lens_front = lathe([(length - 2.75, 0), (length - 2.75, obj_r - 1.1), (length - 2.5, obj_r - 1.1), (length - 2.5, 0)], 'glass', 40, at=(0, 0, up))
-    mid = length * (0.42 if kind != 'target' else 0.36)
+    mid = length * {'target': 0.36, 'bench': 0.34}.get(kind, 0.42)
     saddle = box((mid, 0, up), (14, tube_r * 2 + 2, tube_r * 2 + 2), 'metal', 2, 4)
-    t_r, t_h = {'low': (2.6, 3.5), 'target': (3.6, 7), 'long': (4.2, 7.5)}[kind]
+    t_r, t_h = {'low': (2.6, 3.5), 'target': (3.6, 7), 'long': (4.2, 7.5), 'bench': (3.4, 10)}[kind]
 
     def turret(at, axis, r, h, ridged=True):
         # A base, then a cap with grip ridges and a rounded top.
@@ -513,7 +558,7 @@ def scope(name, length, tube_r, obj_r, kind):
                               (0.24, 0.24, hgt), 'marks'))
         # The zero line on the saddle the marks line up with.
         pieces.append(box((mid - t_r - 0.7, 0, up + tube_r + 1.0), (1.6, 0.3, 0.2), 'marks'))
-    if kind == 'long':
+    if kind in ('long', 'bench'):
         # The side focus knob on the left.
         pieces.append(lathe([(0, 0), (0, 4.8), (2.8, 4.8), (3.2, 4.3), (3.2, 0)], 'metal', 32, at=(mid, -RIGHT * (tube_r + 0.6), up), axis=(0, -RIGHT, 0),
                             ridges=(30, 0.3, 0.2, 2.8)))
@@ -607,6 +652,8 @@ def build():
     benchrest()
     biathlon()
     chassis()
+    laminated_target()
+    adjustable()
 
     bolt_action('bolt-short', ACTION_LENGTH['bolt-short'])
     bolt_action('bolt-medium', ACTION_LENGTH['bolt-medium'])
@@ -634,6 +681,8 @@ def build():
     scope_ring('sights-target-scope-ring', 4.5)
     scope('sights-long-scope', 134, 5.5, 9, 'long')
     scope_ring('sights-long-scope-ring', 5.5)
+    scope('sights-benchrest-scope', 190, 4, 7.5, 'bench')
+    scope_ring('sights-benchrest-scope-ring', 4)
 
     bipod()
     front_rest()

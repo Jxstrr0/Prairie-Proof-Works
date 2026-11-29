@@ -91,6 +91,16 @@ export const PARTS: readonly PartOption[] = [
     cost: 900,
     unlockTier: 5,
   },
+  {
+    id: 'barrel-carbon',
+    slot: 'barrel',
+    name: 'Carbon-wrapped barrel',
+    blurb: 'A slim steel liner wound in carbon fibre: stiff and light, and quick to shed heat. Not as tough on the proof bench.',
+    stats: { accuracy: 9, stiffness: 10, cooling: 12, toughness: 2, handling: 2 },
+    weightKg: 1.4,
+    cost: 860,
+    unlockTier: 3,
+  },
 
   // ---------- Action fitting ----------
   {
@@ -290,6 +300,28 @@ export const PARTS: readonly PartOption[] = [
     unlockTier: 4,
     layouts: ['bolt-short', 'bolt-medium', 'bolt-long'],
   },
+  {
+    id: 'stock-laminated-target',
+    slot: 'stock',
+    name: 'Laminated target stock',
+    blurb: 'Layers of two woods glued up: very stiff, with a high comb and a deep fore-end for the bench or the sling.',
+    stats: { accuracy: 5, stiffness: 9, handling: -4, weather: 6 },
+    weightKg: 1.9,
+    cost: 460,
+    unlockTier: 2,
+    layouts: ['falling-block', 'bolt-short', 'bolt-medium', 'bolt-long', 'straight-pull', 'benchrest-special'],
+  },
+  {
+    id: 'stock-adjustable',
+    slot: 'stock',
+    name: 'Adjustable match stock',
+    blurb: 'The comb and butt plate wind up, down and along to fit your shooter exactly.',
+    stats: { accuracy: 6, stiffness: 6, handling: 8 },
+    weightKg: 1.7,
+    cost: 640,
+    unlockTier: 3,
+    layouts: ['falling-block', 'bolt-short', 'bolt-medium', 'bolt-long', 'straight-pull'],
+  },
 
   // ---------- Bedding ----------
   {
@@ -403,6 +435,16 @@ export const PARTS: readonly PartOption[] = [
     weightKg: 1,
     cost: 620,
     unlockTier: 4,
+  },
+  {
+    id: 'sights-benchrest-scope',
+    slot: 'sights',
+    name: 'Benchrest scope',
+    blurb: 'Very high power on a long, slim tube with tall turrets. Every hole shows, but so does every gust.',
+    stats: { accuracy: 10, handling: -8, weather: -4 },
+    weightKg: 1.1,
+    cost: 720,
+    unlockTier: 3,
   },
 
   // ---------- Muzzle ----------

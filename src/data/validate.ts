@@ -12,9 +12,9 @@ import { STARTING_MONEY, WORKSHOP } from './workshop';
 
 /** How much one part may change one stat, either way. */
 export const PART_STAT_LIMIT = 20;
-/** Options per slot, as the plan sets out. */
+/** Options per slot. The plan said 5 to 7; Kelbo added new parts on 29 Nov 2026, so up to 9. */
 export const MIN_OPTIONS = 5;
-export const MAX_OPTIONS = 7;
+export const MAX_OPTIONS = 9;
 
 /** The cheap part each slot starts with: the first option listed. */
 export function starterPart(slotId: string): PartOption | undefined {

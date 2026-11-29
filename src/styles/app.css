@@ -725,6 +725,23 @@ textarea {
   fill: var(--wood-walnut);
 }
 
+.rifle-wood--laminate {
+  fill: var(--wood-laminate);
+}
+
+/* The glue lines between a laminated stock's layers. */
+.rifle-glue {
+  fill: none;
+  stroke: var(--wood-walnut);
+  stroke-width: 1.2;
+}
+
+.rifle-carbon {
+  fill: var(--carbon);
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+
 .rifle-synthetic {
   fill: var(--synthetic);
   stroke: var(--ink);

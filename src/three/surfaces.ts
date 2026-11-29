@@ -89,6 +89,10 @@ export const PANELS: Record<string, [number, number][][]> = {
     [[176, -1.8], [196, -1.8], [200, -4.6], [196, -7.4], [176, -7.4], [172, -4.6]],
   ],
   'stock-benchrest': [[[95, -4.5], [106, -4.5], [109, -10], [104.5, -18.5], [96, -21], [91, -12]]],
+  'stock-adjustable': [
+    [[98, -5], [108, -4.5], [111.5, -11], [108, -22], [100, -25], [96, -15]],
+    [[182, -1.6], [206, -1.6], [210, -4.4], [206, -7.6], [182, -7.6], [178, -4.4]],
+  ],
   'stock-biathlon': [[[97, -6], [108, -5], [111, -12], [107, -22], [99, -25], [95, -15]]],
 };
 
@@ -224,4 +228,108 @@ export function stippling(): THREE.Texture | null {
     }
   }
   return normalMap(height, n, n, 1.4, 'stipple');
+}
+
+// ---------------------------------------------------------------- laminate and carbon
+
+/** How thick each glued-up layer of a laminated stock is, in drawing units (about 4.5 mm). */
+export const LAMINATE_LAYER = 1.3;
+/** Layers in one laminate picture, top to bottom. */
+const LAYERS = 16;
+
+const pictures = new Map<string, THREE.CanvasTexture>();
+
+/**
+ * A laminated stock's layers: the stock is glued up from thin sheets of
+ * two woods, stacked across its thickness. The flat sides show a single
+ * sheet; wherever the shape curves (the edges, the grip) the cut runs
+ * through the sheets and shows their stripes. So the picture is one stripe
+ * per sheet, looked up by how far across the stock a point is (see
+ * rifle-model.ts surfaceUVs), with a little grain along each.
+ */
+export function laminate(light: string, dark: string): THREE.Texture | null {
+  if (typeof document === 'undefined') return null;
+  const key = `laminate ${light} ${dark}`;
+  const cached = pictures.get(key);
+  if (cached) return cached;
+  const w = 512;
+  const h = LAYERS * 16;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  let seed = 23;
+  const next = (): number => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const a = new THREE.Color(light);
+  const b = new THREE.Color(dark);
+  for (let layer = 0; layer < LAYERS; layer++) {
+    const base = layer % 2 ? b : a;
+    for (let y = 0; y < 16; y++) {
+      // The glue line: a thin dark seam at the top of each sheet.
+      const glue = y === 0 ? 0.45 : 1;
+      for (let x = 0; x < w; x += 4) {
+        const streak = 0.9 + 0.12 * Math.sin(x * 0.045 + layer * 1.7 + y * 0.3) + (next() - 0.5) * 0.1;
+        const c = base.clone().multiplyScalar(streak * glue);
+        ctx.fillStyle = `#${c.getHexString()}`;
+        ctx.fillRect(x, layer * 16 + y, 4, 1);
+      }
+    }
+  }
+  return keep(key, canvas, THREE.SRGBColorSpace);
+}
+
+/**
+ * Carbon fibre: bundles of black fibres woven over two, under two, so
+ * the weave runs in diagonal steps. Bundles running one way catch the
+ * light more than the other, which is what gives carbon its shimmer.
+ */
+export function carbonWeave(): THREE.Texture | null {
+  if (typeof document === 'undefined') return null;
+  const cached = pictures.get('carbon');
+  if (cached) return cached;
+  const n = 256;
+  const cells = 8;
+  const size = n / cells;
+  const canvas = document.createElement('canvas');
+  canvas.width = n;
+  canvas.height = n;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  for (let i = 0; i < cells; i++) {
+    for (let j = 0; j < cells; j++) {
+      const along = Math.floor((i + j) / 2) % 2 === 0;
+      for (let k = 0; k < size; k++) {
+        // Bright in the middle of a bundle, darker where it dips under its neighbour.
+        const t = k / size;
+        const shade = (along ? 150 : 92) + Math.round(Math.sin(t * Math.PI) * (along ? 60 : 30));
+        // Fine fibre lines along the bundle.
+        for (let m = 0; m < size; m += 2) {
+          const v = shade + ((m / 2) % 2 ? -9 : 7);
+          ctx.fillStyle = `rgb(${v},${v},${v + 3})`;
+          if (along) ctx.fillRect(i * size + k, j * size + m, 1, 2);
+          else ctx.fillRect(i * size + m, j * size + k, 2, 1);
+        }
+      }
+    }
+  }
+  return keep('carbon', canvas, THREE.SRGBColorSpace);
+}
+
+/** Cells of the weave in one picture, and how big each is (drawing units, about 3 mm). */
+export const CARBON_CELLS = 8;
+export const CARBON_CELL = 0.9;
+
+function keep(key: string, canvas: HTMLCanvasElement, space: THREE.ColorSpace): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = space;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  tex.userData.shared = true;
+  pictures.set(key, tex);
+  return tex;
 }

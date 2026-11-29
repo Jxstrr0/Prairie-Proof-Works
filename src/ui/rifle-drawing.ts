@@ -42,6 +42,7 @@ export const BARREL: Record<string, { length: number; thick: number; taper: numb
   'barrel-bull': { length: 150, thick: 12, taper: 1 },
   'barrel-stainless': { length: 165, thick: 8.5, taper: 0.85 },
   'barrel-shop-made': { length: 166, thick: 8.5, taper: 0.85 },
+  'barrel-carbon': { length: 164, thick: 9, taper: 0.92 },
 };
 
 const r = (n: number): string => n.toFixed(1);
@@ -62,6 +63,16 @@ function stock(id: string, s: Shape): string {
     case 'stock-biathlon':
       // Upright grip, high comb, a deep hand stop under the fore-end.
       return `<path class="rifle-wood" d="M10 ${AXIS - 12} L${a - 8} ${AXIS - 8} L${a} ${AXIS - 4} L${fore} ${AXIS - 2} L${fore} ${AXIS + 8} L${a + 30} ${AXIS + 8} L${a + 24} ${AXIS + 22} L${a + 14} ${AXIS + 8} L${a + 4} ${AXIS + 8} L${a - 4} ${AXIS + 30} L${a - 16} ${AXIS + 30} L${a - 18} ${AXIS + 12} L34 ${AXIS + 22} L10 ${AXIS + 22} Z"/>`;
+    case 'stock-laminated-target':
+      // High straight comb, upright grip, deep fore-end; the glue lines show as stripes.
+      return `<path class="rifle-wood rifle-wood--laminate" d="M12 ${AXIS - 12} L${a - 12} ${AXIS - 10} L${a} ${AXIS - 4} L${fore + 4} ${AXIS - 2} L${fore + 4} ${AXIS + 15} L${a + 12} ${AXIS + 15} L${a + 4} ${AXIS + 12} L${a - 2} ${AXIS + 30} L${a - 14} ${AXIS + 30} L${a - 17} ${AXIS + 16} L36 ${AXIS + 24} L12 ${AXIS + 27} Z"/>
+        <path class="rifle-glue" d="M16 ${AXIS - 4} L${a - 14} ${AXIS - 3} M16 ${AXIS + 6} L${a - 22} ${AXIS + 9} M${a + 14} ${AXIS + 6} L${fore} ${AXIS + 6}"/>`;
+    case 'stock-adjustable':
+      // A cut-down comb with a cheek piece on two posts, and a hooked butt plate.
+      return `<path class="rifle-wood" d="M14 ${AXIS - 4} L${a - 10} ${AXIS - 3} L${a} ${AXIS - 2} L${fore} ${AXIS - 2} L${fore} ${AXIS + 10} L${a + 10} ${AXIS + 11} L${a + 4} ${AXIS + 12} L${a - 2} ${AXIS + 30} L${a - 14} ${AXIS + 30} L${a - 16} ${AXIS + 15} L36 ${AXIS + 22} L14 ${AXIS + 24} Z"/>
+        <path class="rifle-line" d="M38 ${AXIS - 5} v-6 M66 ${AXIS - 5} v-6"/>
+        <rect class="rifle-wood" x="26" y="${AXIS - 16}" width="54" height="5" rx="2.5"/>
+        <path class="rifle-synthetic" d="M8 ${AXIS - 13} h5.5 v37 l-3 6 l-3.5 -6 Z"/>`;
     case 'stock-walnut':
       // Slim straight-grip stock, short fore-end.
       return `<path class="rifle-wood rifle-wood--walnut" d="M12 ${AXIS - 6} L${a} ${AXIS - 4} L${fore - 16} ${AXIS - 2} L${fore - 16} ${AXIS + 6} L${a + 4} ${AXIS + 8} L${a - 10} ${AXIS + 10} L34 ${AXIS + 24} L12 ${AXIS + 24} Z"/>`;
@@ -122,6 +133,10 @@ function barrel(id: string, s: Shape, finishCls: string): { svg: string; muzzleX
   if (id === 'barrel-fluted') {
     svg += `<path class="rifle-flute" d="M${x0 + 20} ${AXIS - 1} L${x1 - 30} ${AXIS - 1} M${x0 + 20} ${AXIS + 1.6} L${x1 - 30} ${AXIS + 1.6}"/>`;
   }
+  if (id === 'barrel-carbon') {
+    // Carbon fibre wound over the middle, steel at each end.
+    svg += `<path class="rifle-carbon" d="M${x0 + 15} ${r(AXIS - h0 - 0.6)} L${x1 - 9} ${r(AXIS - h1 - 0.6)} L${x1 - 9} ${r(AXIS + h1 + 0.6)} L${x0 + 15} ${r(AXIS + h0 + 0.6)} Z"/>`;
+  }
   if (id === 'barrel-shop-made') {
     // The shop's own mark: a little yellow paster near the breech.
     svg += `<rect class="rifle-paster" x="${x0 + 10}" y="${AXIS - 3}" width="12" height="6"/>`;
@@ -165,6 +180,9 @@ function sights(id: string, s: Shape, muzzleX: number): string {
       return scope(a - 8, e + 90, 4.5, 8);
     case 'sights-long-scope':
       return scope(a - 4, e + 60, 5.5, 9) + `<rect class="rifle-metal" x="${a + 34}" y="${AXIS - 33}" width="8" height="6" rx="1"/>`;
+    case 'sights-benchrest-scope':
+      // Long and slim, with a tall turret.
+      return scope(a - 12, e + 104, 4, 7.5) + `<rect class="rifle-metal" x="${a + 49}" y="${AXIS - 38}" width="7" height="14" rx="1"/>`;
     default:
       return '';
   }
