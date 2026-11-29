@@ -94,6 +94,23 @@ export const DESIGN = {
   nameLength: 24,
 } as const;
 
+/**
+ * Selling a proven design to the rival shops (sim/licences.ts). A shop that
+ * signs pays a fee up front, then a royalty (a share of the part's price)
+ * for every match it fields your design. A licence runs to the end of the
+ * season. Your part makes their rifle better, so they're harder to beat.
+ */
+export const SELLING = {
+  /** What a shop pays to sign, plus a little for each medal the design has won (up to medalCap). */
+  signingFee: 150,
+  feePerMedal: 75,
+  medalCap: 4,
+  /** Each match a shop fields your design, it pays this share of the part's price. */
+  royaltyShare: 0.15,
+  /** Most licences out at once, across every design and shop. */
+  maxLicences: 4,
+} as const;
+
 export function getDesignSlot(slot: DesignSlotId): DesignSlotTable {
   const t = DESIGN_SLOTS.find((x) => x.slot === slot);
   if (!t) throw new Error(`No design table for ${slot}`);

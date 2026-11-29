@@ -163,7 +163,14 @@ export function retireDesign(career: Career, designId: string, benchBuilds: read
   const inUse = [...benchBuilds, ...(career.orders.taken ? [career.orders.taken.build] : [])].some((b) => Object.values(b.parts).includes(designId));
   if (inUse) return null;
   const { [designId]: _gone, ...records } = career.designRecords;
-  return { ...career, designs: career.designs.filter((d) => d.id !== designId), owned: career.owned.filter((id) => id !== designId), designRecords: records };
+  return {
+    ...career,
+    designs: career.designs.filter((d) => d.id !== designId),
+    owned: career.owned.filter((id) => id !== designId),
+    designRecords: records,
+    // Its licences end too: the shops stop fielding it.
+    licences: career.licences.filter((l) => l.designId !== designId),
+  };
 }
 
 // ---------- A design's track record ----------

@@ -5,7 +5,9 @@
 
 import { buzz, play } from '../audio/sound';
 import { STATS, UNLOCKS, type PartOption } from '../data';
-import { DESIGN, DESIGN_SLOTS, getDesignSlot, type DesignSlotId } from '../data/design';
+import { DESIGN, DESIGN_SLOTS, SELLING, getDesignSlot, type DesignSlotId } from '../data/design';
+import { RIVALS } from '../data/rivals';
+import { interest, licenceProblem, royaltyPerMatch, sellLicence, seriesMatchesLeft, signingFee } from '../sim/licences';
 import {
   blankDesign,
   blankRecord,
@@ -53,6 +55,7 @@ function designRow(d: Design): string {
       <p class="small">${escapeHtml(statChanges(part))}</p>
       <p class="small pencil">${part.weightKg.toFixed(1)} kg · ${dollars(part.cost)} a copy · ${owned ? 'one in the shop' : 'none in the shop'} · designed in season ${d.season}</p>
       ${tally.length ? `<p class="small">Record: ${tally.join(' · ')}.</p>` : ''}
+      ${proven ? licencesHtml(d) : ''}
       ${
         proven
           ? ''
@@ -64,6 +67,19 @@ function designRow(d: Design): string {
       }
       <p><button type="button" class="button button--quiet" data-retire="${d.id}">Retire it</button></p>
     </li>`;
+}
+
+/** A proven design's licences to rival shops, and the button to sell it. */
+function licencesHtml(d: Design): string {
+  const career = getCareer();
+  const mine = career.licences.filter((l) => l.designId === d.id);
+  const lines = mine.map((l) => {
+    const shop = RIVALS.find((r) => r.id === l.rivalId)?.shop ?? '';
+    const tally = l.fielded ? `fielded it ${l.fielded} ${l.fielded === 1 ? 'time' : 'times'}, ${dollars(l.earned)} in royalties` : 'not fielded yet';
+    return `<p class="small">Licensed to ${escapeHtml(shop)}: ${tally}.</p>`;
+  });
+  return `${lines.join('')}
+      <p><button type="button" class="button button--quiet" data-sell="${d.id}">Sell to a rival shop</button></p>`;
 }
 
 /** The parts line card on the Shop screen. */
@@ -122,6 +138,9 @@ export function wireDesigns(root: HTMLElement, onChange?: () => void): void {
         redraw();
       });
     });
+  }
+  for (const button of root.querySelectorAll<HTMLButtonElement>('[data-sell]')) {
+    button.addEventListener('click', () => openSellSheet(button.dataset.sell ?? '', redraw));
   }
   for (const button of root.querySelectorAll<HTMLButtonElement>('[data-design]')) {
     button.addEventListener('click', () => {
@@ -216,4 +235,46 @@ function openDesignSheet(slot: DesignSlotId, done: () => void): void {
     done();
   });
   show();
+}
+
+/** The sell sheet: each rival shop, whether it would field the design, and what it pays. */
+function openSellSheet(designId: string, done: () => void): void {
+  const career = getCareer();
+  const d = career.designs.find((x) => x.id === designId);
+  if (!d) return;
+  const left = seriesMatchesLeft(career);
+  const rows = RIVALS.map((r) => {
+    const problem = licenceProblem(career, d.id, r.id);
+    const keen = interest(career, d.id, r.id);
+    return `<li class="upgrade">
+        <p><strong>${escapeHtml(r.shop)}</strong></p>
+        <p class="small">${keen ? `Would field it at about ${keen} of the ${left} series ${left === 1 ? 'match' : 'matches'} left.` : 'It doesn’t suit their rifles.'}</p>
+        ${
+          problem
+            ? `<p class="small pencil">${problem}</p>`
+            : `<p><button type="button" class="button button--quiet" data-sign="${r.id}">Sign with them: ${dollars(signingFee(career, d))} now</button></p>`
+        }
+      </li>`;
+  }).join('');
+  const dialog = openDialog(
+    'sheet--bottom',
+    `<h2 class="card__heading">Sell ${escapeHtml(d.name)}</h2>
+    <p class="small">A shop that signs pays ${dollars(signingFee(career, d))} up front, then <strong>${dollars(royaltyPerMatch(d))}</strong> for every match it fields your design, to the end of the season. Up to ${SELLING.maxLicences} licences out at once.</p>
+    <p class="small pencil">Their rifle gets your part, so they’ll be harder to beat.</p>
+    <ol class="upgrades">${rows}</ol>
+    <p class="button-row confirm__buttons"><button type="button" class="button button--quiet" id="sell-close">Not now</button></p>`,
+    `Sell ${d.name}`,
+  );
+  dialog.querySelector('#sell-close')?.addEventListener('click', () => dialog.close());
+  for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-sign]')) {
+    button.addEventListener('click', () => {
+      const next = sellLicence(getCareer(), d.id, button.dataset.sign ?? '');
+      if (!next) return;
+      setCareer(next);
+      play('whistle');
+      buzz(30);
+      dialog.close();
+      done();
+    });
+  }
 }

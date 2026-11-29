@@ -54,8 +54,11 @@ function partScore(part: PartOption, rival: Rival, typeId: MatchTypeId, noise: n
   return score - (rival.thrift * part.cost) / RACE.dollarsPerPoint + noise;
 }
 
-/** The rifle a rival brings to a match. */
-export function rivalBuild(rival: Rival, typeId: MatchTypeId, tier: Tier, budget: number, seed: string): Build {
+/**
+ * The rifle a rival brings to a match. `extra` adds parts they may use on
+ * top of the catalogue: your designs they've licensed (sim/licences.ts).
+ */
+export function rivalBuild(rival: Rival, typeId: MatchTypeId, tier: Tier, budget: number, seed: string, extra: readonly PartOption[] = []): Build {
   const type = getMatchType(typeId);
   const choices = MATCH_RIFLES[typeId];
   const pick =
@@ -72,8 +75,8 @@ export function rivalBuild(rival: Rival, typeId: MatchTypeId, tier: Tier, budget
   const ranked = new Map<string, PartOption[]>();
   const scores = new Map<string, number>();
   for (const slot of SLOTS) {
-    // (Your own designs are yours alone.)
-    const options = PARTS.filter((p) => p.slot === slot.id && !p.design && partFits(p, layoutId, bore, tier))
+    // Your own designs are yours alone, unless this rival has licensed one (it fits any rifle).
+    const options = [...PARTS.filter((p) => p.slot === slot.id && !p.design && partFits(p, layoutId, bore, tier)), ...extra.filter((p) => p.slot === slot.id)]
       .map((p) => ({ p, s: partScore(p, rival, typeId, (random.next() - 0.5) * RACE.wildSwing * rival.wildness) }))
       .sort((a, b) => b.s - a.s)
       .map((x) => {
@@ -124,11 +127,17 @@ export function rivalBuild(rival: Rival, typeId: MatchTypeId, tier: Tier, budget
   return { layout: layoutId, bore, parts };
 }
 
+/** The rifle a rival brings to this match of this season (with any of your designs they've licensed). */
+export function rivalMatchBuild(rival: Rival, m: SeasonMatch, season: number, matchIndex: number, extra: readonly PartOption[] = []): Build {
+  const seed = `s${season}-${m.id}-${rival.id}`;
+  return rivalBuild(rival, m.type, rivalTier(rival, season, matchIndex), rivalBudget(rival, season, matchIndex), seed, extra);
+}
+
 /** A rival shoots a match (always the "steady on" call). */
-export function playRival(rival: Rival, m: SeasonMatch, season: number, matchIndex: number): Entry {
+export function playRival(rival: Rival, m: SeasonMatch, season: number, matchIndex: number, extra: readonly PartOption[] = []): Entry {
   const seed = `s${season}-${m.id}-${rival.id}`;
   const tier = rivalTier(rival, season, matchIndex);
-  const rifle = assembleRifle(rivalBuild(rival, m.type, tier, rivalBudget(rival, season, matchIndex), seed));
+  const rifle = assembleRifle(rivalMatchBuild(rival, m, season, matchIndex, extra));
   // Rival shooters grow a level a season, like yours (data/growth.ts).
   let state = startMatch(m.type, rifle, rival.shooterId, seed, rivalForm(season));
   while (!isFinished(state)) state = playStage(state, 'steady');
@@ -158,10 +167,18 @@ export function placeEntries(entries: readonly Entry[], m: SeasonMatch): Placing
 /**
  * Every rival's result at a match, plus yours if you entered, placed.
  * `field` limits which rivals shoot it (the championship's invitations);
- * leave it out and they all do.
+ * leave it out and they all do. `licensed` is each rival's licensed
+ * designs, by rival id.
  */
-export function raceMatch(m: SeasonMatch, season: number, matchIndex: number, you: Entry | null, field?: readonly string[]): Placing[] {
-  const entries = RIVALS.filter((r) => !field || field.includes(r.id)).map((r) => playRival(r, m, season, matchIndex));
+export function raceMatch(
+  m: SeasonMatch,
+  season: number,
+  matchIndex: number,
+  you: Entry | null,
+  field?: readonly string[],
+  licensed: Readonly<Record<string, readonly PartOption[]>> = {},
+): Placing[] {
+  const entries = RIVALS.filter((r) => !field || field.includes(r.id)).map((r) => playRival(r, m, season, matchIndex, licensed[r.id] ?? []));
   if (you) entries.push({ ...you, builderId: PLAYER_ID });
   return placeEntries(entries, m);
 }

@@ -123,6 +123,7 @@ export const LESSONS: readonly Lesson[] = [
       'The machine shop can make barrels and stocks to your own design (Shop screen, Your parts line). Pick a material, then set the sliders: a heavy barrel is stiffer and cools better but handles slower; a long one is more accurate; hand-lapping buys accuracy with money. Stocks trade heft for handling, and fitting one to the shooter costs money but helps both.',
       'Name it and make a prototype: the first copy, plus tooling and four hours of shop time. It then shows in the part lists on the Build screen like any other part, and more copies can be bought at its price. A design never changes once made; a better idea is a new design.',
       'Every range test and match with a rifle carrying your design goes on its record. A design is Proven once it has held a house proof, grouped B or better (or run a heat string at B or better), and shot a match. The book holds six; retire one you’re done with to make room (fit something else first if a rifle still uses it).',
+      'A proven design can be sold to the rival shops. A shop only signs if your design suits its rifles; it pays a fee up front, then a royalty every match it fields your part, to the end of the season. Up to four licences at once. The catch: your part makes their rifle better, so they’re harder to beat in the points race.',
     ],
   },
   {
@@ -156,6 +157,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   { term: 'House proof stamp', meaning: 'Earned by holding a proof load of ×1.25 or more. Every match asks for it.' },
   { term: 'Jam', meaning: 'The action stops working when it gets too hot. Clear it and let it cool.' },
   { term: 'Lull', meaning: 'A drop in the wind. Waiting for one means less wind but quicker, hotter shooting. Two a match.' },
+  { term: 'Licence', meaning: 'A rival shop’s right to use one of your proven designs for the rest of the season. It pays a fee to sign and a royalty each match it fields your part.' },
   { term: 'Prototype', meaning: 'The first copy of your own design, made in the machine shop. It costs the part’s price plus tooling and four hours of shop time.' },
   { term: 'Proof load', meaning: 'A deliberately strong shot fired remotely from behind the wall, to test the rifle holds. Shown as ×1.00 to ×1.60.' },
   { term: 'Purse', meaning: 'Prize money. Gold takes the full purse; silver and bronze take a share.' },

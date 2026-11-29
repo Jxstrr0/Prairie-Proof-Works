@@ -117,8 +117,10 @@ function seasonList(career: Career): string {
     const result = career.results.find((r) => r.matchId === m.id);
     const status = result
       ? result.skipped
-        ? `${result.display || 'Skipped'}${result.jobPay ? `, repair jobs ${dollars(result.jobPay)}` : ''}`
-        : `${placeOf(result.placings)}${result.medal ? `, ${MEDAL_WORD[result.medal].toLowerCase()}` : ''}${result.purse ? `, ${dollars(result.purse)}` : ''}`
+        ? `${result.display || 'Skipped'}${result.jobPay ? `, repair jobs ${dollars(result.jobPay)}` : ''}${result.royalties ? `, royalties ${dollars(result.royalties)}` : ''}`
+        : `${placeOf(result.placings)}${result.medal ? `, ${MEDAL_WORD[result.medal].toLowerCase()}` : ''}${result.purse ? `, ${dollars(result.purse)}` : ''}${
+            result.royalties ? `, royalties ${dollars(result.royalties)}` : ''
+          }`
       : i === career.next
         ? 'Next'
         : '';
@@ -371,7 +373,9 @@ function showFinished(holder: HTMLElement, f: Finished): void {
       : `<p class="report__purse"><strong>${ordinal(mine.place)} of ${record.placings.length}</strong> · +${pointsLabel(mine.points)} in the builders’ race</p>
          ${placingsTable(record.placings, 'Finishing order')}`
     : '';
-  const sponsorLine = record?.sponsorPay ? ` · ${getSponsor(career.sponsorId)?.name ?? 'Sponsor'}: ${dollars(record.sponsorPay)}` : '';
+  const sponsorLine = `${record?.sponsorPay ? ` · ${getSponsor(career.sponsorId)?.name ?? 'Sponsor'}: ${dollars(record.sponsorPay)}` : ''}${
+    record?.royalties ? ` · royalties from your parts line: ${dollars(record.royalties)}` : ''
+  }`;
   // Your shooter's words at a big moment, and a rival's word in the pits.
   const pits = record ? banterHtml(banterAfterMatch(record.placings, `s${career.season}-${f.match.id}`)) : '';
   const extra = `${growthNewsHtml(f.news)}${beatsHtml(storyBeats(f.news))}${race}${pits}<p class="report__purse"><strong>${f.purse ? `Purse: ${dollars(f.purse)}` : 'No purse this time'}</strong>${sponsorLine} · bank ${dollars(career.money)}${
@@ -410,6 +414,7 @@ function showReview(holder: HTMLElement, career: Career): void {
   const sponsored = career.results.reduce((a, r) => a + r.sponsorPay, 0);
   const fees = career.results.reduce((a, r) => a + r.fee, 0);
   const jobs = career.results.reduce((a, r) => a + (r.jobPay ?? 0), 0);
+  const royalties = career.results.reduce((a, r) => a + (r.royalties ?? 0), 0);
   const winner = seasonStandings(career)[0];
   const winnerLine = winner
     ? winner.builderId === PLAYER_ID
@@ -428,6 +433,7 @@ function showReview(holder: HTMLElement, career: Career): void {
         <div><dt>Purses won</dt><dd class="mono">${dollars(won)}</dd></div>
         ${sponsored ? `<div><dt>Sponsor paid</dt><dd class="mono">${dollars(sponsored)}</dd></div>` : ''}
         ${jobs ? `<div><dt>Repair jobs</dt><dd class="mono">${dollars(jobs)}</dd></div>` : ''}
+        ${royalties ? `<div><dt>Royalties</dt><dd class="mono">${dollars(royalties)}</dd></div>` : ''}
         <div><dt>Entry fees</dt><dd class="mono">${dollars(fees)}</dd></div>
         <div><dt>Bank</dt><dd class="mono">${dollars(career.money)}</dd></div>
       </dl>

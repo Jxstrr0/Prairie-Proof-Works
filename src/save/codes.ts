@@ -23,6 +23,8 @@ import { newOrderBook, type OrderBook } from '../sim/orders';
 import { proofKey } from '../sim/proof';
 import { blankRecord, registerDesigns, type Design, type DesignRecord } from '../sim/design';
 import { DESIGN, DESIGN_SLOTS } from '../data/design';
+import { RIVALS } from '../data/rivals';
+import type { Licence } from '../sim/licences';
 
 export const SAVE_PREFIX = 'PPW1:';
 export const BUILD_PREFIX = 'PPWB1:';
@@ -116,6 +118,8 @@ function cleanResult(value: unknown): SeasonResult | null {
     sponsorPay: num(value.sponsorPay, 0),
     // Repair-job pay for a skipped match (1.14 on); older saves have none.
     ...(value.jobPay !== undefined ? { jobPay: num(value.jobPay, 0) } : {}),
+    // Royalties from licensed designs (1.22 on).
+    ...(value.royalties !== undefined ? { royalties: num(value.royalties, 0) } : {}),
     skipped: value.skipped === true,
     placings,
   };
@@ -229,6 +233,22 @@ function cleanDesignRecords(value: unknown, designs: readonly Design[]): Record<
   return records;
 }
 
+/** Licences to rival shops: known designs and shops, one per pair, counts as numbers. (Saves from before 1.22 have none.) */
+function cleanLicences(value: unknown, designs: readonly Design[]): Licence[] {
+  if (!Array.isArray(value)) return [];
+  const out: Licence[] = [];
+  for (const l of value) {
+    if (!isObject(l)) continue;
+    const designId = String(l.designId);
+    const rivalId = String(l.rivalId);
+    if (!designs.some((d) => d.id === designId) || !RIVALS.some((r) => r.id === rivalId)) continue;
+    if (out.some((x) => x.designId === designId && x.rivalId === rivalId)) continue;
+    const count = (v: unknown): number => Math.max(0, Math.round(num(v, 0)));
+    out.push({ designId, rivalId, season: Math.max(1, count(l.season)), fielded: count(l.fielded), earned: count(l.earned) });
+  }
+  return out;
+}
+
 /** A career with every field checked; anything missing takes the new-career value. */
 export function cleanCareer(value: unknown): Career | null {
   if (!isObject(value)) return null;
@@ -258,6 +278,7 @@ export function cleanCareer(value: unknown): Career | null {
     orders: cleanOrders(value.orders),
     designs,
     designRecords: cleanDesignRecords(value.designRecords, designs),
+    licences: cleanLicences(value.licences, designs),
   };
 }
 
