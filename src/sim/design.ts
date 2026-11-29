@@ -219,7 +219,7 @@ function updateRecords(career: Career, build: Build, change: (r: DesignRecord) =
 export type RangeResult =
   | { test: 'group'; grade: Grade }
   | { test: 'heat'; grade: Grade }
-  | { test: 'proof'; stamped: boolean; burst: boolean };
+  | { test: 'proof'; stamped: boolean; burst: boolean; /** A new or heavier house proof on this exact build: its load, for the rifle's logbook. */ newStamp?: number };
 
 /** Notes a range test on every design fitted to the tested rifle. */
 export function recordDesignTest(career: Career, build: Build, result: RangeResult): Career {

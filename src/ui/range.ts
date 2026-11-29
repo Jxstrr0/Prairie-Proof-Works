@@ -21,6 +21,7 @@ import { scrapPart, shopTimeLabel, spendOnTest, toBuy } from '../sim/career';
 import { dollars } from '../sim/rifle';
 import { getPart } from '../data';
 import { loadLabel, proofKey } from '../sim/proof';
+import { logEvent, logRounds } from '../sim/logbook';
 import { WEAR_WORD, accuracyLoss, lifeLeftPercent, wearRifle, wearShare, wearState, wornRifle } from '../sim/wear';
 
 type TestId = 'grouping' | 'heat' | 'proof';
@@ -143,8 +144,9 @@ export function mountRange(root: HTMLElement): void {
       if (fee > career.money) return `Not enough money for the range fees (${dollars(fee)}).`;
       const paid = spendOnTest(career, hours, fee);
       if (!paid) return 'Can’t pay for that test.';
-      // Every shot wears the barrel a little (sim/wear.ts).
-      setCareer(wearRifle(paid, assembleRifle(build), shots.kind, shots.count));
+      // Every shot wears the barrel a little (sim/wear.ts), and your own rifle's logbook counts the rounds.
+      const worn = wearRifle(paid, assembleRifle(build), shots.kind, shots.count);
+      setCareer(getBench() === 'own' ? logRounds(worn, build, shots.count) : worn);
       showRifle();
       return null;
     },
@@ -170,6 +172,11 @@ export function mountRange(root: HTMLElement): void {
     },
     record: (result) => {
       let career = recordDesignTest(getCareer(), build, result);
+      // Your own rifle's logbook: a new proof stamp, or a burst.
+      if (getBench() === 'own' && result.test === 'proof') {
+        if (result.newStamp) career = logEvent(career, build, { kind: 'proof', load: result.newStamp });
+        if (result.burst) career = logEvent(career, build, { kind: 'burst' });
+      }
       if (getBench() === 'order' && result.test !== 'proof') career = recordOrderTest(career, result.test, result.grade, build);
       setCareer(career);
     },

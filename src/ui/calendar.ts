@@ -59,7 +59,9 @@ import { placingsTable, pointsTable } from './standings';
 import { ordinal, pointsLabel, shopName, type Placing } from '../sim/rivals';
 import { PLAYER_ID } from '../data/rivals';
 import { recordDesignMatch } from '../sim/design';
-import { wearFromMatch, wornRifle } from '../sim/wear';
+import { matchShots, wearFromMatch, wornRifle } from '../sim/wear';
+import { logMatch, medalLine, rifleFor } from '../sim/logbook';
+import { escapeHtml } from './sheet';
 import { getCareer, getLive, getWorkshop, loadDraft, setCareer, setLive, stampFor } from './state';
 import { hasVenueView, mountVenueView } from './venue-view';
 import { trophyListHtml } from './trophies';
@@ -348,11 +350,17 @@ function playLive(holder: HTMLElement, m: SeasonMatch, state: MatchState): void 
       const purse = purseFor(m, result.medal);
       // Pay out and place everyone, then the shooter grows from the match.
       // (At the championship, trophies too: who shot it, and whether the ski stage was clean.)
-      const paid = finishMatch(getCareer(), { medal: result.medal, display: result.display, total: result.total }, done.shooterId, cleanSki(done));
+      const before = getCareer();
+      const paid = finishMatch(before, { medal: result.medal, display: result.display, total: result.total }, done.shooterId, cleanSki(done));
+      const won = paid.trophies.slice(before.trophies.length).map((t) => t.id);
       const grown = growCareer(paid, done, result.medal);
       // Your own designs on the match rifle add the match to their record,
       // and every shot of the match wears the barrel.
-      setCareer(wearFromMatch(recordDesignMatch(grown.career, loadDraft(), result.medal), done.rifle, done.typeId));
+      const worn = wearFromMatch(recordDesignMatch(grown.career, loadDraft(), result.medal), done.rifle, done.typeId);
+      // ...and the match goes in the rifle's logbook (its first match starts one).
+      setCareer(
+        logMatch(worn, done.rifle.build, { matchId: m.id, medal: result.medal, display: result.display, shooterId: done.shooterId, shots: matchShots(done.typeId), trophies: won }),
+      );
       setLive(null);
       finished = { match: m, state: done, purse, news: grown.news };
       render(holder);
@@ -381,16 +389,20 @@ function showFinished(holder: HTMLElement, f: Finished): void {
   }`;
   // Your shooter's words at a big moment, and a rival's word in the pits.
   const pits = record ? banterHtml(banterAfterMatch(record.placings, `s${career.season}-${f.match.id}`)) : '';
+  // The match went in the rifle's logbook.
+  const book = rifleFor(career, f.state.rifle.build);
+  const logLine = book ? `<p class="small pencil">Written in ${escapeHtml(book.name)}’s logbook: ${book.matches} ${book.matches === 1 ? 'match' : 'matches'}, ${medalLine(book)}.</p>` : '';
   const extra = `${growthNewsHtml(f.news)}${beatsHtml(storyBeats(f.news))}${race}${pits}<p class="report__purse"><strong>${f.purse ? `Purse: ${dollars(f.purse)}` : 'No purse this time'}</strong>${sponsorLine} · bank ${dollars(career.money)}${
     following ? ` · ${shopTimeLabel(career.shopHours)} in the shop before ${following.name}` : ''
   }</p>`;
+  const withLog = extra + logLine;
   // The PA chime, and the crowd for a medal.
   play('chime');
   if (record?.medal) {
     play('crowd', 0.8);
     buzz(record.medal === 'gold' ? [30, 50, 30, 50, 60] : 40);
   }
-  holder.innerHTML = resultsHtml(f.state, f.match.name, extra, `<button type="button" class="button" id="c-back">Back to the calendar</button>`);
+  holder.innerHTML = resultsHtml(f.state, f.match.name, withLog, `<button type="button" class="button" id="c-back">Back to the calendar</button>`);
   holder.querySelector('#c-back')?.addEventListener('click', () => {
     finished = null;
     render(holder);

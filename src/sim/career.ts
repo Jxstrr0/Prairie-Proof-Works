@@ -23,6 +23,7 @@ import { lapseOrders, newOrderBook, type OrderBook } from './orders';
 import type { Design, DesignRecord } from './design';
 import { licensedParts, payRoyalties, type Licence } from './licences';
 import { forgetWear } from './wear';
+import type { RifleLog } from './logbook';
 
 export interface SeasonResult {
   matchId: string;
@@ -92,6 +93,8 @@ export interface Career {
   licences: Licence[];
   /** Wear points on each barrel you own, by part id (sim/wear.ts). Missing means brand new. */
   barrelWear: Record<string, number>;
+  /** Your match rifles' logbooks, in use and on the wall (sim/logbook.ts). */
+  rifles: RifleLog[];
 }
 
 /** The cheap starter parts (the first option in each slot) and the break-open layout: yours on day one. */
@@ -120,6 +123,7 @@ export function newCareer(): Career {
     designRecords: {},
     licences: [],
     barrelWear: {},
+    rifles: [],
   };
 }
 

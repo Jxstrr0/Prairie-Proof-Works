@@ -18,7 +18,8 @@ import { NO_FORM, type Form, type Growth, type ShooterRecord } from '../sim/form
 import { newCareer, type Career, type PastSeason, type SeasonResult, type TrophyWon } from '../sim/career';
 import type { MatchState, Medal } from '../sim/match';
 import { wornRifle } from '../sim/wear';
-import { assembleRifle, type Build } from '../sim/rifle';
+import { assembleRifle, starterBuild, type Build } from '../sim/rifle';
+import { LOGBOOK, cleanRifleName, type LogEntry, type RifleLog } from '../sim/logbook';
 import { ORDER_BRIEFS } from '../data/orders';
 import { newOrderBook, type OrderBook } from '../sim/orders';
 import { proofKey } from '../sim/proof';
@@ -262,6 +263,66 @@ function cleanWear(value: unknown): Record<string, number> {
   return out;
 }
 
+/** One logbook line: a known kind with sensible values, or null. */
+function cleanEntry(e: unknown): LogEntry | null {
+  if (!isObject(e)) return null;
+  const season = Math.max(1, Math.round(num(e.season, 1)));
+  const part = typeof e.partId === 'string' && PARTS.some((p) => p.id === e.partId) ? e.partId : 'barrel-standard';
+  switch (e.kind) {
+    case 'match':
+      if (!SEASON.some((m) => m.id === e.matchId)) return null;
+      return { kind: 'match', season, matchId: String(e.matchId), medal: medalOf(e.medal), display: String(e.display ?? '').slice(0, 40), shooterId: String(e.shooterId ?? '') };
+    case 'trophy':
+      return TROPHIES.some((t) => t.id === e.trophy) ? { kind: 'trophy', season, trophy: e.trophy as TrophyWon['id'] } : null;
+    case 'proof':
+      return { kind: 'proof', season, load: Math.max(1, num(e.load, 1)) };
+    case 'burst':
+      return { kind: 'burst', season, partId: part };
+    case 'rebarrel':
+      return { kind: 'rebarrel', season, partId: part, rounds: Math.max(0, Math.round(num(e.rounds, 0))) };
+    case 'named':
+      return { kind: 'named', season, name: cleanRifleName(String(e.name ?? ''), 'Rifle') };
+    case 'retired':
+      return { kind: 'retired', season };
+    default:
+      return null;
+  }
+}
+
+/** Rifle logbooks: known actions and bores, unique ids, counts as numbers. (Saves from before 1.24 have none.) */
+function cleanRifles(value: unknown): RifleLog[] {
+  if (!Array.isArray(value)) return [];
+  const out: RifleLog[] = [];
+  for (const r of value) {
+    if (!isObject(r)) continue;
+    const id = Math.round(num(r.id, 0));
+    const layout = LAYOUTS.find((l) => l.id === r.layout);
+    const bore = BORES.find((b) => b.id === r.bore);
+    if (id < 1 || !layout || !bore || out.some((x) => x.id === id)) continue;
+    const retired = r.retired === null || r.retired === undefined ? null : Math.max(1, Math.round(num(r.retired, 1)));
+    // Only one book in use for each action and bore.
+    if (retired === null && out.some((x) => x.retired === null && x.layout === layout.id && x.bore === bore.id)) continue;
+    const count = (v: unknown): number => Math.max(0, Math.round(num(v, 0)));
+    const medals = isObject(r.medals) ? r.medals : {};
+    const build = cleanBuild(r.build);
+    out.push({
+      id,
+      name: cleanRifleName(typeof r.name === 'string' ? r.name : '', `Rifle No. ${id}`),
+      layout: layout.id,
+      bore: bore.id,
+      since: Math.max(1, count(r.since)),
+      rounds: count(r.rounds),
+      barrelRounds: count(r.barrelRounds),
+      matches: count(r.matches),
+      medals: { gold: count(medals.gold), silver: count(medals.silver), bronze: count(medals.bronze) },
+      build: build && build.layout === layout.id && build.bore === bore.id ? build : starterBuild(layout.id, bore.id),
+      entries: (Array.isArray(r.entries) ? r.entries : []).map(cleanEntry).filter((x): x is LogEntry => x !== null).slice(-LOGBOOK.maxEntries),
+      retired,
+    });
+  }
+  return out;
+}
+
 /** A career with every field checked; anything missing takes the new-career value. */
 export function cleanCareer(value: unknown): Career | null {
   if (!isObject(value)) return null;
@@ -293,6 +354,7 @@ export function cleanCareer(value: unknown): Career | null {
     designRecords: cleanDesignRecords(value.designRecords, designs),
     licences: cleanLicences(value.licences, designs),
     barrelWear: cleanWear(value.barrelWear),
+    rifles: cleanRifles(value.rifles),
   };
 }
 

@@ -11,6 +11,7 @@ import { ordinal, pointsLabel, shopName, type Placing } from '../sim/rivals';
 import { MEDAL_WORD } from './match';
 import { getCareer } from './state';
 import { cabinetHtml } from './trophies';
+import { rifleWallHtml, wireRifleWall } from './logbook';
 
 /** "Prairie Proof Works (you)" for your row, the shop's name otherwise. */
 function nameFor(builderId: string): string {
@@ -74,6 +75,7 @@ export function mountStandings(root: HTMLElement): void {
         : ''
     }
     ${cabinetHtml(career)}
+    ${rifleWallHtml()}
     <section class="card">
       <h2 class="card__heading">The other shops</h2>
       <ul class="rivals">${RIVALS.map((r) => {
@@ -92,4 +94,5 @@ export function mountStandings(root: HTMLElement): void {
         : ''
     }`,
   );
+  wireRifleWall(root);
 }

@@ -28,6 +28,8 @@ import { benchHtml, wireBench } from './orders';
 import { buyBuild, toBuy } from '../sim/career';
 import { WEAR_WORD, accuracyLoss, lifeLeftPercent, rebarrel, rebarrelCost, rebarrelHours, rebarrelProblem, wearShare, wearState, wornRifle } from '../sim/wear';
 import { WEAR } from '../data/wear';
+import { logEvent, rifleFor } from '../sim/logbook';
+import { logbookCardHtml, wireLogbookCard } from './logbook';
 
 /** The workshop level's name, for "needs ..." notes on locked choices. */
 function tierName(tier: Tier): string {
@@ -101,6 +103,8 @@ export function mountBuild(root: HTMLElement): void {
     </section>
 
     <section class="card" id="b-barrel" aria-live="polite"></section>
+
+    ${getBench() === 'own' ? '<div id="b-logbook-slot"></div>' : ''}
 
     <section class="card">
       <h2 class="card__heading">Parts</h2>
@@ -192,10 +196,28 @@ export function mountBuild(root: HTMLElement): void {
     card.querySelector('#b-rebarrel')?.addEventListener('click', () => {
       const done = rebarrel(getCareer(), id);
       if (!done) return;
-      setCareer(done);
+      // A re-barrel of your own rifle goes in its logbook.
+      setCareer(getBench() === 'own' ? logEvent(done, build, { kind: 'rebarrel' }) : done);
       fillSlotOptions();
       refresh();
       card.querySelector<HTMLElement>('.card__heading')?.focus();
+    });
+  };
+
+  /** The Logbook card (your own bench only): follows the action and bore. */
+  let logKey = '';
+  const showLogbook = (force = false): void => {
+    const slot = root.querySelector<HTMLElement>('#b-logbook-slot');
+    if (!slot) return;
+    // Only redrawn when the rifle (action and bore) or its book changes, so focus stays put.
+    const log = rifleFor(getCareer(), build);
+    const key = `${build.layout}|${build.bore}|${log?.id}|${log?.entries.length}|${JSON.stringify(log?.entries[log.entries.length - 1] ?? null)}|${log?.name}`;
+    if (key === logKey && !force) return;
+    logKey = key;
+    slot.innerHTML = logbookCardHtml(build);
+    wireLogbookCard(slot, () => build, () => {
+      showLogbook(true);
+      slot.querySelector<HTMLElement>('.card__heading')?.focus();
     });
   };
 
@@ -282,6 +304,7 @@ export function mountBuild(root: HTMLElement): void {
     ).join('');
 
     showBarrel();
+    showLogbook();
 
     const problems = buildProblems(build, tier, money, getCareer().owned);
     $('#b-status').innerHTML = problems.length
