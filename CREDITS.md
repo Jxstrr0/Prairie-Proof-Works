@@ -105,6 +105,13 @@ npm packages), so no font is loaded from another site.
   File: `public/assets/textures/range-snow.jpg` (the snow at the Snowfence
   Nordic Centre). Changes: the small twigs and marks painted out, turned
   grey and evened out, contrast lowered, resized to 512 px.
+- **Red Brick 03** by Rob Tuytel. Source:
+  <https://polyhaven.com/a/red_brick_03>. Licence: CC0
+  (<https://creativecommons.org/publicdomain/zero/1.0/>). File:
+  `public/assets/textures/range-brick.jpg` (the chimneys and kilns at the
+  Old Brickyard Range, and its pallets of bricks). Changes: evened out to
+  an average grey, keeping a little of the bricks' own colour variation,
+  resized to 512 px.
 - The evening-up script for all these photos is
   `tools/textures/even.py`. The sky, clouds, fields, grass tufts and
   spruce trees are made in code or in Blender, so they need no credit.
@@ -128,6 +135,13 @@ wood photos are credited above.)
 - **The range**: shelter, bench, proof wall, target frames, steel plates,
   berms, flags and the farmland beyond. File:
   `public/assets/models/range.glb`. Made by `tools/blender/range.py`.
+- **The other summer clubs' landmarks**: Windrow Range's hay windrows,
+  windsock and wind farm (`public/assets/models/club-windrow.glb`); the
+  Old Brickyard Range's clay pit, chimneys, beehive kilns and brick stacks
+  (`public/assets/models/club-brickyard.glb`); and the Rail Spur Rifle
+  Club's grain elevators, rail line, hopper cars, boxcar and lever-match
+  stage (`public/assets/models/club-railspur.glb`). Made by `tools/blender/range.py` (the brick photo
+  is credited above).
 - **The winter venue** (the Snowfence Nordic Centre): mats, target
   boards, backstop, snow fences, ski trail, timing hut, stand,
   floodlights, flags, spruce woods and drifts. File:

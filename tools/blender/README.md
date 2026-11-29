@@ -7,7 +7,8 @@ only the `.glb` files the scripts make do, in `public/assets/models/`.
 | Script | Makes | What's in it |
 | --- | --- | --- |
 | `rifle_parts.py` | `rifle-parts.glb` | Every stock, action (one per layout), barrel, muzzle device, sight, scope (and its rings) and support, as separate named pieces. The game puts them together (`src/three/rifle-model.ts`). |
-| `range.py` | `range.glb` | The firing-line shelter (doubled beams bolted through the posts, rafters, purlins and a corrugated roof with a gutter, the rules board), bench and stool, hessian sandbags, the board-formed proof wall, paper frames and cards, steel plates hung on chains from A-frame stands, berms, the mown lane, wind flags with guy wires, distance posts, the club's clubhouse and picnic table behind the line, and the farmland beyond (fence, bales, grain bins, a power line, and poplar shelterbelts, `shelterbelts` and `trunks`). |
+| `range.py` | `range.glb` | The firing-line shelter (doubled beams bolted through the posts, rafters, purlins and a corrugated roof with a gutter, the rules board), bench and stool, hessian sandbags, the board-formed proof wall, paper frames and cards, steel plates hung on chains from A-frame stands, berms, the mown lane, wind flags with guy wires, distance posts, the club's clubhouse and picnic table behind the line, and the farmland beyond (fence, bales, grain bins, a power line, and poplar shelterbelts: the far rows `shelterbelts` and `trunks`, the belts down the sides `sidebelts` and `sidetrunks`). The side berms are a piece of their own too (`sideberms`), so a club can leave them out. |
+| `range.py` with a club name | `club-windrow.glb`, `club-brickyard.glb`, `club-railspur.glb` | The other summer clubs' own landmarks (the game adds them to the range on those clubs' match days; see `src/data/clubs.ts`). Windrow: hay raked into windrows, the windsock, a wind farm on the horizon. Old Brickyard: the clay pit round the targets (a shaped heightfield with layered clay faces), the brickworks chimney, beehive kilns with a square stack, pallets of bricks. Rail Spur: the grain elevator (house, cupola, driveway shed, annex, office, spout), an older one behind the club, the main line with six hopper cars, the club's boxcar on its own siding, and the lever-match stage. |
 | `winter.py` | `winter.glb` | The Snowfence Nordic Centre: shooting mats, five-circle target boards at 50 m (the piece `targets`), the snow backstop and backboard, slatted snow fences, the ski trail and penalty loop, timing hut, scoreboard, stand, floodlights, wind flags, spruce woods (tiers of drooping boughs with snow on them) and drifts. |
 | `people.py` | `people.glb` | Match day's people: a body in each pose (your shooter at the bench, prone and standing, in a shooting vest; Marg in her orange vest with a clipboard, and her right arm on its own; the crowd standing, arms crossed, hands in pockets, holding a coffee, sitting and cheering), the head and face, six hair styles, three hats (ball cap, toque, sun hat), ear muffs and shooting glasses, plus camp chairs, a cooler, a shade canopy and a spotting scope. |
 | `common.py` | | Shared shape helpers: outlines pushed out into rounded solids, lathe-turned round parts (with grip ridges if asked), tubes, straps, bevelled boxes, boolean cuts and slicing a piece off a solid (grip caps). |
@@ -29,6 +30,11 @@ npx gltfpack -i /tmp/rifle-raw.glb -o public/assets/models/rifle-parts.glb -cc -
 
 blender -b -P tools/blender/range.py -- /tmp/range-raw.glb
 npx gltfpack -i /tmp/range-raw.glb -o public/assets/models/range.glb -cc -kn -km -vpf -kv -vtf
+
+for club in windrow brickyard railspur; do
+  blender -b -P tools/blender/range.py -- /tmp/club-raw.glb $club
+  npx gltfpack -i /tmp/club-raw.glb -o public/assets/models/club-$club.glb -cc -kn -km -vpf -kv -vtf
+done
 
 blender -b -P tools/blender/winter.py -- /tmp/winter-raw.glb
 npx gltfpack -i /tmp/winter-raw.glb -o public/assets/models/winter.glb -cc -kn -km -vpf -kv -vtf
@@ -111,7 +117,10 @@ the tests open the files and build every rifle from them.
   "Look closer" shows it full screen: the whole kit is about 200,000
   triangles and 820 KB with the 1.12 parts, and one rifle shows about 25,000 to 35,000. The
   range is about 77,000 (about 650 KB) since the 1.15 detail pass, a quarter
-  of it the far shelterbelts, and the winter venue about 39,000 (about 370 KB). The crowd's
+  of it the far shelterbelts, and the winter venue about 39,000 (about 370 KB).
+  Each club's own landmarks add 12,000 to 25,000 (130 to 175 KB; the
+  Brickyard's pit is most of its share), and only load on that club's
+  match days or Calendar card. The crowd's
   bodies are about 3,000 triangles each, your shooter and Marg about
   8,000 (they're closer to the camera), and a head about 1,200. The
   scripts print the counts.

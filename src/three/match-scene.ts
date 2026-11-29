@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import type { Build } from '../sim/rifle';
 import { loadKit, PEOPLE, RIFLE_PARTS, type Kit } from './kit';
 import { createMatchProps, STATION, type RangeCall, type ShotView, type StageView } from './match-props';
+import type { ClubId } from '../data/clubs';
 import { addRangeBackdrop, restHeight } from './range-scene';
 import { buildRifleModel } from './rifle-model';
 import { createStage, readPalette, reducedMotion } from './stage';
@@ -84,11 +85,16 @@ function linePose(view: StageView): CameraPose {
 const SCOPE_SHARE = { crowd: 0.3, line: 0.46 };
 const SCOPE_ASPECT = 4 / 3;
 
-/** Another venue's scenery (the Snowfence Nordic Centre). Without one, it's the range. */
+/** Another venue's scenery (the Snowfence Nordic Centre, or another summer club). Without one, it's the home club's range. */
 export interface Venue {
   backdrop: Backdrop;
   /** Snow underfoot: no firing-line shelter, and misses kick up snow. */
   winter: boolean;
+}
+
+/** One of the summer clubs (src/data/clubs.ts): the range, with that club's own landmarks. */
+export function clubVenue(club: ClubId): Venue {
+  return { backdrop: (scene, redraw, renderer) => addRangeBackdrop(scene, redraw, renderer, club), winter: false };
 }
 
 export function mountMatchScene(container: HTMLElement, build: Build, first: StageView, venue?: Venue, shooter?: string): MatchScene {
