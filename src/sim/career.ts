@@ -30,6 +30,8 @@ export interface SeasonResult {
   purse: number;
   /** What your sponsor paid for this match (0 with no sponsor, or skipped). */
   sponsorPay: number;
+  /** Skipped: what the repair jobs at the counter paid instead (SHOP.repairPay). Missing in older saves. */
+  jobPay?: number;
   skipped: boolean;
   /** Everyone's finish at this match, winner first (the points race). */
   placings: Placing[];
@@ -328,14 +330,23 @@ export function finishMatch(career: Career, score: YourScore, shooterId?: string
   );
 }
 
-/** Sits out the next match: no fee, no purse, no points. The rivals shoot it anyway (at the championship, the ones invited). */
+/**
+ * Sits out the next match: no fee, no purse, no points. The rivals shoot it
+ * anyway (at the championship, the ones invited). The shop takes repair jobs
+ * at the counter instead, which pays a little, so an empty bank is never
+ * the end of a career.
+ */
 export function skipMatch(career: Career): Career {
   const m = nextMatch(career);
   if (!m) return career;
   const field = m.invite ? championshipField(career) : undefined;
   const placings = raceMatch(m, career.season, career.next, null, field);
   const display = m.invite && !invited(career) ? 'Not invited' : 'Skipped';
-  return advance(career, { matchId: m.id, medal: null, display, fee: 0, purse: 0, sponsorPay: 0, skipped: true, placings });
+  const jobPay = SHOP.repairPay;
+  return advance(
+    { ...career, money: career.money + jobPay },
+    { matchId: m.id, medal: null, display, fee: 0, purse: 0, sponsorPay: 0, jobPay, skipped: true, placings },
+  );
 }
 
 /**

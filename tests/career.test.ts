@@ -122,13 +122,13 @@ describe('career', () => {
     expect(payEntry({ ...c, money: 0 })).toBeNull();
   });
 
-  it('skips a match for free, ends the season, and starts the next one', () => {
+  it('skips a match for free (repair jobs pay a little), ends the season, and starts the next one', () => {
     let c = newCareer();
     for (let i = 0; i < SEASON.length; i++) c = skipMatch(c);
     expect(seasonOver(c)).toBe(true);
     expect(nextMatch(c)).toBeNull();
-    expect(c.money).toBe(STARTING_MONEY);
-    expect(c.results.every((r) => r.skipped && r.fee === 0)).toBe(true);
+    expect(c.money).toBe(STARTING_MONEY + SEASON.length * SHOP.repairPay);
+    expect(c.results.every((r) => r.skipped && r.fee === 0 && r.jobPay === SHOP.repairPay)).toBe(true);
     // Skipping past the end changes nothing.
     expect(skipMatch(c)).toBe(c);
     const next = startNextSeason(c);

@@ -79,6 +79,8 @@ export interface MatchState {
   /** Barrel heat going into the next stage. */
   heat: number;
   restsLeft: number;
+  /** Lulls left to hold for (TUNING.match.lullsPerMatch). */
+  lullsLeft: number;
   stages: StageResult[];
   /** The shooter's levels and traits for this match (sim/form.ts). Older saves have none. */
   form?: Form;
@@ -93,7 +95,7 @@ export interface Forecast {
 
 /** Starts a match. `form` is the shooter's growth (levels and traits); leave it out for a shooter with none. */
 export function startMatch(typeId: MatchTypeId, rifle: Rifle, shooterId: string, seed: string, form: Form = NO_FORM): MatchState {
-  return { typeId, shooterId, seed, rifle, heat: 0, restsLeft: TUNING.match.restsPerMatch, stages: [], form };
+  return { typeId, shooterId, seed, rifle, heat: 0, restsLeft: TUNING.match.restsPerMatch, lullsLeft: TUNING.match.lullsPerMatch, stages: [], form };
 }
 
 export function matchType(state: MatchState): MatchType {
@@ -120,7 +122,7 @@ export function availableCalls(state: MatchState): CallId[] {
   const timed = spec ? stageRules(type, spec).scoring === 'time' : false;
   return [
     'steady',
-    ...type.calls.filter((c) => (c === 'rest' ? state.restsLeft > 0 : c === 'push' ? timed : c === 'lull' ? !timed : true)),
+    ...type.calls.filter((c) => (c === 'rest' ? state.restsLeft > 0 : c === 'push' ? timed : c === 'lull' ? !timed && state.lullsLeft > 0 : true)),
   ];
 }
 
@@ -252,6 +254,7 @@ export function playStage(state: MatchState, call: CallId): MatchState {
     ...state,
     heat: heatAfter,
     restsLeft: state.restsLeft - (usedCall === 'rest' ? 1 : 0),
+    lullsLeft: state.lullsLeft - (usedCall === 'lull' ? 1 : 0),
     stages: [...state.stages, result],
   };
 }

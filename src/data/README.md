@@ -22,3 +22,35 @@ part is named after a real maker or model.
 
 To add a part, copy one in `parts.ts`, give it a new `id`, and run the
 tests. A part only lists the stats it changes.
+
+## Balance notes (1.14)
+
+The 1.14 balance pass came from a bot playing whole three-season careers
+(`tests/playtest.test.ts`; run it with `PLAYTEST=1 npx vitest run
+tests/playtest.test.ts`). What it found, and what changed:
+
+- **An empty bank was the end.** Spend too much early (easy at the
+  opener) and you could never pay another entry fee. Now skipping a match
+  pays `SHOP.repairPay` ($150) from repair jobs at the counter, so a skip or
+  two always gets you back on the line. It's never as good as a medal.
+- **The workshop was out of reach.** Three good seasons only reached the
+  heat chamber, while the rivals grow a level for free every few matches,
+  so most parts (and three of the four newest) never came up. Upgrades now
+  cost $700, $1,200, $1,800, $2,400 and $3,600 (were $1,200 to $6,000), and
+  purses are about 15% bigger. A good career now reaches level 3 or 4 by
+  season 3 and starts buying the newest parts in seasons 2 and 3.
+- **Two calls always won.** Pushing the pace was faster every time, and
+  holding for a lull was always better at long range. Now there are two
+  lulls a match (`lullsPerMatch`), and a push shakes the hold more
+  (`pushWobble` 1.55), so it pays for a fast, steady shooter on big plates
+  and costs misses on small ones.
+- **Two stocks had no job.** The laminated target stock lost to the
+  cheaper benchrest stock everywhere; it's now as accurate (and $20
+  cheaper), so it's the pick for long range and all-round target work. The
+  biathlon stock was no better than the synthetic one at the biathlon; it's
+  now lighter, steadier and more weatherproof.
+
+How a season feels now (the bot, which is a decent player): season 1 is a
+learning year (a handful of medals, near the bottom of the points race),
+season 2 is in the hunt, and season 3 can win Builder of the Year.
+`tests/balance.test.ts` keeps these fixes from being undone by accident.

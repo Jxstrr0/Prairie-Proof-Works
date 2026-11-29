@@ -11,6 +11,7 @@
 import { BORES, LAYOUTS, PARTS, SLOTS, WORKSHOP, type Tier } from '../data';
 import { MATCH_TYPES, SHOOTERS } from '../data/matches';
 import { SEASON, TROPHIES } from '../data/season';
+import { TUNING } from '../data/tuning';
 import { SPONSORS } from '../data/sponsors';
 import { LEVELS, LEVEL_TYPES, TRAITS, type CounterId, type TraitId } from '../data/growth';
 import { NO_FORM, type Form, type Growth, type ShooterRecord } from '../sim/form';
@@ -108,6 +109,8 @@ function cleanResult(value: unknown): SeasonResult | null {
     fee: num(value.fee, 0),
     purse: num(value.purse, 0),
     sponsorPay: num(value.sponsorPay, 0),
+    // Repair-job pay for a skipped match (1.14 on); older saves have none.
+    ...(value.jobPay !== undefined ? { jobPay: num(value.jobPay, 0) } : {}),
     skipped: value.skipped === true,
     placings,
   };
@@ -201,6 +204,8 @@ function cleanLive(value: unknown, career: Career): SaveData['live'] {
       rifle: assembleRifle(build),
       heat: num(state.heat, 0),
       restsLeft: num(state.restsLeft, 0),
+      // Saves from before 1.14 have no lull count: give them the full two.
+      lullsLeft: num(state.lullsLeft, TUNING.match.lullsPerMatch),
       // Stages already shot are shown as they were; the sim only reads them back.
       stages: state.stages as MatchState['stages'],
       form: cleanForm(state.form),
