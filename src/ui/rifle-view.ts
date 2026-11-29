@@ -62,6 +62,27 @@ function closerButton(current: () => Build): HTMLButtonElement {
   return button;
 }
 
+/**
+ * The "X-ray" button on the turntable: the rifle as a glowing outline with
+ * its parts inside in colour, each one labelled and tappable
+ * (src/ui/xray-sheet.ts, src/three/xray.ts).
+ */
+function xrayButton(current: () => Build): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'button button--quiet stage-xray';
+  button.textContent = 'X-ray';
+  button.addEventListener('click', () => {
+    const build = current();
+    import('./xray-sheet')
+      .then((mod) => mod.openXray(build))
+      .catch(() => {
+        button.textContent = 'X-ray (no signal)';
+      });
+  });
+  return button;
+}
+
 export function mountRifleView(container: HTMLElement, first: Build, kind: ViewKind): RifleView {
   let build = first;
   let view3d: { show(build: Build): void } | null = null;
@@ -84,7 +105,7 @@ export function mountRifleView(container: HTMLElement, first: Build, kind: ViewK
         if (kind === 'turntable') host.tabIndex = 0;
         container.replaceChildren(host);
         view3d = 'mountTurntable' in mod ? mod.mountTurntable(host, build) : mod.mountRangeScene(host, build);
-        if (kind === 'turntable') container.append(closerButton(() => build));
+        if (kind === 'turntable') container.append(xrayButton(() => build), closerButton(() => build));
       })
       .catch(() => {
         // No 3D after all (an old phone, or the download failed): keep the drawing.

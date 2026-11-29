@@ -58,6 +58,24 @@
   --strap: #8a5a2b;
   --rest: #8d8a80;
 
+  /* The X-ray screen (Build tab). The same in both themes, like a light
+   * box: a plum night with a faint grid, the rifle's outline glowing
+   * through, and each kind of part inside in its own colour. The picked
+   * part always turns --hi; every part is named, so colour never works alone. */
+  --xray-bg: #140a19;
+  --xray-glow: #3a1d48;
+  --xray-grid: #ffffff12;
+  --xray-ghost-metal: #b9c6ff;  /* the outline of metal pieces */
+  --xray-ghost-wood: #ff9f80;   /* the outline of the stock */
+  --xray-barrel: #ff7c5f;       /* the bore and rifling */
+  --xray-action: #a9b8cf;       /* the bolt or breech block and its spring */
+  --xray-trigger: #5fa8ff;
+  --xray-bedding: #c9a0ff;
+  --xray-sights: #62d9c7;       /* lenses, inner tube, crosshairs */
+  --xray-muzzle: #ff9a3d;
+  --xray-support: #e8b98a;
+  --xray-ink: #fff3df;          /* label text */
+
   /* Trophies (the Standings tab's cabinet). */
   --trophy-gold: #c99a2e;
   --trophy-gold-shine: #f1d27a;
