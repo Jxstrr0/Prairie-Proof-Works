@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { loadCloth } from './people';
+import { loadScenery } from './scenery';
 import { loadSurfaces } from './surfaces';
 
 /** A loaded file's top-level pieces, by name (for example "stock-walnut"). */
@@ -56,6 +57,8 @@ export function loadKit(file: string): Promise<Kit | null> {
       .then((kit) => (file === RIFLE_PARTS ? loadSurfaces().then(() => kit) : kit))
       // The same for the people's fabric photos.
       .then((kit) => (file === PEOPLE ? loadCloth().then(() => kit) : kit))
+      // And the venues' timber, concrete, hessian, grass and snow photos.
+      .then((kit) => (file === RANGE || file === WINTER ? loadScenery().then(() => kit) : kit))
       .catch(() => null);
     loads.set(file, load);
   }

@@ -4,11 +4,15 @@
 // all under a big prairie sky.
 //
 // The range itself (shelter, bench, proof wall, frames, steel, berms,
-// flags, and the farmland beyond) is modelled in Blender
-// (tools/blender/range.py, loaded by kit.ts). Until it loads, or if it
-// can't, simple code-made boxes stand in. The sky (a colour gradient on a
-// dome), the clouds (squashed balls), the ground and the target cards
-// (drawn on a small canvas) are always made here in code.
+// flags, the clubhouse, and the farmland and shelterbelts beyond) is
+// modelled in Blender (tools/blender/range.py, loaded by kit.ts), with
+// photos of timber, concrete, hessian and grass laid on it (scenery.ts).
+// Until it loads, or if it can't, simple code-made boxes stand in. The sky
+// and clouds (sky.ts), the ground with its fields, the grass tufts and the
+// target cards (drawn on a small canvas) are always made in code.
+//
+// In the light theme it's a summer afternoon; in the dark theme, a summer
+// evening with the sun going down beyond the steel.
 //
 // The scene is still: it draws once, and again only when the rifle or the
 // screen size changes, so it costs nothing while you read. That also
@@ -18,10 +22,87 @@ import * as THREE from 'three';
 import type { Build } from '../sim/rifle';
 import { loadKit, RANGE, RIFLE_PARTS, type Kit } from './kit';
 import { buildRifleModel, disposeModel } from './rifle-model';
+import { dressScenery, grassTufts, groundMaterial, groundMesh, type Land } from './scenery';
+import { cloudLayer, skyDome, skyEnvironment, type SkyLook } from './sky';
 import { createStage, readPalette } from './stage';
 
-const SKY_TOP = '#5d86b8';
-const SKY_HORIZON = '#efe3c4';
+/** A summer afternoon (light theme) and a summer evening (dark theme): sky, haze, light. */
+interface RangeLook {
+  sky: SkyLook;
+  fog: string;
+  /** Fog starts and ends (m): the haze over the far fields. */
+  fogNear: number;
+  fogFar: number;
+  hemiSky: string;
+  hemiGround: string;
+  hemi: number;
+  sun: string;
+  sunPower: number;
+  /** How strongly shiny things reflect the sky. */
+  reflect: number;
+  exposure: number;
+}
+
+const LOOKS: Record<'day' | 'evening', RangeLook> = {
+  day: {
+    sky: {
+      top: '#3f6ca4',
+      middle: '#86a8cc',
+      horizon: '#e4e2d6',
+      sun: [-0.62, 0.62, 0.35],
+      glow: '#fff1d2',
+      cloudLight: '#ffffff',
+      cloudShade: '#aab6c8',
+    },
+    fog: '#d9dbd2',
+    fogNear: 40,
+    fogFar: 620,
+    hemiSky: '#dfe9f5',
+    hemiGround: '#8c7650',
+    hemi: 1.15,
+    sun: '#fff0d8',
+    sunPower: 2.3,
+    reflect: 0.6,
+    exposure: 0.95,
+  },
+  evening: {
+    sky: {
+      top: '#243063',
+      middle: '#7a6b98',
+      horizon: '#f3a76c',
+      // Low in the west, ahead and to the left: long shadows back towards the bench.
+      sun: [-0.62, 0.1, -0.78],
+      glow: '#ffb36b',
+      cloudLight: '#ffcf9e',
+      cloudShade: '#8a6f8f',
+    },
+    fog: '#c99a83',
+    fogNear: 35,
+    fogFar: 560,
+    hemiSky: '#bcaab4',
+    hemiGround: '#6e5440',
+    hemi: 1.25,
+    sun: '#ffb47a',
+    sunPower: 2.4,
+    reflect: 0.7,
+    exposure: 1.1,
+  },
+};
+
+function currentLook(): RangeLook {
+  return typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? LOOKS.evening : LOOKS.day;
+}
+
+/** The land around the range: the club's prairie and the fields beyond. */
+const LAND: Land = {
+  prairie: '#c2a86f',
+  fields: ['#d6c07f', '#cdb36e', '#e2c13f', '#958c52', '#9c7c57', '#bba35d', '#d9c58a'],
+  road: '#cdbf9f',
+};
+
+/** The grass tufts' own shades. */
+const GRASS = ['#a99258', '#bca76a', '#8f8a52', '#c8b276', '#9c8a55'];
+
 const GROUND = '#c8ad74';
 const LANE = '#d9c48e';
 const BERM = '#a68a62';
@@ -42,59 +123,6 @@ function addBox(parent: THREE.Object3D, size: [number, number, number], at: [num
   mesh.position.set(...at);
   parent.add(mesh);
   return mesh;
-}
-
-/** The sky: a dome shaded from pale haze at the horizon to blue overhead. */
-function sky(): THREE.Mesh {
-  const geo = new THREE.SphereGeometry(900, 32, 16);
-  const material = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    fog: false,
-    uniforms: {
-      top: { value: new THREE.Color(SKY_TOP) },
-      horizon: { value: new THREE.Color(SKY_HORIZON) },
-    },
-    vertexShader: `
-      varying float vHeight;
-      void main() {
-        vHeight = normalize(position).y;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader: `
-      uniform vec3 top;
-      uniform vec3 horizon;
-      varying float vHeight;
-      void main() {
-        float t = pow(clamp(vHeight, 0.0, 1.0), 0.35);
-        gl_FragColor = vec4(mix(horizon, top, t), 1.0);
-        #include <colorspace_fragment>
-      }`,
-  });
-  return new THREE.Mesh(geo, material);
-}
-
-/** A few flat-bottomed fair-weather clouds, always in the same places. */
-function clouds(): THREE.Group {
-  const g = new THREE.Group();
-  const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0xfff8ea, emissiveIntensity: 0.55, fog: false });
-  // [x, y, z, size]
-  const spots: [number, number, number, number][] = [
-    [-160, 90, -420, 30],
-    [40, 120, -520, 38],
-    [220, 80, -380, 26],
-    [-320, 110, -300, 34],
-    [330, 140, -560, 44],
-  ];
-  for (const [x, y, z, s] of spots) {
-    for (const [dx, dy, k] of [[0, 0, 1], [s * 0.9, -s * 0.15, 0.75], [-s * 0.85, -s * 0.2, 0.7], [s * 0.3, s * 0.35, 0.65]] as const) {
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(s * k, 14, 10), white);
-      puff.scale.y = 0.55;
-      puff.position.set(x + dx, y + dy, z);
-      g.add(puff);
-    }
-  }
-  return g;
 }
 
 /** A paper target card: black rings on manila, drawn on a small canvas. */
@@ -217,7 +245,9 @@ function blenderRange(kit: Kit): { group: THREE.Group; sandbag: THREE.Object3D |
         obj.material = card;
         cardUVs(obj);
       } else {
-        obj.material = material.clone();
+        const own = material.clone();
+        obj.material = own;
+        dressScenery(obj, own);
       }
       const near = new THREE.Box3().setFromObject(obj).distanceToPoint(new THREE.Vector3()) < SHADOW_REACH;
       // The roof would put the whole bench in shade, so it lets the sun through.
@@ -250,37 +280,47 @@ function cardUVs(mesh: THREE.Mesh): void {
 
 /**
  * Everything around the rifle: the sky, clouds, ground, the sun (with
- * shadows around the firing line) and the range itself. Code-made boxes
- * stand in until the Blender range loads; then it swaps in and `redraw`
- * is called. Match day (match-scene.ts) uses this too.
+ * shadows around the firing line), the grass and the range itself.
+ * Code-made boxes stand in until the Blender range loads; then it swaps in
+ * and `redraw` is called. Match day (match-scene.ts) uses this too. Given
+ * the renderer, the sky also becomes the reflections, with film-like
+ * contrast.
  */
-export function addRangeBackdrop(scene: THREE.Scene, redraw: () => void): void {
-  scene.fog = new THREE.Fog(new THREE.Color(SKY_HORIZON), 60, 700);
+export function addRangeBackdrop(scene: THREE.Scene, redraw: () => void, renderer?: THREE.WebGLRenderer): void {
+  const look = currentLook();
+  // Everything goes in one group, so a theme switch can swap the lot (relightRange).
+  const backdrop = new THREE.Group();
+  backdrop.name = 'backdrop';
+  backdrop.userData.look = look;
+  scene.add(backdrop);
+  scene.fog = new THREE.Fog(new THREE.Color(look.fog), look.fogNear, look.fogFar);
+  if (renderer) {
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = look.exposure;
+    scene.environment?.dispose();
+    scene.environment = skyEnvironment(renderer, look.sky, GROUND);
+    scene.environmentIntensity = look.reflect;
+  }
 
-  scene.add(new THREE.HemisphereLight(0xfff6e2, 0x7a6448, 1.9));
-  const sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
+  backdrop.add(new THREE.HemisphereLight(new THREE.Color(look.hemiSky), new THREE.Color(look.hemiGround), look.hemi));
+  const sun = new THREE.DirectionalLight(new THREE.Color(look.sun), look.sunPower);
   sun.name = 'sun';
-  sun.position.set(-30, 50, 20);
+  sun.position.set(...look.sky.sun).normalize().multiplyScalar(60);
   // Shadows only around the firing line, where you can see them.
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.left = -6;
-  sun.shadow.camera.right = 6;
-  sun.shadow.camera.top = 6;
-  sun.shadow.camera.bottom = -6;
-  sun.shadow.camera.near = 30;
-  sun.shadow.camera.far = 90;
-  sun.shadow.bias = -0.0005;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 20, far: 110 });
+  sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.02;
-  scene.add(sun);
+  sun.shadow.radius = 3;
+  backdrop.add(sun);
 
-  scene.add(sky());
-  scene.add(clouds());
+  backdrop.add(skyDome(look.sky));
+  backdrop.add(cloudLayer(look.sky));
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), mat(GROUND, 1));
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  scene.add(ground);
+  let ground = groundMesh(groundMaterial(LAND));
+  backdrop.add(ground);
+  backdrop.add(grassTufts(GRASS));
   // Code-made stand-ins, until the Blender range arrives.
   const standIn = new THREE.Group();
   standIn.name = 'range-stand-in';
@@ -295,15 +335,34 @@ export function addRangeBackdrop(scene: THREE.Scene, redraw: () => void): void {
   const plates = targets();
   plates.name = 'targets';
   standIn.add(plates);
-  scene.add(standIn);
+  backdrop.add(standIn);
 
   void loadKit(RANGE).then((rangeKit) => {
-    if (!rangeKit) return;
-    scene.remove(standIn);
+    if (!rangeKit || !backdrop.parent) return;
+    backdrop.remove(standIn);
     disposeModel(standIn);
-    scene.add(blenderRange(rangeKit).group);
+    // The grass photo came with the range: the ground gets it now.
+    backdrop.remove(ground);
+    disposeModel(ground);
+    ground = groundMesh(groundMaterial(LAND));
+    backdrop.add(ground);
+    backdrop.add(blenderRange(rangeKit).group);
     redraw();
   });
+}
+
+/**
+ * After a theme switch: if the range was set for the other theme, takes the
+ * old scenery out and puts it back in the new light (afternoon or evening).
+ * Returns true if it did.
+ */
+export function relightRange(scene: THREE.Scene, redraw: () => void, renderer: THREE.WebGLRenderer): boolean {
+  const old = scene.getObjectByName('backdrop');
+  if (!old || old.userData.look === currentLook()) return false;
+  scene.remove(old);
+  disposeModel(old);
+  addRangeBackdrop(scene, redraw, renderer);
+  return true;
 }
 
 export function mountRangeScene(container: HTMLElement, build: Build): RangeScene {
@@ -319,8 +378,15 @@ export function mountRangeScene(container: HTMLElement, build: Build): RangeScen
   let model: THREE.Group | null = null;
   let current = build;
   let kit: Kit | null = null;
+  const redraw = (): void => {
+    if (!stage.alive()) return;
+    sandbag = scene.getObjectByName('sandbag-front') ?? null;
+    show(current);
+  };
   const show = (b: Build): void => {
     current = b;
+    // A theme switch also brings the afternoon or the evening.
+    if (relightRange(scene, redraw, stage.renderer)) sandbag = scene.getObjectByName('sandbag-front') ?? null;
     if (model) {
       scene.remove(model);
       disposeModel(model);
@@ -338,11 +404,7 @@ export function mountRangeScene(container: HTMLElement, build: Build): RangeScen
     stage.render();
   };
 
-  addRangeBackdrop(scene, () => {
-    if (!stage.alive()) return;
-    sandbag = scene.getObjectByName('sandbag-front') ?? null;
-    show(current);
-  });
+  addRangeBackdrop(scene, redraw, stage.renderer);
   show(build);
 
   void loadKit(RIFLE_PARTS).then((rifleKit) => {

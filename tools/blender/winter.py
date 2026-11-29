@@ -25,7 +25,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import bmesh  # noqa: E402
 import bpy  # noqa: E402
-from common import bake, box, export, from_bm, lathe, material, part, reset, rod, srgb, triangles  # noqa: E402
+import common  # noqa: E402
+from common import bake, box, export, from_bm, lathe, material, part, reset, rod, srgb, top_uvs, triangles  # noqa: E402
 from mathutils import Matrix, Vector, noise  # noqa: E402
 
 rng = random.Random(122)
@@ -98,6 +99,7 @@ def drift(name, cx, cy, width, depth, height, top, seed, nx=28, ny=10, turn=Fals
     ob = from_bm(bm, name, 'snow')
     ob.data.shade_smooth()
     paint(ob, '#f7f9fb', '#c9d3df')
+    top_uvs(ob)
     return ob
 
 
@@ -126,7 +128,7 @@ def firing_line():
         pieces.append(box((x, -3.4, 0.6), (0.08, 0.08, 1.2), 'timber'))
     pieces.append(box((-11, -3.4, 1.15), (1.5, 0.1, 0.08), 'timber-light'))
     pieces.append(box((-11, -3.4, 0.3), (1.5, 0.3, 0.06), 'timber-light'))
-    return part('firing-line', pieces, smooth_angle=25)
+    return part('firing-line', pieces, smooth_angle=25, uvs=1.0)
 
 
 # ---------------------------------------------------------------- downrange
@@ -169,7 +171,7 @@ def backboard():
         pieces.append(box((-10 + k * 2.5, TARGET_Y + 2.4, 1.3), (0.16, 0.16, 2.6), 'timber'))
     for z in (0.5, 1.2, 1.9, 2.5):
         pieces.append(box((0, TARGET_Y + 2.32, z), (20.4, 0.06, 0.55), 'timber-light' if z in (0.5, 1.9) else 'timber'))
-    return part('backboard', pieces, smooth_angle=25)
+    return part('backboard', pieces, smooth_angle=25, uvs=1.0)
 
 
 def snow_fence(start, end, height=1.2):
@@ -210,7 +212,7 @@ def fences():
     # Staggered rows out in the field, catching the drifts off the open ground.
     for (x0, y0, x1, y1) in ((-46, 12, -32, 12), (-50, 34, -36, 34), (32, 72, 46, 72), (-58, 86, -44, 86)):
         pieces += snow_fence((x0, y0), (x1, y1), height=1.1)
-    return part('fences', pieces, smooth_angle=30)
+    return part('fences', pieces, smooth_angle=30, uvs=1.0)
 
 
 # ---------------------------------------------------------------- the ski trail
@@ -243,6 +245,7 @@ def ribbon(name, pts, width, z=0.02):
     attrs = ob.data.color_attributes
     attrs.active_color = attrs['Col']
     attrs.default_color_name = 'Col'
+    top_uvs(ob)
     return ob
 
 
@@ -257,7 +260,9 @@ def groomed():
         for v in vs:
             v[col] = shade
         bm.faces.new(vs)
-    return from_bm(bm, 'groomed', 'snow')
+    ob = from_bm(bm, 'groomed', 'snow')
+    top_uvs(ob)
+    return ob
 
 
 def curve(points, steps=10):
@@ -344,7 +349,7 @@ def buildings():
         pieces.append(rod((x, -9.0, 0), (x, -12.4, 1.6), 0.04, 'frame', 6))
         pieces.append(rod((x, -12.4, 0), (x, -12.4, 2.4), 0.04, 'frame', 6))
     pieces.append(rod((2.6, -12.4, 2.4), (10.4, -12.4, 2.4), 0.035, 'frame', 6))
-    return part('buildings', pieces, smooth_angle=25)
+    return part('buildings', pieces, smooth_angle=25, uvs=1.0)
 
 
 def lights():
@@ -410,13 +415,34 @@ def pennant(at, lean, length=1.0, height=0.5, shape='tri'):
 # ---------------------------------------------------------------- the woods and the snowfield
 
 def spruce(x, y, h):
-    """A spruce: a short trunk and four stacked cones, snow caught on the boughs."""
-    pieces = [rod((x, y, 0), (x, y, h * 0.3), h * 0.025, 'snow', 5)]
-    for k in range(4):
-        base = h * (0.12 + k * 0.2)
-        r = h * (0.3 - k * 0.06)
-        tall = h * (0.42 - k * 0.04)
-        pieces.append(lathe([(0, r), (tall, 0)], 'snow', 7, at=(x, y, base), axis=(0, 0, 1)))
+    """A spruce: a trunk and tiers of drooping boughs, ragged at the tips,
+    narrowing to a spire. Snow lies on the upper side of the boughs (the
+    colours are worked out per face in woods())."""
+    pieces = [rod((x, y, 0), (x, y, h * 0.35), h * 0.028, 'snow', 5)]
+    tiers = 6
+    segs = 12
+    turn = rng.random() * math.pi
+    for k in range(tiers):
+        t = k / tiers
+        base = h * (0.1 + t * 0.74)
+        r = h * 0.3 * (1 - t * 0.82)
+        rise = h * (0.24 - t * 0.08)
+        bm = bmesh.new()
+        tip = bm.verts.new((x, y, base + rise))
+        inner, outer = [], []
+        for i in range(segs):
+            a = turn + k * 0.7 + i * 2 * math.pi / segs
+            # Every other bough reaches further, so the outline is ragged.
+            reach = r * (1.0 if i % 2 == 0 else 0.78) * rng.uniform(0.92, 1.08)
+            inner.append(bm.verts.new((x + math.cos(a) * reach * 0.55, y + math.sin(a) * reach * 0.55, base + rise * 0.42)))
+            # The tips droop down below where the bough starts.
+            outer.append(bm.verts.new((x + math.cos(a) * reach, y + math.sin(a) * reach, base - rise * 0.08)))
+        for i in range(segs):
+            j = (i + 1) % segs
+            bm.faces.new((tip, inner[i], inner[j]))
+            bm.faces.new((inner[i], outer[i], outer[j], inner[j]))
+        bm.faces.new(list(reversed(outer)))
+        pieces.append(from_bm(bm, 'tier', 'snow'))
     return pieces
 
 
@@ -471,6 +497,7 @@ def snowfield():
 
 def build():
     reset()
+    common.SEG = 1.5
     mats()
     firing_line()
     targets()

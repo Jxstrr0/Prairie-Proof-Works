@@ -7,8 +7,8 @@ only the `.glb` files the scripts make do, in `public/assets/models/`.
 | Script | Makes | What's in it |
 | --- | --- | --- |
 | `rifle_parts.py` | `rifle-parts.glb` | Every stock, action (one per layout), barrel, muzzle device, sight, scope (and its rings) and support, as separate named pieces. The game puts them together (`src/three/rifle-model.ts`). |
-| `range.py` | `range.glb` | The firing-line shelter, bench, sandbags, proof wall, paper frames and cards, steel plates on stands, berms, the mown lane, wind flags, distance posts, and the farmland beyond. |
-| `winter.py` | `winter.glb` | The Snowfence Nordic Centre: shooting mats, five-circle target boards at 50 m (the piece `targets`), the snow backstop and backboard, slatted snow fences, the ski trail and penalty loop, timing hut, scoreboard, stand, floodlights, wind flags, spruce woods and drifts. |
+| `range.py` | `range.glb` | The firing-line shelter (doubled beams bolted through the posts, rafters, purlins and a corrugated roof with a gutter, the rules board), bench and stool, hessian sandbags, the board-formed proof wall, paper frames and cards, steel plates hung on chains from A-frame stands, berms, the mown lane, wind flags with guy wires, distance posts, the club's clubhouse and picnic table behind the line, and the farmland beyond (fence, bales, grain bins, a power line, and poplar shelterbelts, `shelterbelts` and `trunks`). |
+| `winter.py` | `winter.glb` | The Snowfence Nordic Centre: shooting mats, five-circle target boards at 50 m (the piece `targets`), the snow backstop and backboard, slatted snow fences, the ski trail and penalty loop, timing hut, scoreboard, stand, floodlights, wind flags, spruce woods (tiers of drooping boughs with snow on them) and drifts. |
 | `people.py` | `people.glb` | Match day's people: a body in each pose (your shooter at the bench, prone and standing, in a shooting vest; Marg in her orange vest with a clipboard, and her right arm on its own; the crowd standing, arms crossed, hands in pockets, holding a coffee, sitting and cheering), the head and face, six hair styles, three hats (ball cap, toque, sun hat), ear muffs and shooting glasses, plus camp chairs, a cooler, a shade canopy and a spotting scope. |
 | `common.py` | | Shared shape helpers: outlines pushed out into rounded solids, lathe-turned round parts (with grip ridges if asked), tubes, straps, bevelled boxes, boolean cuts and slicing a piece off a solid (grip caps). |
 
@@ -28,18 +28,21 @@ blender -b -P tools/blender/rifle_parts.py -- /tmp/rifle-raw.glb
 npx gltfpack -i /tmp/rifle-raw.glb -o public/assets/models/rifle-parts.glb -cc -kn -km
 
 blender -b -P tools/blender/range.py -- /tmp/range-raw.glb
-npx gltfpack -i /tmp/range-raw.glb -o public/assets/models/range.glb -cc -kn -km -vpf
+npx gltfpack -i /tmp/range-raw.glb -o public/assets/models/range.glb -cc -kn -km -vpf -kv -vtf
 
 blender -b -P tools/blender/winter.py -- /tmp/winter-raw.glb
-npx gltfpack -i /tmp/winter-raw.glb -o public/assets/models/winter.glb -cc -kn -km -vpf
+npx gltfpack -i /tmp/winter-raw.glb -o public/assets/models/winter.glb -cc -kn -km -vpf -kv -vtf
 
 blender -b -P tools/blender/people.py -- /tmp/people-raw.glb
 npx gltfpack -i /tmp/people-raw.glb -o public/assets/models/people.glb -cc -kn -km
 ```
 
 `-kn -km` keep the piece and material names (the game finds parts and
-swaps in theme colours by name). `-vpf` keeps the range's (and the winter venue's) positions
-exact, because it stretches hundreds of metres. Then run `npm run check`:
+swaps in theme colours by name). `-vpf` keeps the range's (and the
+winter venue's) positions exact, because they stretch hundreds of metres
+(squeezed, a bolt on the bench would move by most of its own size). `-kv -vtf` keep the venues' texture positions exactly
+as made (gltfpack would drop them, since the materials have no pictures
+in the file: the game lays its photos on by material name). Then run `npm run check`:
 the tests open the files and build every rifle from them.
 
 ## Rules the game relies on
@@ -80,6 +83,18 @@ the tests open the files and build every rifle from them.
   previews. The range keeps its Blender colours, except `card`, which the
   game paints with target rings. The winter venue keeps its own too; only
   `lamp` changes, glowing in the dark theme's evening race.
+- **The venues' photos follow the material names.** `timber`,
+  `timber-light`, `pole`, `bark`, `paint` and `lath` get the weathered
+  timber photo, `concrete` the concrete, `sandbag` the hessian, `earth`
+  the grass and `snow` the snow (`SCENERY` in `src/three/scenery.ts`).
+  Their texture positions are made here at one unit a metre: `part(...,
+  uvs=1.0)` presses a photo on each piece from the side it faces most,
+  with the grain along its longest side (`box_uvs` in `common.py`), and
+  the ground pieces are seen from above (`top_uvs`).
+- **Shelterbelt trees are lit as one soft mass.** Their crowns are
+  clusters of small balls, but each point's normal leans out from the
+  middle of the crown, so they shade like a leafy tree, not a bunch of
+  grapes.
 - **Painted pieces stay apart.** Snow banks, trails and trees are
   coloured per point. A piece that mixes painted and plain shapes turns
   the plain ones black, so painted shapes get pieces of their own.
@@ -95,7 +110,8 @@ the tests open the files and build every rifle from them.
   scenery (`common.SEG = 2` and finer outlines, set in `build()`), since
   "Look closer" shows it full screen: the whole kit is about 200,000
   triangles and 820 KB with the 1.12 parts, and one rifle shows about 25,000 to 35,000. The
-  range is about 17,000 and the winter venue about 20,000. The crowd's
+  range is about 77,000 (about 650 KB) since the 1.15 detail pass, a quarter
+  of it the far shelterbelts, and the winter venue about 39,000 (about 370 KB). The crowd's
   bodies are about 3,000 triangles each, your shooter and Marg about
   8,000 (they're closer to the camera), and a head about 1,200. The
   scripts print the counts.

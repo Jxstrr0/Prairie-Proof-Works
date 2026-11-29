@@ -159,6 +159,27 @@ def box(centre, size, mat, bevel=0.0, segs=2, name='box', tilt=0.0):
     return from_bm(bm, name, mat)
 
 
+def beam(a, b, w, h, mat, bevel=0.0, segs=2, name='beam'):
+    """A square-cut timber from point a to point b, w wide and h deep, with its
+    deep side kept as upright as it can be (rafters, braces, stringers)."""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    length = d.length
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=Vector((length, w, h)), verts=bm.verts)
+    if bevel > 0:
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=min(bevel, min(w, h) * 0.49), segments=segs, profile=0.5, affect='EDGES', clamp_overlap=True)
+    x = d.normalized()
+    up = Vector((0, 0, 1)) if abs(x.z) < 0.95 else Vector((0, 1, 0))
+    y = up.cross(x).normalized()
+    z = x.cross(y)
+    m = Matrix((x, y, z)).transposed().to_4x4()
+    m.translation = (a + b) / 2
+    bmesh.ops.transform(bm, matrix=m, verts=bm.verts)
+    return from_bm(bm, name, mat)
+
+
 def sphere(centre, r, mat, scale=(1, 1, 1), segs=16, rings=10):
     bm = bmesh.new()
     bmesh.ops.create_uvsphere(bm, u_segments=segs_of(segs), v_segments=segs_of(rings), radius=r)
@@ -306,13 +327,17 @@ def slice_off(body, keep_box, mat):
     return piece
 
 
-def part(name, objs, smooth_angle=35, weighted=False):
-    """Joins pieces into one named object, shaded smooth with sharp edges kept."""
+def part(name, objs, smooth_angle=35, weighted=False, uvs=None):
+    """Joins pieces into one named object, shaded smooth with sharp edges kept.
+    uvs=tile gives every piece texture positions first (box_uvs), so the game
+    can lay a photo on it (the range's timber, concrete and sandbags)."""
     objs = [o for o in objs if o is not None]
     for o in objs:
         if o.matrix_world != Matrix.Identity(4):
             o.data.transform(o.matrix_world)
             o.matrix_world = Matrix.Identity(4)
+        if uvs is not None and not o.data.uv_layers:
+            box_uvs(o, uvs)
     with bpy.context.temp_override(active_object=objs[0], selected_editable_objects=objs, selected_objects=objs, object=objs[0]):
         bpy.ops.object.join()
     ob = objs[0]
@@ -339,6 +364,48 @@ def part(name, objs, smooth_angle=35, weighted=False):
 
 def triangles(ob):
     return sum(len(p.vertices) - 2 for p in ob.data.polygons)
+
+
+def box_uvs(ob, tile=1.0, seed=None):
+    """Texture positions for a piece, as if a photo `tile` metres square were
+    pressed onto each face from the side it faces most. The photo's up-down
+    runs along the piece's longest side, so wood grain follows a post, a
+    plank or a beam. Each piece starts at its own spot in the photo, so
+    planks side by side don't repeat each other."""
+    me = ob.data
+    if not me.uv_layers:
+        me.uv_layers.new(name='UVMap')
+    uv = me.uv_layers.active.data
+    xs = [v.co for v in me.vertices]
+    if not xs:
+        return
+    lo = Vector((min(c.x for c in xs), min(c.y for c in xs), min(c.z for c in xs)))
+    hi = Vector((max(c.x for c in xs), max(c.y for c in xs), max(c.z for c in xs)))
+    size = hi - lo
+    grain = max(range(3), key=lambda k: size[k])
+    h = hash((round(lo.x, 2), round(lo.y, 2), round(lo.z, 2))) if seed is None else seed
+    du, dv = (h % 997) / 997, (h // 997 % 991) / 991
+    for poly in me.polygons:
+        n = poly.normal
+        face = max(range(3), key=lambda k: abs(n[k]))
+        if face == grain:
+            a, b = [k for k in range(3) if k != face]
+        else:
+            a, b = [k for k in range(3) if k not in (face, grain)][0], grain
+        for li in poly.loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            uv[li].uv = (co[a] / tile + du, co[b] / tile + dv)
+
+
+def top_uvs(ob, tile=1.0):
+    """Texture positions seen from above (ground, berms, the lane)."""
+    me = ob.data
+    if not me.uv_layers:
+        me.uv_layers.new(name='UVMap')
+    uv = me.uv_layers.active.data
+    for loop in me.loops:
+        co = me.vertices[loop.vertex_index].co
+        uv[loop.index].uv = (co.x / tile, co.y / tile)
 
 
 def side_uvs(ob, scale=1.0):
