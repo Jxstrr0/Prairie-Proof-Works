@@ -76,7 +76,8 @@ describe('shooter growth', () => {
 
     let lr = startMatch('long-range', assembleRifle(starterBuild('bolt-medium', 'mid')), 'ray', 'g2');
     while (!isFinished(lr)) lr = playStage(lr, 'lull');
-    expect(outingFrom(lr, 1, null).counts.lulls).toBe(lr.stages.length);
+    // Only two lulls a match: the third stage is shot steady.
+    expect(outingFrom(lr, 1, null).counts.lulls).toBe(Math.min(lr.stages.length, TUNING.match.lullsPerMatch));
   });
 
   it('growCareer records the match for whoever shot it', () => {

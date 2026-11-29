@@ -20,7 +20,7 @@
 
 import { buzz, play } from '../audio/sound';
 import { SECOND_SHOOTER, SHOOTERS, getMatchType } from '../data/matches';
-import { MONTHS, SEASON, TROPHIES, type SeasonMatch } from '../data/season';
+import { MONTHS, SEASON, SHOP, TROPHIES, type SeasonMatch } from '../data/season';
 import { getSponsor } from '../data/sponsors';
 import {
   hireShooter,
@@ -116,7 +116,7 @@ function seasonList(career: Career): string {
     const result = career.results.find((r) => r.matchId === m.id);
     const status = result
       ? result.skipped
-        ? result.display || 'Skipped'
+        ? `${result.display || 'Skipped'}${result.jobPay ? `, repair jobs ${dollars(result.jobPay)}` : ''}`
         : `${placeOf(result.placings)}${result.medal ? `, ${MEDAL_WORD[result.medal].toLowerCase()}` : ''}${result.purse ? `, ${dollars(result.purse)}` : ''}`
       : i === career.next
         ? 'Next'
@@ -264,7 +264,8 @@ function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
       ${inviteHtml(career, m)}
       ${
         watching
-          ? `<p class="button-row"><button type="button" class="button" id="c-skip">Watch from the stand</button></p>
+          ? `<p class="pencil small">The shop takes repair jobs at the counter while you watch: ${dollars(SHOP.repairPay)}.</p>
+             <p class="button-row"><button type="button" class="button" id="c-skip">Watch from the stand</button></p>
     </section>
     ${yourShootersHtml(career)}
     ${seasonList(career)}`
@@ -289,8 +290,9 @@ function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
       }
       <p class="button-row">
         <button type="button" class="button" id="c-enter" ${problems.length ? 'disabled' : ''}>Enter (${dollars(m.fee)})</button>
-        <button type="button" class="button button--quiet" id="c-skip">Skip this match</button>
+        <button type="button" class="button button--quiet" id="c-skip">Skip it (repair jobs, +${dollars(SHOP.repairPay)})</button>
       </p>
+      <p class="pencil small">Skipping scores no points, but the shop takes repair jobs at the counter instead, so the bank never runs dry for good.</p>
     </section>
     ${secondShooterHtml(career)}
     ${yourShootersHtml(career)}
@@ -405,6 +407,7 @@ function showReview(holder: HTMLElement, career: Career): void {
   const won = career.results.reduce((a, r) => a + r.purse, 0);
   const sponsored = career.results.reduce((a, r) => a + r.sponsorPay, 0);
   const fees = career.results.reduce((a, r) => a + r.fee, 0);
+  const jobs = career.results.reduce((a, r) => a + (r.jobPay ?? 0), 0);
   const winner = seasonStandings(career)[0];
   const winnerLine = winner
     ? winner.builderId === PLAYER_ID
@@ -422,6 +425,7 @@ function showReview(holder: HTMLElement, career: Career): void {
       <dl class="facts">
         <div><dt>Purses won</dt><dd class="mono">${dollars(won)}</dd></div>
         ${sponsored ? `<div><dt>Sponsor paid</dt><dd class="mono">${dollars(sponsored)}</dd></div>` : ''}
+        ${jobs ? `<div><dt>Repair jobs</dt><dd class="mono">${dollars(jobs)}</dd></div>` : ''}
         <div><dt>Entry fees</dt><dd class="mono">${dollars(fees)}</dd></div>
         <div><dt>Bank</dt><dd class="mono">${dollars(career.money)}</dd></div>
       </dl>

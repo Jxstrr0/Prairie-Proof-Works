@@ -125,7 +125,7 @@ export function showStage(holder: HTMLElement, state: MatchState, hooks: MatchHo
         ${calls
           .map((id, i) => {
             const info = CALLS.find((c) => c.id === id);
-            const left = id === 'rest' ? ` (${state.restsLeft} left)` : '';
+            const left = id === 'rest' ? ` (${state.restsLeft} left)` : id === 'lull' ? ` (${state.lullsLeft} left)` : '';
             return `<label class="call"><input type="radio" name="m-call" value="${id}" ${i === 0 ? 'checked' : ''}><span><strong>${info?.name ?? id}${left}</strong><br><span class="pencil small">${info?.blurb ?? ''}</span></span></label>`;
           })
           .join('')}

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SPONSORS, getSponsor } from '../src/data/sponsors';
+import { SHOP } from '../src/data/season';
 import { cleanCareer } from '../src/save/codes';
 import {
   finishMatch,
@@ -50,7 +51,8 @@ describe('sponsors', () => {
 
     const beforeSkip = c.money;
     c = skipMatch(c);
-    expect(c.money).toBe(beforeSkip);
+    // Only the repair jobs pay for a skip: nothing from the sponsor.
+    expect(c.money).toBe(beforeSkip + SHOP.repairPay);
     expect(c.results[1]?.sponsorPay).toBe(0);
 
     c = payEntry(c) as Career;

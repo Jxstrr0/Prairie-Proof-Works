@@ -137,12 +137,18 @@ export const TUNING = {
     /** Seconds between stages, when the barrel cools a little. */
     resetS: 90,
     restsPerMatch: 2,
+    /** The wind only drops so often: this many lulls a match, so save them for the windy stages. */
+    lullsPerMatch: 2,
     /** Holding for a lull leaves this share of the wind, and the shots come this much closer together. */
     lullWind: 0.35,
     lullPace: 0.25,
-    /** Pushing the pace: splits shrink to this share, wobble grows by this much. */
+    /**
+     * Pushing the pace: splits shrink to this share, wobble grows by this much.
+     * Balanced so pushing pays for a fast, steady shooter on big plates and
+     * costs misses on small ones (it used to win every time, 1.14).
+     */
     pushSplit: 0.75,
-    pushWobble: 1.4,
+    pushWobble: 1.55,
     /** Split time multipliers: slow to fast cycling, poor to good handling. */
     cycleSplit: [1.3, 0.75],
     handlingSplit: [1.15, 0.9],

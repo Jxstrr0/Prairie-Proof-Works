@@ -86,8 +86,8 @@ export const LESSONS: readonly Lesson[] = [
     id: 'calls',
     title: 'Making the calls',
     paragraphs: [
-      'Before each stage you see the wind. Steady on is the safe call. Waiting for a lull cuts the wind but rushes the shots, so the barrel heats faster. Resting the barrel cools it, but you only get a couple of rests a match.',
-      'On timed stages you can push the pace: quicker shots, shakier hold. Each shooter is best at one kind of match, so hire the one who suits the season ahead. Later you can hire a second shooter and send the right one to each match.',
+      'Before each stage you see the wind. Steady on is the safe call. Waiting for a lull cuts the wind but rushes the shots, so the barrel heats faster, and the wind only drops twice a match: save your lulls for the windy stages. Resting the barrel cools it, but you only get a couple of rests a match.',
+      'On timed stages you can push the pace: quicker shots, shakier hold. It pays for a fast, steady shooter on big plates, and costs misses on small ones. Each shooter is best at one kind of match, so hire the one who suits the season ahead. Later you can hire a second shooter and send the right one to each match.',
     ],
   },
   {
@@ -103,7 +103,7 @@ export const LESSONS: readonly Lesson[] = [
     title: 'Money and shop time',
     paragraphs: [
       'Between matches you get a few shop days, about one per week of the gap. Every range test uses some of it, and time you don’t use is gone on match day.',
-      'Money comes from purses (gold pays the full purse, silver and bronze a share) and from your sponsor, signed on the Shop screen. It goes on parts, range fees, entry fees and workshop upgrades. Skipping a match is free, but scores no points.',
+      'Money comes from purses (gold pays the full purse, silver and bronze a share) and from your sponsor, signed on the Shop screen. It goes on parts, range fees, entry fees and workshop upgrades. Skipping a match is free and scores no points, but the shop takes repair jobs at the counter instead, so an empty bank is never the end.',
     ],
   },
   {
@@ -129,13 +129,13 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   { term: 'Championship', meaning: 'The Hoarfrost Championship, in February at the Snowfence Nordic Centre, closes the season. Only the top three shops in the points race are invited. Five stages, one of each kind, all in the cold. No points, just trophies: the Hoarfrost Cup for the winner, a Finalist’s Plate for the rest of the podium, and the Cold Barrel Award for a clean ski-and-shoot stage.' },
   { term: 'Cease fire', meaning: 'The range officer’s call to stop shooting. Everyone unloads and steps back.' },
   { term: 'Cooling', meaning: 'How quickly the barrel sheds heat between shots.' },
-  { term: 'Entry fee', meaning: 'What it costs to enter a match. Skipping is free.' },
+  { term: 'Entry fee', meaning: 'What it costs to enter a match. Skipping is free, and repair jobs pay a little instead.' },
   { term: 'Group', meaning: 'The spread of a string of shots on paper, measured between the two holes furthest apart.' },
   { term: 'Handling', meaning: 'How easy the rifle is to hold and shoot quickly. Matters most standing and on timed stages.' },
   { term: 'Heat string', meaning: 'Shot after shot until the zero walks or the action jams.' },
   { term: 'House proof stamp', meaning: 'Earned by holding a proof load of ×1.25 or more. Every match asks for it.' },
   { term: 'Jam', meaning: 'The action stops working when it gets too hot. Clear it and let it cool.' },
-  { term: 'Lull', meaning: 'A drop in the wind. Waiting for one means less wind but quicker, hotter shooting.' },
+  { term: 'Lull', meaning: 'A drop in the wind. Waiting for one means less wind but quicker, hotter shooting. Two a match.' },
   { term: 'Proof load', meaning: 'A deliberately strong shot fired remotely from behind the wall, to test the rifle holds. Shown as ×1.00 to ×1.60.' },
   { term: 'Purse', meaning: 'Prize money. Gold takes the full purse; silver and bronze take a share.' },
   { term: 'Range officer', meaning: 'Runs the line and makes the safety calls. At the proof bench, that’s Marg Halvorsen.' },

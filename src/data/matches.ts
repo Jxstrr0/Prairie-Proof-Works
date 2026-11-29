@@ -79,7 +79,7 @@ export interface CallInfo {
 
 export const CALLS: readonly CallInfo[] = [
   { id: 'steady', name: 'Steady on', blurb: 'Shoot the stage as it comes.' },
-  { id: 'lull', name: 'Hold for a lull', blurb: 'Wait for the wind to drop, then shoot quickly while it lasts. Much less wind, but the barrel heats faster.' },
+  { id: 'lull', name: 'Hold for a lull', blurb: 'Wait for the wind to drop, then shoot quickly while it lasts. Much less wind, but the barrel heats faster. Two lulls a match.' },
   { id: 'rest', name: 'Rest the barrel', blurb: 'Start the stage stone cold. Two rests a match.' },
   { id: 'push', name: 'Push the pace', blurb: 'Faster splits, but more heat and a shakier hold.' },
 ];
