@@ -99,6 +99,7 @@ export function mountHeatString(root: HTMLElement, ctx: RangeContext): void {
           : result.stop === 'walked'
             ? 'Cease fire! Off the bull. Let it cool.'
             : 'Cease fire! String complete.';
+      ctx.record('heat', report.grade);
       ctx.log(`Heat string · held ${result.held} · grade ${report.grade} · ${result.pace.name} · ${rifle.layout.name}`);
       showReport(reportCard, report, `Last shot fired at heat ${Math.round(shots[shots.length - 1]?.heat ?? 0)}; walk point ${Math.round(result.string.profile.walkStart)}, jam point ${Math.round(result.string.profile.jamAt)}.`, ctx);
       firing = false;
