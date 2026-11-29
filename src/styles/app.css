@@ -1368,6 +1368,179 @@ a.button {
   font-size: 0.9rem;
 }
 
+/* "X-ray" sits in the turntable's other bottom corner. */
+.stage-xray {
+  position: absolute;
+  left: 0.4rem;
+  bottom: 0.4rem;
+  min-height: 44px;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.9rem;
+  background: var(--paper-raised);
+}
+
+/* The X-ray: the picture on top, the part chips and the card under it. */
+.sheet--xray .xray-stage {
+  position: relative;
+  background: var(--xray-bg);
+}
+
+/* The labels and their lines, laid over the picture. */
+.xray-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.xray-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.xray-lines line {
+  stroke: var(--xray-ink);
+  stroke-opacity: 0.55;
+  stroke-width: 1;
+}
+
+.xray-lines circle {
+  fill: var(--xray-bg);
+  stroke: var(--xray-ink);
+  stroke-width: 1.5;
+}
+
+.xray-lines .on {
+  stroke: var(--hi);
+  stroke-opacity: 1;
+  stroke-width: 1.5;
+}
+
+.xray-lines circle.on {
+  fill: var(--hi);
+}
+
+/* A label: a little plum score tab with a coral edge. The tap area is a
+ * full 44 px tall, though the tab you see is slimmer. */
+.xray-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--xray-ink);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  /* The tab shape is drawn behind the text (::before), inside this button. */
+  isolation: isolate;
+  padding-inline: 0.55rem 0.45rem;
+}
+
+.xray-tag::before {
+  content: '';
+  position: absolute;
+  inset: 9px 0;
+  z-index: -1;
+  background: var(--bar);
+  border: 1px solid #fff3df40;
+  border-left: 3px solid var(--coral);
+  border-radius: 4px;
+}
+
+.xray-tag--on {
+  color: var(--on-hi);
+}
+
+.xray-tag--on::before {
+  background: var(--hi);
+  border-color: var(--hi);
+  border-left-color: var(--coral);
+}
+
+.xray-tag:focus-visible {
+  outline: 3px solid var(--hi);
+  outline-offset: -6px;
+}
+
+/* The part chips: one row that scrolls sideways on a narrow phone. */
+.xray-chips {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding: 0.1rem 0.1rem 0.3rem;
+  scrollbar-width: thin;
+}
+
+.xray-chip {
+  flex: none;
+  min-height: 44px;
+  padding: 0.3rem 0.8rem;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.xray-chip[aria-pressed='true'] {
+  background: var(--hi);
+  border-color: var(--on-hi);
+  color: var(--on-hi);
+}
+
+.xray-chip:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* What's fitted in the picked slot. A fixed height, so the picture doesn't jump. */
+.xray-card {
+  flex: none;
+  height: 9.5rem;
+  overflow-y: auto;
+  padding: 0.5rem 0.75rem;
+  border-top: 4px solid var(--card-top);
+  border-radius: 8px;
+  background: var(--paper-raised);
+}
+
+.xray-card p,
+.xray-card h3 {
+  margin: 0 0 0.3rem;
+}
+
+.xray-card__slot {
+  color: var(--coral);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.xray-card__name {
+  font-size: 1.1rem;
+}
+
+.xray-card__stats .paster {
+  border-radius: 6px;
+}
+
+.xray-card__hint {
+  color: var(--pencil);
+}
+
 /* The venue picture on the Calendar's next-match card. */
 .venue-view {
   margin: 0.75rem 0;
