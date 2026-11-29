@@ -15,7 +15,7 @@
 
 import * as THREE from 'three';
 import type { Build } from '../sim/rifle';
-import { loadKit, RIFLE_PARTS, type Kit } from './kit';
+import { loadKit, PEOPLE, RIFLE_PARTS, type Kit } from './kit';
 import { createMatchProps, STATION, type RangeCall, type ShotView, type StageView } from './match-props';
 import { addRangeBackdrop, restHeight } from './range-scene';
 import { buildRifleModel } from './rifle-model';
@@ -56,25 +56,32 @@ function hideRangePieces(scene: THREE.Scene): void {
 interface CameraPose {
   at: THREE.Vector3;
   look: THREE.Vector3;
+  /** How big the scope picture is from here. */
+  scope: number;
 }
 
 /** Off to the left of your shooter, looking across at them, Marg and the crowd. */
 function crowdPose(view: StageView): CameraPose {
   const [x] = STATION[view.posture];
-  return { at: new THREE.Vector3(x - 5.1, 2, -0.5), look: new THREE.Vector3(x + 3.4, 1, 2) };
+  return { at: new THREE.Vector3(x - 5.1, 2, -0.5), look: new THREE.Vector3(x + 3.4, 1, 2), scope: SCOPE_SHARE.crowd };
 }
 
 /** Just behind your shooter, over their right shoulder, looking downrange. */
 function linePose(view: StageView): CameraPose {
   const [x] = STATION[view.posture];
-  if (view.posture === 'bench') return { at: new THREE.Vector3(x + 1.6, 2.1, 3.2), look: new THREE.Vector3(x - 0.4, 0.9, -12) };
+  const scope = SCOPE_SHARE.line;
+  if (view.posture === 'bench') return { at: new THREE.Vector3(x + 1.6, 2.1, 3.2), look: new THREE.Vector3(x - 0.4, 0.9, -12), scope };
   // Lower for a shooter lying on the mat.
-  if (view.posture === 'prone') return { at: new THREE.Vector3(x - 0.7, 2.4, 4), look: new THREE.Vector3(x + 0.1, -0.4, -8) };
-  return { at: new THREE.Vector3(x + 1.7, 2.1, 3.2), look: new THREE.Vector3(x - 0.3, 0.9, -12) };
+  if (view.posture === 'prone') return { at: new THREE.Vector3(x + 1.2, 1.9, 3.7), look: new THREE.Vector3(x - 0.2, -0.1, -7), scope };
+  return { at: new THREE.Vector3(x + 1.7, 2.1, 3.2), look: new THREE.Vector3(x - 0.3, 0.9, -12), scope };
 }
 
-/** The spotting scope's picture: this share of the view's width, 4:3, tucked in the top right. */
-const SCOPE_SHARE = 0.46;
+/**
+ * The spotting scope's picture: this share of the view's width, 4:3,
+ * tucked in the top right. Smaller while the camera looks across at the
+ * crowd, so it doesn't hide them; bigger while the stage is shot.
+ */
+const SCOPE_SHARE = { crowd: 0.3, line: 0.46 };
 const SCOPE_ASPECT = 4 / 3;
 
 /** Another venue's scenery (the Snowfence Nordic Centre). Without one, it's the range. */
@@ -84,7 +91,7 @@ export interface Venue {
   winter: boolean;
 }
 
-export function mountMatchScene(container: HTMLElement, build: Build, first: StageView, venue?: Venue): MatchScene {
+export function mountMatchScene(container: HTMLElement, build: Build, first: StageView, venue?: Venue, shooter?: string): MatchScene {
   const backdrop = venue?.backdrop ?? addRangeBackdrop;
   const stage = createStage(container, { aspect: 16 / 10, fov: 44, alpha: false, shadows: true });
   const { scene, camera, renderer } = stage;
@@ -98,7 +105,7 @@ export function mountMatchScene(container: HTMLElement, build: Build, first: Sta
   label.append(tag);
   container.append(label);
 
-  const props = createMatchProps(first, { winter: venue?.winter ?? false });
+  const props = createMatchProps(first, { winter: venue?.winter ?? false, shooter });
   scene.add(props.root);
 
   // Two places for the camera: off to the side, looking across the line
@@ -106,17 +113,18 @@ export function mountMatchScene(container: HTMLElement, build: Build, first: Sta
   // call, and for the cheer); and just behind your shooter, looking
   // downrange past the flags (while the stage is shot). It glides between
   // them, or with "reduce motion" on, stays behind the shooter.
-  const pose = { at: new THREE.Vector3(), look: new THREE.Vector3() };
+  const pose = { at: new THREE.Vector3(), look: new THREE.Vector3(), scope: SCOPE_SHARE.line };
   const aim = (p: CameraPose): void => {
     pose.at.copy(p.at);
     pose.look.copy(p.look);
+    pose.scope = p.scope;
     camera.position.copy(p.at);
     camera.lookAt(p.look);
   };
   let glide: { from: CameraPose; to: CameraPose; t: number; duration: number } | null = null;
   const glideTo = (to: CameraPose, duration: number): void => {
     if (reducedMotion()) return;
-    glide = { from: { at: pose.at.clone(), look: pose.look.clone() }, to, t: 0, duration };
+    glide = { from: { at: pose.at.clone(), look: pose.look.clone(), scope: pose.scope }, to, t: 0, duration };
   };
   const stepGlide = (dt: number): boolean => {
     if (!glide) return false;
@@ -126,6 +134,7 @@ export function mountMatchScene(container: HTMLElement, build: Build, first: Sta
     camera.position.lerpVectors(glide.from.at, glide.to.at, k);
     pose.look.lerpVectors(glide.from.look, glide.to.look, k);
     pose.at.copy(camera.position);
+    pose.scope = glide.from.scope + (glide.to.scope - glide.from.scope) * k;
     camera.lookAt(pose.look);
     if (glide.t >= 1) glide = null;
     return true;
@@ -156,7 +165,7 @@ export function mountMatchScene(container: HTMLElement, build: Build, first: Sta
     renderer.render(scene, camera);
     // The scope: a second, zoomed camera in the corner. Shadows are already worked out.
     const margin = Math.round(size.x * 0.025);
-    const w = Math.round(size.x * SCOPE_SHARE);
+    const w = Math.round(size.x * pose.scope);
     const h = Math.round(w / SCOPE_ASPECT);
     const x = size.x - w - margin;
     const y = size.y - h - margin;
@@ -199,6 +208,12 @@ export function mountMatchScene(container: HTMLElement, build: Build, first: Sta
     if (!k || !stage.alive()) return;
     kit = k;
     placeRifle();
+    stage.render();
+  });
+  // The people modelled in Blender take over from the stand-ins when they arrive.
+  void loadKit(PEOPLE).then((k) => {
+    if (!k || !stage.alive()) return;
+    props.setPeople(k);
     stage.render();
   });
 

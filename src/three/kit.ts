@@ -1,5 +1,5 @@
 // Loads the models made in Blender (tools/blender/): the rifle parts kit,
-// the range and the winter venue. Each is one .glb file in public/assets/models/, squeezed
+// the range, the winter venue and match day's people. Each is one .glb file in public/assets/models/, squeezed
 // small with meshopt compression. They load once and are shared by every
 // 3D view after that.
 //
@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { loadCloth } from './people';
 import { loadSurfaces } from './surfaces';
 
 /** A loaded file's top-level pieces, by name (for example "stock-walnut"). */
@@ -17,6 +18,7 @@ export type Kit = Map<string, THREE.Object3D>;
 export const RIFLE_PARTS = 'rifle-parts.glb';
 export const RANGE = 'range.glb';
 export const WINTER = 'winter.glb';
+export const PEOPLE = 'people.glb';
 
 /** Reads a .glb file that's already in memory. */
 export function parseKit(data: ArrayBuffer): Promise<Kit> {
@@ -52,6 +54,8 @@ export function loadKit(file: string): Promise<Kit | null> {
       .then(parseKit)
       // The rifle's wood photos come with its parts, so a rifle is drawn once, finished.
       .then((kit) => (file === RIFLE_PARTS ? loadSurfaces().then(() => kit) : kit))
+      // The same for the people's fabric photos.
+      .then((kit) => (file === PEOPLE ? loadCloth().then(() => kit) : kit))
       .catch(() => null);
     loads.set(file, load);
   }

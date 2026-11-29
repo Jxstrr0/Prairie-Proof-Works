@@ -1,6 +1,6 @@
 # The Blender models
 
-The rifle parts, the range and the winter venue are modelled by the Python scripts in this
+The rifle parts, the range, the winter venue and match day's people are modelled by the Python scripts in this
 folder, run in Blender with no window. Nothing here ships in the game:
 only the `.glb` files the scripts make do, in `public/assets/models/`.
 
@@ -9,6 +9,7 @@ only the `.glb` files the scripts make do, in `public/assets/models/`.
 | `rifle_parts.py` | `rifle-parts.glb` | Every stock, action (one per layout), barrel, muzzle device, sight, scope (and its rings) and support, as separate named pieces. The game puts them together (`src/three/rifle-model.ts`). |
 | `range.py` | `range.glb` | The firing-line shelter, bench, sandbags, proof wall, paper frames and cards, steel plates on stands, berms, the mown lane, wind flags, distance posts, and the farmland beyond. |
 | `winter.py` | `winter.glb` | The Snowfence Nordic Centre: shooting mats, five-circle target boards at 50 m (the piece `targets`), the snow backstop and backboard, slatted snow fences, the ski trail and penalty loop, timing hut, scoreboard, stand, floodlights, wind flags, spruce woods and drifts. |
+| `people.py` | `people.glb` | Match day's people: a body in each pose (your shooter at the bench, prone and standing, in a shooting vest; Marg in her orange vest with a clipboard, and her right arm on its own; the crowd standing, arms crossed, hands in pockets, holding a coffee, sitting and cheering), the head and face, six hair styles, three hats (ball cap, toque, sun hat), ear muffs and shooting glasses, plus camp chairs, a cooler, a shade canopy and a spotting scope. |
 | `common.py` | | Shared shape helpers: outlines pushed out into rounded solids, lathe-turned round parts (with grip ridges if asked), tubes, straps, bevelled boxes, boolean cuts and slicing a piece off a solid (grip caps). |
 
 Everything is made from those simple steps, so there are no outside
@@ -31,6 +32,9 @@ npx gltfpack -i /tmp/range-raw.glb -o public/assets/models/range.glb -cc -kn -km
 
 blender -b -P tools/blender/winter.py -- /tmp/winter-raw.glb
 npx gltfpack -i /tmp/winter-raw.glb -o public/assets/models/winter.glb -cc -kn -km -vpf
+
+blender -b -P tools/blender/people.py -- /tmp/people-raw.glb
+npx gltfpack -i /tmp/people-raw.glb -o public/assets/models/people.glb -cc -kn -km
 ```
 
 `-kn -km` keep the piece and material names (the game finds parts and
@@ -39,6 +43,23 @@ exact, because it stretches hundreds of metres. Then run `npm run check`:
 the tests open the files and build every rifle from them.
 
 ## Rules the game relies on
+
+- **People are made of metaballs**: soft blobs (eggs for the chest and
+  hips, rods for arms and legs) that melt into one smooth body, from the
+  same stick-figure joints the game's stand-in figures use (`POSES` in
+  `people.py`). The skin is then thinned to a phone-friendly number of
+  triangles and cut cleanly where the clothes change (belt, sleeves,
+  cuffs, collar, vest bands), so each part gets a material: `shirt`,
+  `sleeve` (shirt colour for long sleeves, skin for short), `belt`,
+  `pants`, `skin`, and on top `vest`, `stripe`, `jacket` and `pad`. A test
+  fails on a name the game doesn't dress (`PERSON_MATERIALS` in
+  `src/three/people.ts`). The crowd's gear keeps its Blender colours.
+- **Heads go on at an empty.** Each body has an empty named
+  `body-<pose>-head` where the game puts the head, hair, hat, muffs and
+  glasses (all made around the head's middle, facing forward). Marg's
+  right arm (`ro-arm`) has its origin at her shoulder so it can be raised.
+- **Your shooter's poses hold the rifle where the game puts it**
+  (`rifleAt` in `src/three/match-props.ts`): move one and check the other.
 
 - **Piece names** match the game's ids: stocks, barrels, muzzles and
   supports use the part id (`stock-walnut`), actions are
@@ -74,5 +95,7 @@ the tests open the files and build every rifle from them.
   scenery (`common.SEG = 2` and finer outlines, set in `build()`), since
   "Look closer" shows it full screen: the whole kit is about 200,000
   triangles and 820 KB with the 1.12 parts, and one rifle shows about 25,000 to 35,000. The
-  range is about 17,000 and the winter venue about 20,000. The scripts
-  print the counts.
+  range is about 17,000 and the winter venue about 20,000. The crowd's
+  bodies are about 3,000 triangles each, your shooter and Marg about
+  8,000 (they're closer to the camera), and a head about 1,200. The
+  scripts print the counts.

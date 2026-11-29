@@ -12,15 +12,26 @@
 //   diamonds, never anything shaped like a person or an animal) or a paper
 //   card that shows the holes.
 //
-// The people are simple round shapes (a capsule body, a ball for a head),
-// built here in code. Nothing here reads the clock or touches the page:
-// the scene calls update(dt) each frame, so the tests can run it in Node.
+// The people are modelled in Blender (people.glb, see people.ts): each in
+// their own clothes, with your shooter in the shop's yellow cap and a
+// shooting vest, Marg in her orange vest with a clipboard, and the crowd
+// standing about, sipping coffee or sitting in camp chairs under a shade
+// canopy. Until that file loads (or if it can't), simple round shapes
+// built here in code stand in. Nothing here reads the clock or touches
+// the page: the scene calls update(dt) each frame, so the tests can run
+// it in Node.
 //
 // Axes as on the Range screen: x across (right +), y up, downrange is -z.
 // The bench is at the origin.
 
 import * as THREE from 'three';
 import type { PlateShape, Posture, StageScoring } from '../data/matches';
+import {
+  BOOT_COLOURS, CROWD, DEFAULT_SHOOTER_LOOK, HAIR_COLOURS, HAT_COLOURS, PANTS_COLOURS, PLAIDS, RO_LOOK,
+  SHIRT_COLOURS, SHOOTER_LOOKS, SKIN_TONES, type HairStyle, type HatStyle, type PersonLook,
+} from '../data/looks';
+import type { Kit } from './kit';
+import { buildGear, buildPerson, disposePerson } from './people';
 import { disposeModel } from './rifle-model';
 
 /** What the 3D needs to know about a stage. */
@@ -67,6 +78,13 @@ export function targetZ(distanceM: number): number {
   return -Math.min(52, 26 + Math.max(0, distanceM - 50) * 0.04);
 }
 
+/** Where the spotting scope stands for each position (station space): x, y, z and its size. */
+const SCOPE_STAND: Record<Posture, readonly [number, number, number, number]> = {
+  bench: [-0.48, 0.84, -0.12, 0.42],
+  prone: [-0.62, 0, 0.0, 0.45],
+  standing: [-0.95, 0, 1.0, 1],
+};
+
 /** The face of the paper berm, where misses kick up dust. */
 const BERM_FACE_Z = -54.4;
 
@@ -92,9 +110,6 @@ const CARD_EDGE_MM = 80;
 
 // ---------- Colours ----------
 
-const SKIN = ['#f1c9a5', '#dcae86', '#c08a62', '#93623f', '#6a432b'] as const;
-const SHIRTS = ['#3c5a7d', '#a8483a', '#6b5b8c', '#d7c9a7', '#4a4f55', '#b9783a', '#2f3d4f', '#8b6f4e', '#c9b9e3', '#7d3f3f'] as const;
-const PANTS = ['#34383d', '#4b5563', '#5a4a3a', '#2f3542', '#6b6256'] as const;
 const PAPER = '#efe3c4';
 const INK = '#1b1a17';
 const STEEL = '#ece9df';
@@ -104,9 +119,6 @@ const TIMBER = '#86643f';
 const DUST = '#c8ad74';
 const FLAG = '#d2553a';
 const WIND_FLAG = '#e08a2c';
-/** The shop's own colour: the highlighter, only ever for things that are yours. */
-const HIGHLIGHTER = '#ffc629';
-const RO_VEST = '#e0702c';
 
 /** Materials shared by colour, so a crowd of twelve doesn't make sixty. */
 class Paints {
@@ -159,6 +171,7 @@ interface Pose {
   feet: [THREE.Vector3, THREE.Vector3];
 }
 
+/** The stand-in figures' colours, from a person's look. */
 interface Look {
   skin: string;
   shirt: string;
@@ -166,6 +179,40 @@ interface Look {
   cap: string;
   /** Ear muffs on (everyone on the line wears eyes and ears). */
   muffs: boolean;
+}
+
+function simpleLook(look: PersonLook): Look {
+  return { skin: look.skin, shirt: look.vest ?? look.shirt, pants: look.pants, cap: look.hat === 'none' ? look.hair : look.hatColour, muffs: look.muffs };
+}
+
+const pick = <T,>(rand: () => number, list: readonly T[]): T => list[Math.floor(rand() * list.length) % list.length]!;
+
+/**
+ * Dresses one of the crowd from the colour tables (src/data/looks.ts). In
+ * winter everyone wears long sleeves and most wear a toque.
+ */
+export function crowdLook(rand: () => number, winter: boolean): PersonLook {
+  const plaid = rand() < 0.3 ? pick(rand, PLAIDS) : null;
+  const hats: HatStyle[] = winter ? ['toque', 'toque', 'toque', 'cap'] : ['cap', 'cap', 'bucket', 'none', 'none'];
+  const hairs: HairStyle[] = ['short', 'crop', 'long', 'pony', 'bun', 'fringe', 'short'];
+  const denim = rand() < 0.6;
+  const look: PersonLook = {
+    skin: pick(rand, SKIN_TONES),
+    hair: pick(rand, HAIR_COLOURS),
+    hairStyle: pick(rand, hairs),
+    hat: pick(rand, hats),
+    hatColour: pick(rand, HAT_COLOURS),
+    pom: pick(rand, HAT_COLOURS),
+    shirt: plaid ? plaid[0] : pick(rand, SHIRT_COLOURS),
+    longSleeves: winter || plaid !== null || rand() < 0.45,
+    pants: denim ? pick(rand, PANTS_COLOURS.slice(0, 3)) : pick(rand, PANTS_COLOURS.slice(3)),
+    denim,
+    boots: pick(rand, BOOT_COLOURS),
+    muffs: rand() < 0.6,
+    glasses: false,
+  };
+  if (plaid) look.plaid = [plaid[1], plaid[2]];
+  return look;
 }
 
 /** A standing person with arms down; the crowd and the range officer. */
@@ -462,6 +509,12 @@ interface Effect {
 interface Spectator {
   group: THREE.Group;
   baseY: number;
+  /** How they stand watching. */
+  still: THREE.Group;
+  /** Arms in the air, shown while they cheer (Blender people only). */
+  cheering: THREE.Group | null;
+  /** In a camp chair: they clap from their seat rather than hop. */
+  seated: boolean;
 }
 
 export interface MatchProps {
@@ -480,6 +533,8 @@ export interface MatchProps {
   cheer(): void;
   /** The flags follow a new wind (it drops for a lull). */
   setWind(kmh: number): void;
+  /** Swaps the stand-in figures for the people modelled in Blender (people.glb). */
+  setPeople(kit: Kit): void;
   /** Moves everything on by dt seconds. True while anything is still moving (flags aside). */
   update(dt: number): boolean;
   /** What the spotting scope looks at: the targets' middle, and how wide a view they need (m). */
@@ -493,6 +548,8 @@ export interface MatchProps {
 /** Options for the venue. `winter`: the Snowfence Nordic Centre, on snow with no shelter or berm. */
 export interface PropsOptions {
   winter?: boolean;
+  /** Who's shooting (a SHOOTERS id), so they look like themselves. */
+  shooter?: string | undefined;
 }
 
 export function createMatchProps(first: StageView, options: PropsOptions = {}): MatchProps {
@@ -522,36 +579,38 @@ export function createMatchProps(first: StageView, options: PropsOptions = {}): 
   }
 
   // ----- The range officer, behind the line -----
-  const ro = figure(standingPose(1), { skin: SKIN[1], shirt: RO_VEST, pants: PANTS[0], cap: '#2b2d30', muffs: true }, paints, true);
-  
+  // A holder that moves with the stage; what's inside is the stand-in
+  // figure until the Blender people load, then Marg herself.
+  const ro = { group: new THREE.Group(), arm: null as THREE.Object3D | null };
+  ro.group.name = 'range-officer';
   root.add(ro.group);
+  const standInRo = (): void => {
+    const f = figure(standingPose(1), simpleLook(RO_LOOK), paints, true);
+    ro.group.add(f.group);
+    ro.arm = f.arm;
+  };
+  standInRo();
 
   // ----- The crowd, behind a rope off to the right, well back from the line -----
   const crowd: Spectator[] = [];
+  const crowdLooks: PersonLook[] = [];
   {
     const rand = numbers(28);
-    const spots: [number, number][] = [];
-    for (let row = 0; row < 3; row++) {
-      for (let col = 0; col < 5; col++) {
-        if (rand() < 0.2) continue;
-        spots.push([5.2 + col * 0.85 + row * 0.3 + (rand() - 0.5) * 0.3, 2.2 + row * 0.95 + (rand() - 0.5) * 0.3]);
-      }
-    }
-    for (const [x, z] of spots) {
-      const height = rand() < 0.15 ? 0.72 : 0.92 + rand() * 0.12; // a few kids
-      const look: Look = {
-        skin: SKIN[Math.floor(rand() * SKIN.length)] ?? SKIN[0],
-        shirt: SHIRTS[Math.floor(rand() * SHIRTS.length)] ?? SHIRTS[0],
-        pants: PANTS[Math.floor(rand() * PANTS.length)] ?? PANTS[0],
-        cap: rand() < 0.5 ? (SHIRTS[Math.floor(rand() * SHIRTS.length)] ?? '#555') : '#3a3a3a',
-        muffs: rand() < 0.6,
-      };
-      const person = figure(standingPose(height), look, paints);
-      person.group.position.set(x, 0, z);
+    for (const spot of CROWD) {
+      const look = crowdLook(rand, winter);
+      crowdLooks.push(look);
+      const group = new THREE.Group();
+      group.position.set(spot.x, 0, spot.z);
+      group.scale.setScalar(spot.scale ?? 1);
       // Watching downrange, turned a little toward the line.
-      person.group.rotation.y = 0.35 + (rand() - 0.5) * 0.5;
-      root.add(person.group);
-      crowd.push({ group: person.group, baseY: 0 });
+      group.rotation.y = spot.turn;
+      const still = new THREE.Group();
+      still.name = 'still';
+      const height = spot.pose === 'seated' ? 0.62 : 1;
+      still.add(figure(standingPose(height), simpleLook(look), paints).group);
+      group.add(still);
+      root.add(group);
+      crowd.push({ group, baseY: 0, still, cheering: null, seated: spot.pose === 'seated' });
     }
     // The rope line in front of them, on short posts.
     const postMat = paints.get('#f2efe6', 0.8);
@@ -563,6 +622,11 @@ export function createMatchProps(first: StageView, options: PropsOptions = {}): 
     }
     root.add(limb(v(4.7, 0.85, 1.3), v(9.5, 0.85, 1.3), 0.012, ropeMat));
   }
+  /** The crowd's gear (chairs, cooler, canopy) and the spotting scope, once the Blender people load. */
+  const gear = new THREE.Group();
+  gear.name = 'crowd-gear';
+  root.add(gear);
+  let people: Kit | null = null;
 
   // ----- Your shooter -----
   const station = new THREE.Group();
@@ -573,12 +637,15 @@ export function createMatchProps(first: StageView, options: PropsOptions = {}): 
   let rifle: THREE.Object3D | null = null;
   let benchHeight = 0.94;
   let stationZ = 0;
-  const shooterLook: Look = { skin: SKIN[2], shirt: '#2f4f6f', pants: PANTS[1], cap: HIGHLIGHTER, muffs: true };
+  const shooterLook: PersonLook = (options.shooter ? SHOOTER_LOOKS[options.shooter] : undefined) ?? DEFAULT_SHOOTER_LOOK;
+  /** The spotting scope on its tripod, beside your shooter (the corner picture is its view). */
+  let scopeStand: THREE.Object3D | null = null;
 
   const placeShooter = (): void => {
     if (shooter) {
       station.remove(shooter);
-      disposeModel(shooter);
+      if (people) disposePerson(shooter);
+      else disposeModel(shooter);
     }
     if (mat) {
       station.remove(mat);
@@ -592,8 +659,17 @@ export function createMatchProps(first: StageView, options: PropsOptions = {}): 
     else ro.group.position.set(0.6, 0, 1.9);
     ro.group.rotation.y = view.posture === 'bench' ? -0.3 : 0.3;
     stationZ = z;
-    shooter = figure(SHOOTER_POSES[view.posture], shooterLook, paints).group;
+    shooter = (people && buildPerson(people, `body-${view.posture}`, shooterLook)) || figure(SHOOTER_POSES[view.posture], simpleLook(shooterLook), paints).group;
     station.add(shooter);
+    if (scopeStand) {
+      // On your shooter's left, out of the way of the camera over their
+      // right shoulder: a short bench-top one at the bench, a low one on
+      // the ground beside the mat, and on its full tripod for standing.
+      const [x, y, z, size] = SCOPE_STAND[view.posture];
+      scopeStand.position.set(x, y, z);
+      scopeStand.scale.setScalar(size);
+      if (scopeStand.parent !== station) station.add(scopeStand);
+    }
     if (view.posture === 'prone') {
       mat = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.025, 2.2), paints.get('#3a3d40', 1));
       mat.position.set(0.05, 0.0125, 0.75);
@@ -751,6 +827,7 @@ export function createMatchProps(first: StageView, options: PropsOptions = {}): 
   };
 
   const hop = (who: Spectator, delay: number, height: number, times: number): void => {
+    if (who.seated) return;
     later(delay, 0.36 * times, (p) => {
       const local = (p * times) % 1;
       who.group.position.y = who.baseY + (p >= 1 ? 0 : Math.sin(local * Math.PI) * height);
@@ -826,7 +903,10 @@ export function createMatchProps(first: StageView, options: PropsOptions = {}): 
     effects = [];
     flash.visible = false;
     station.position.z = stationZ;
-    for (const who of crowd) who.group.position.y = who.baseY;
+    for (const who of crowd) {
+      who.group.position.y = who.baseY;
+      showCheer(who, false);
+    }
     if (view.scoring === 'rings') {
       holes = shots.filter((s) => s.fired).map((s) => ({ x: s.x, y: s.y }));
       card?.paint(holes, view.holeMm, view.ringScale);
@@ -853,8 +933,19 @@ export function createMatchProps(first: StageView, options: PropsOptions = {}): 
     });
   };
 
+  const showCheer = (who: Spectator, on: boolean): void => {
+    if (!who.cheering) return;
+    who.cheering.visible = on;
+    who.still.visible = !on;
+  };
+
   const cheer = (): void => {
-    crowd.forEach((who, i) => hop(who, (i % 5) * 0.07, 0.14, 3));
+    crowd.forEach((who, i) => {
+      const delay = (i % 5) * 0.07;
+      hop(who, delay, 0.14, 3);
+      // Arms up for the cheer, then back down.
+      later(delay, 1.6 + (i % 3) * 0.2, (p) => showCheer(who, p < 1));
+    });
   };
 
   const update = (dt: number): boolean => {
@@ -879,11 +970,83 @@ export function createMatchProps(first: StageView, options: PropsOptions = {}): 
     view = next;
     effects = [];
     flash.visible = false;
-    for (const who of crowd) who.group.position.y = who.baseY;
+    for (const who of crowd) {
+      who.group.position.y = who.baseY;
+      showCheer(who, false);
+    }
     if (ro.arm) ro.arm.rotation.z = 0;
     if (moved || !shooter) placeShooter();
     buildTargets();
     update(0);
+  };
+
+  /** Empties a holder of its stand-in figure. */
+  const clear = (holder: THREE.Object3D): void => {
+    for (const child of [...holder.children]) {
+      holder.remove(child);
+      disposeModel(child);
+    }
+  };
+
+  const setPeople = (kit: Kit): void => {
+    if (people) return;
+    const roBody = buildPerson(kit, 'body-ro', RO_LOOK);
+    const roArm = buildPerson(kit, 'ro-arm', RO_LOOK);
+    if (!roBody || !roArm) return;
+    people = kit;
+    // Marg: her body, and her right arm on its own pivot at the shoulder.
+    clear(ro.group);
+    ro.group.add(roBody);
+    const pivot = new THREE.Group();
+    pivot.position.copy(kit.get('ro-arm')?.position ?? v(0.19, 1.41, 0));
+    pivot.add(roArm);
+    ro.group.add(pivot);
+    ro.arm = pivot;
+    // The crowd, each in their own clothes and pose.
+    crowd.forEach((who, i) => {
+      const spot = CROWD[i]!;
+      const look = crowdLooks[i]!;
+      const body = buildPerson(kit, `body-${spot.pose}`, look);
+      if (!body) return;
+      clear(who.still);
+      who.still.add(body);
+      if (!who.seated) {
+        const up = buildPerson(kit, 'body-cheer', look);
+        if (up) {
+          up.visible = false;
+          who.group.add(up);
+          who.cheering = up;
+        }
+      }
+      // A camp chair under anyone sitting.
+      if (who.seated) {
+        const chair = buildGear(kit, 'camp-chair');
+        if (chair) who.group.add(chair);
+      }
+    });
+    // A cooler by the rope and a shade canopy behind the crowd (not in winter).
+    const cooler = buildGear(kit, 'cooler');
+    if (cooler) {
+      cooler.position.set(4.95, 0, 3.5);
+      cooler.rotation.y = 0.3;
+      gear.add(cooler);
+    }
+    if (!winter) {
+      const canopy = buildGear(kit, 'canopy');
+      if (canopy) {
+        canopy.position.set(7.6, 0, 4.1);
+        canopy.rotation.y = 0.12;
+        gear.add(canopy);
+      }
+    }
+    scopeStand = buildGear(kit, 'spotting-scope');
+    // Your shooter, and the scope beside them.
+    if (shooter) {
+      station.remove(shooter);
+      disposeModel(shooter);
+      shooter = null;
+    }
+    placeShooter();
   };
 
   placeShooter();
@@ -891,6 +1054,7 @@ export function createMatchProps(first: StageView, options: PropsOptions = {}): 
   update(0);
 
   return {
+    setPeople,
     root,
     setStage,
     setRifle(model, height) {

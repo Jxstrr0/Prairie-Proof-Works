@@ -62,10 +62,25 @@ npm packages), so no font is loaded from another site.
 - The laminated stock's stripes and the carbon barrel's weave are drawn
   in code (`src/three/surfaces.ts`), so they need no credit.
 
+- **Denim Fabric 04** by colormass (photography) and Rico Cilliers
+  (processing). Source: <https://polyhaven.com/a/denim_fabric_04>. Licence:
+  CC0 (<https://creativecommons.org/publicdomain/zero/1.0/>). File:
+  `public/assets/textures/cloth-denim.jpg` (jeans on match day's people).
+  Changes: colour photo (1K) turned grey and evened out to an average grey
+  so each person's own colour tints it, weave contrast raised, resized to
+  512 px.
+- **Jersey Melange** by colormass (photography) and Rico Cilliers
+  (processing). Source: <https://polyhaven.com/a/jersey_melange>. Licence:
+  CC0 (<https://creativecommons.org/publicdomain/zero/1.0/>). File:
+  `public/assets/textures/cloth-cotton.jpg` (shirts, vests and toques on
+  match day's people). Changes: as for the denim, with the contrast
+  lowered instead.
+
 The icons, the target card, `public/favicon.svg` and the home-screen icons
 in `public/icons/` (drawn from the favicon) are made for this game, so they
 need no credit. So are the checkering and stippling on the stocks, drawn
-in code (`src/three/surfaces.ts`).
+in code (`src/three/surfaces.ts`), and the flannel checks on match day's
+shirts (`src/three/people.ts`).
 
 ## 3D models and skies
 
@@ -84,6 +99,11 @@ wood photos are credited above.)
   boards, backstop, snow fences, ski trail, timing hut, stand,
   floodlights, flags, spruce woods and drifts. File:
   `public/assets/models/winter.glb`. Made by `tools/blender/winter.py`.
+- **Match day's people**: your shooter in each position, Marg the range
+  officer, the crowd in six poses, heads, hair, hats, ear muffs, shooting
+  glasses, camp chairs, a cooler, a shade canopy and a spotting scope.
+  File: `public/assets/models/people.glb`. Made by
+  `tools/blender/people.py`. (The fabric photos are credited above.)
 
 The sky, clouds, ground, target rings, the studio in "Look closer" and the
 backup wood grain are made in code (`src/three/`) from colour gradients and
