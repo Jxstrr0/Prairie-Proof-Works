@@ -26,6 +26,7 @@ checks the first three):
 | `form.ts` | A shooter's form for one match: their skill level at its type and their traits, what those add to skill, and each trait's effect. Rival shooters' form by season. |
 | `growth.ts` | Shooter growth: what a finished match adds to the shooter's record (a match at that type, strong-wind stages, lulls, jams and so on), level-ups, traits earned (signature traits in half the time), and what each shooter is working towards. |
 | `story.ts` | Who says what between matches: the rival builder closest to you in the finishing order (or the winner of a match you sat out, or the Builder of the Year), and your shooters' story beats (first match, first medal, a five-star level, their third season). Lines picked from a seeded stream. |
+| `orders.ts` | Custom orders: the board (two briefs, seeded by season and match), taking one onto the order bench, best test grades for the exact order rifle, the brief as a checklist, handing it over (pay in, its parts out except the starter stock), dropping it, and lapsing once its match is shot. |
 | `range.ts` | Where each shot lands (accuracy, stiffness, heat walk, wind) and barrel heat (builds per shot, halves with rest, jams past the rifle's limit). |
 
 The tuning numbers for `range.ts`, `heat-string.ts`, `proof.ts` and `match.ts` are in `src/data/tuning.ts`; the match types themselves are in `src/data/matches.ts`.

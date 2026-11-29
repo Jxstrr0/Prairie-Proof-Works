@@ -13,7 +13,9 @@ import { mountHeatString } from './range-heat';
 import { mountProof } from './range-proof';
 import type { RangeContext } from './range-shared';
 import { mountRifleView, type RifleView } from './rifle-view';
-import { getCareer, getWorkshop, loadDraft, saveDraft, setCareer, stampFor } from './state';
+import { getBench, getCareer, getWorkshop, loadBench, saveBench, setCareer, stampFor } from './state';
+import { benchHtml, wireBench } from './orders';
+import { recordOrderTest } from '../sim/orders';
 import { scrapPart, shopTimeLabel, spendOnTest, toBuy } from '../sim/career';
 import { dollars } from '../sim/rifle';
 import { getPart } from '../data';
@@ -35,7 +37,9 @@ let currentTest: TestId = 'grouping';
 
 export function mountRange(root: HTMLElement): void {
   const { tier, money } = getWorkshop();
-  let build: Build = loadDraft();
+  let build: Build = loadBench();
+  root.insertAdjacentHTML('beforeend', benchHtml());
+  wireBench(root);
 
   const unpaid = toBuy(build, getCareer().owned);
   const problems = [
@@ -120,7 +124,7 @@ export function mountRange(root: HTMLElement): void {
       if (!career.owned.includes(partId) && part.cost <= career.money) {
         setCareer({ ...career, money: career.money - part.cost, owned: [...career.owned, partId] });
       }
-      saveDraft(build);
+      saveBench(build);
       showRifle();
       buildListeners.forEach((fn) => fn());
     },
@@ -146,10 +150,19 @@ export function mountRange(root: HTMLElement): void {
       showRifle();
     },
     log: (line: string) => {
-      log.unshift(line);
+      log.unshift(getBench() === 'order' ? `Order · ${line}` : line);
       showLog();
       // A test can change what the bench note says (a new proof stamp).
       showRifle();
+      // ...and the order brief's checklist.
+      const benchCard = root.querySelector('#bench-card');
+      if (benchCard) {
+        benchCard.outerHTML = benchHtml();
+        wireBench(root);
+      }
+    },
+    record: (test, grade) => {
+      if (getBench() === 'order') setCareer(recordOrderTest(getCareer(), test, grade, build));
     },
     nextSeed: (kind: string) => {
       runs += 1;

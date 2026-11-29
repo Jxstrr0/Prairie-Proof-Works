@@ -23,7 +23,8 @@ import { assembleRifle, buildProblems, dollars, refitBuild, starterBuild, type B
 import { makePicker, type Picker } from './picker';
 import { mountRifleView, type RifleView } from './rifle-view';
 import { buildCodeHtml, wireBuildCode } from './saves';
-import { getCareer, getWorkshop, loadDraft, saveDraft, setCareer } from './state';
+import { getBench, getCareer, getWorkshop, loadBench, saveBench, setCareer } from './state';
+import { benchHtml, wireBench } from './orders';
 import { buyBuild, toBuy } from '../sim/career';
 
 /** The workshop level's name, for "needs ..." notes on locked choices. */
@@ -58,7 +59,7 @@ function kg(n: number): string {
 
 export function mountBuild(root: HTMLElement): void {
   const { tier } = getWorkshop();
-  let build: Build = loadDraft();
+  let build: Build = loadBench();
   /** A price, or "owned" for something already in the shop. */
   const price = (id: string, cost: number): string => (getCareer().owned.includes(id) ? 'owned' : dollars(cost));
   let view: RifleView | null = null;
@@ -66,7 +67,8 @@ export function mountBuild(root: HTMLElement): void {
   root.insertAdjacentHTML(
     'beforeend',
     `
-    <section class="card rifle-card" aria-label="Your rifle">
+    ${benchHtml()}
+    <section class="card rifle-card" aria-label="${getBench() === 'order' ? 'The order rifle' : 'Your rifle'}">
       <div class="rifle-frame" id="b-drawing"></div>
       <div class="meters">
         <div class="meter" id="b-weight"></div>
@@ -241,7 +243,14 @@ export function mountBuild(root: HTMLElement): void {
     layoutSelect.value = build.layout;
     for (const picker of pickers) picker.sync();
 
-    saveDraft(build);
+    saveBench(build);
+
+    // On the order bench, the brief's checklist follows the build (weight, stats, parts).
+    const benchCard = root.querySelector('#bench-card');
+    if (benchCard && getBench() === 'order') {
+      benchCard.outerHTML = benchHtml();
+      wireBench(root);
+    }
   };
 
   layoutSelect.addEventListener('change', () => {
@@ -278,12 +287,16 @@ export function mountBuild(root: HTMLElement): void {
     refresh();
   });
 
+  wireBench(root);
   fillLayoutOptions();
   fillSlotOptions();
   refresh();
 
-  root.insertAdjacentHTML('beforeend', buildCodeHtml());
-  wireBuildCode(root);
+  // Build codes are for your own rifle, so they stay off the order bench.
+  if (getBench() === 'own') {
+    root.insertAdjacentHTML('beforeend', buildCodeHtml());
+    wireBuildCode(root);
+  }
 }
 
 /**

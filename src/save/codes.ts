@@ -18,6 +18,9 @@ import { NO_FORM, type Form, type Growth, type ShooterRecord } from '../sim/form
 import { newCareer, type Career, type PastSeason, type SeasonResult, type TrophyWon } from '../sim/career';
 import type { MatchState, Medal } from '../sim/match';
 import { assembleRifle, type Build } from '../sim/rifle';
+import { ORDER_BRIEFS } from '../data/orders';
+import { newOrderBook, type OrderBook } from '../sim/orders';
+import { proofKey } from '../sim/proof';
 
 export const SAVE_PREFIX = 'PPW1:';
 export const BUILD_PREFIX = 'PPWB1:';
@@ -160,6 +163,39 @@ function cleanTrophy(value: unknown): TrophyWon | null {
   return { id: trophy.id, season: Math.max(1, Math.round(num(value.season, 1))), shooterId: typeof value.shooterId === 'string' ? value.shooterId : '' };
 }
 
+const GRADE_IDS = ['A', 'B', 'C', 'D', 'F'] as const;
+const grade = (v: unknown): (typeof GRADE_IDS)[number] | null => GRADE_IDS.find((g) => g === v) ?? null;
+
+/** Custom orders. (Saves from before 1.17 have none: an empty book.) */
+function cleanOrders(value: unknown): OrderBook {
+  const fresh = newOrderBook();
+  if (!isObject(value)) return fresh;
+  const known = new Set(ORDER_BRIEFS.map((b) => b.id));
+  let taken: OrderBook['taken'] = null;
+  if (isObject(value.taken) && known.has(String(value.taken.briefId))) {
+    const build = cleanBuild(value.taken.build);
+    const tested = isObject(value.taken.tested) ? value.taken.tested : {};
+    if (build) {
+      taken = {
+        briefId: String(value.taken.briefId),
+        build,
+        dueBefore: Math.min(SEASON.length - 1, Math.max(0, Math.round(num(value.taken.dueBefore, 0)))),
+        tested: {
+          key: typeof tested.key === 'string' ? tested.key : proofKey(assembleRifle(build)),
+          group: grade(tested.group),
+          heat: grade(tested.heat),
+        },
+      };
+    }
+  }
+  return {
+    taken,
+    done: Array.isArray(value.done) ? [...new Set(value.done.map(String).filter((id) => known.has(id)))] : [],
+    delivered: Math.max(0, Math.round(num(value.delivered, 0))),
+    lapsed: typeof value.lapsed === 'string' ? value.lapsed : null,
+  };
+}
+
 /** A career with every field checked; anything missing takes the new-career value. */
 export function cleanCareer(value: unknown): Career | null {
   if (!isObject(value)) return null;
@@ -183,6 +219,7 @@ export function cleanCareer(value: unknown): Career | null {
     growth: cleanGrowth(value.growth),
     // (Saves from before 1.8 have no trophies.)
     trophies: Array.isArray(value.trophies) ? value.trophies.map(cleanTrophy).filter((t): t is TrophyWon => t !== null) : [],
+    orders: cleanOrders(value.orders),
   };
 }
 

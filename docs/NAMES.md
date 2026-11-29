@@ -105,6 +105,22 @@ range.
 Silhouette plates are plain shapes (circles, squares, diamonds), never
 animals or people.
 
+## Customers (custom orders)
+
+**Approved by Kelbo, 29 Nov 2026** ("these are good"). People who walk into the
+shop with a brief for a rifle of their own (Shop screen, Custom orders).
+
+| Customer | Who they are |
+| --- | --- |
+| **Lorna Fedoruk** | Retired benchrest shooter. Wants one last tack-driver. |
+| **Marty Oyelaran** | New to the sport, small budget, wants something that just works. |
+| **Wes Dumont** | Runs the junior lever shoot. Light rifles, gentle kick. |
+| **Bev Strand** | Long-range shooter. Picky about wind and weight. |
+| **Tomas Varga** | Biathlete from the Snowfence trails. Light and cold-proof. |
+| **Dot Haugen** | Likes odd layouts and fine finishes. Pays well for pretty. |
+| **Windrow Long Range Team** | A club team from Windrow Range. Bigger orders, once your shop has a name. |
+| **Rail Spur Cowboy Club** | The lever-match regulars from Rail Spur Rifle Club. Bigger orders, once your shop has a name. |
+
 ## Sponsors
 
 Made-up local businesses. A sponsor pays a little per match and puts a

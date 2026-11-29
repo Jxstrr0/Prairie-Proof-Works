@@ -19,6 +19,7 @@ import type { Build } from './rifle';
 import { raceMatch, standings, type Placing } from './rivals';
 import { formFor, type Growth } from './form';
 import { shooterSkill } from './match';
+import { lapseOrders, newOrderBook, type OrderBook } from './orders';
 
 export interface SeasonResult {
   matchId: string;
@@ -76,6 +77,8 @@ export interface Career {
   growth: Growth;
   /** Championship trophies won, every season, oldest first. */
   trophies: TrophyWon[];
+  /** Custom orders: the one you're working on, and the ones done this season (sim/orders.ts). */
+  orders: OrderBook;
 }
 
 /** The cheap starter parts (the first option in each slot) and the break-open layout: yours on day one. */
@@ -99,6 +102,7 @@ export function newCareer(): Career {
     pastSeasons: [],
     growth: {},
     trophies: [],
+    orders: newOrderBook(),
   };
 }
 
@@ -244,17 +248,20 @@ export function shopDaysBetween(a: SeasonMatch, b: SeasonMatch): number {
   return Math.min(SHOP.maxDays, Math.max(SHOP.minDays, weeks));
 }
 
-/** Moves on past the next match, recording what happened, and sets the shop time for the gap. */
+/**
+ * Moves on past the next match, recording what happened, and sets the shop
+ * time for the gap. A custom order that was due before this match lapses.
+ */
 function advance(career: Career, result: SeasonResult): Career {
   const done = SEASON[career.next];
   const following = SEASON[career.next + 1];
   const days = done && following ? shopDaysBetween(done, following) : 0;
-  return {
+  return lapseOrders({
     ...career,
     next: career.next + 1,
     results: [...career.results, result],
     shopHours: days * SHOP.hoursPerDay,
-  };
+  });
 }
 
 export function canEnter(career: Career): boolean {
@@ -414,6 +421,8 @@ export function startNextSeason(career: Career): Career {
     pastSeasons: [...career.pastSeasons, past],
     sponsorId: null,
     shopHours: SHOP.daysBeforeOpener * SHOP.hoursPerDay,
+    // Last season's customers can come back with the same briefs.
+    orders: { ...career.orders, done: [] },
   };
 }
 

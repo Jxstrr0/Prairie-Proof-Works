@@ -1,7 +1,7 @@
 // Pieces every range test shares: the context a test gets from the Range
 // screen, the report card, and the "less motion" check.
 
-import type { Hint, Report } from '../sim/report';
+import type { Grade, Hint, Report } from '../sim/report';
 import { dollars, type Build } from '../sim/rifle';
 import type { SlotId, Tier } from '../data';
 
@@ -21,6 +21,11 @@ export interface RangeContext {
   blocked(): string | null;
   /** A part destroyed on the proof bench: it has to be bought again. */
   scrap(partId: string): void;
+  /**
+   * Notes a test's grade for a custom order (only counts on the order
+   * bench). Call it before log(), which redraws the order's checklist.
+   */
+  record(test: 'group' | 'heat', grade: Grade): void;
   /** Adds a line to "Today's tests". */
   log(line: string): void;
   /** A fresh seed for each run. Only screens read the clock; the sim never does. */
