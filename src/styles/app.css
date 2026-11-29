@@ -2093,3 +2093,8 @@ textarea {
 .bench-card--order {
   border-top-color: var(--hi);
 }
+
+/* The shop's reputation stars on the orders card: big enough to read at a glance. */
+.reputation .stars {
+  font-size: 1.15rem;
+}
