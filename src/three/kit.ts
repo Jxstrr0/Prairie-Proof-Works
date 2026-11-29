@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { loadSurfaces } from './surfaces';
 
 /** A loaded file's top-level pieces, by name (for example "stock-walnut"). */
 export type Kit = Map<string, THREE.Object3D>;
@@ -49,6 +50,8 @@ export function loadKit(file: string): Promise<Kit | null> {
         return r.arrayBuffer();
       })
       .then(parseKit)
+      // The rifle's wood photos come with its parts, so a rifle is drawn once, finished.
+      .then((kit) => (file === RIFLE_PARTS ? loadSurfaces().then(() => kit) : kit))
       .catch(() => null);
     loads.set(file, load);
   }

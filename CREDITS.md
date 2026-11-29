@@ -48,15 +48,29 @@ npm packages), so no font is loaded from another site.
 
 ## Pictures and textures
 
-*None yet.* The icons, the target card, `public/favicon.svg` and the
-home-screen icons in `public/icons/` (drawn from the favicon) are made for
-this game, so they need no credit.
+- **Natural Walnut Veneer** by Jenelle van Heerden. Source:
+  <https://polyhaven.com/a/natural_walnut_veneer>. Licence: CC0
+  (<https://creativecommons.org/publicdomain/zero/1.0/>). File:
+  `public/assets/textures/wood-walnut.jpg` (the walnut stocks). Changes:
+  colour photo (2K) evened out to a grey average so the game's theme colour
+  tints it, grain contrast raised a little, resized to 1536 px.
+- **Cherry Veneer** by Jenelle van Heerden. Source:
+  <https://polyhaven.com/a/cherry_veneer>. Licence: CC0
+  (<https://creativecommons.org/publicdomain/zero/1.0/>). File:
+  `public/assets/textures/wood-hardwood.jpg` (the plain hardwood stocks).
+  Changes: as for the walnut.
+
+The icons, the target card, `public/favicon.svg` and the home-screen icons
+in `public/icons/` (drawn from the favicon) are made for this game, so they
+need no credit. So are the checkering and stippling on the stocks, drawn
+in code (`src/three/surfaces.ts`).
 
 ## 3D models and skies
 
 Made for this game by Longlight Interactive in Blender, from the scripts
-in `tools/blender/` (simple shapes only, no outside models or pictures),
-so they need no outside credit. Listed so we know where they came from.
+in `tools/blender/` (simple shapes only, no outside models), so they need
+no outside credit. Listed so we know where they came from. (The rifle's
+wood photos are credited above.)
 
 - **Rifle parts kit**: every stock, action, barrel, muzzle device, sight,
   scope and support. File: `public/assets/models/rifle-parts.glb`. Made by
@@ -69,8 +83,9 @@ so they need no outside credit. Listed so we know where they came from.
   floodlights, flags, spruce woods and drifts. File:
   `public/assets/models/winter.glb`. Made by `tools/blender/winter.py`.
 
-The sky, clouds, ground, target rings and wood grain are made in code
-(`src/three/`) from colour gradients and simple shapes.
+The sky, clouds, ground, target rings, the studio in "Look closer" and the
+backup wood grain are made in code (`src/three/`) from colour gradients and
+simple shapes.
 
 ## Sounds
 

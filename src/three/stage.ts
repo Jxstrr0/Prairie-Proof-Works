@@ -37,6 +37,12 @@ export interface StageOptions {
   reflections?: boolean;
   /** Shadows from the sun (the range only: it draws once, so they cost little). */
   shadows?: boolean;
+  /**
+   * A photo studio instead of a plain room: long soft lights that run down
+   * the barrel and scope as bright streaks, and film-like contrast. For the
+   * views that show off the rifle on its own (the turntable, Look closer).
+   */
+  studio?: boolean;
 }
 
 export function createStage(container: HTMLElement, options: StageOptions): Stage {
@@ -56,16 +62,23 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
 
   const scene = new THREE.Scene();
   let envMap: THREE.Texture | null = null;
-  if (options.reflections) {
+  if (options.reflections || options.studio) {
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const room = new RoomEnvironment();
-    envMap = pmrem.fromScene(room, 0.04).texture;
+    const room = options.studio ? studioRoom() : new RoomEnvironment();
+    envMap = pmrem.fromScene(room, options.studio ? 0.015 : 0.04).texture;
     scene.environment = envMap;
-    scene.environmentIntensity = 0.55;
+    scene.environmentIntensity = options.studio ? 1 : 0.55;
     room.traverse((o) => {
-      if (o instanceof THREE.Mesh) o.geometry.dispose();
+      if (o instanceof THREE.Mesh) {
+        o.geometry.dispose();
+        (o.material as THREE.Material).dispose();
+      }
     });
     pmrem.dispose();
+  }
+  if (options.studio) {
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = 1.05;
   }
   const camera = new THREE.PerspectiveCamera(options.fov, options.aspect, 0.05, 1200);
 
@@ -111,6 +124,42 @@ export function createStage(container: HTMLElement, options: StageOptions): Stag
   };
   stages.add(stage);
   return stage;
+}
+
+/**
+ * A small photo studio, only ever seen in reflections: a dim grey room with
+ * long soft boxes overhead and at each side, a warm key light in front and
+ * a cool one behind. Round metal (barrels, scopes) picks them up as the
+ * long bright streaks you see in product photos.
+ */
+function studioRoom(): THREE.Scene {
+  const room = new THREE.Scene();
+  const walls = new THREE.Mesh(
+    new THREE.BoxGeometry(12, 6, 12),
+    new THREE.MeshBasicMaterial({ color: 0x3b3936, side: THREE.BackSide }),
+  );
+  walls.position.y = 2;
+  room.add(walls);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshBasicMaterial({ color: 0x24221f }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -0.98;
+  room.add(floor);
+  // A glowing panel: w x h, at a spot, facing the middle of the room.
+  const panel = (w: number, h: number, x: number, y: number, z: number, colour: number, strength: number): void => {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(colour).multiplyScalar(strength), side: THREE.DoubleSide }),
+    );
+    mesh.position.set(x, y, z);
+    mesh.lookAt(0, 0, 0);
+    room.add(mesh);
+  };
+  panel(9, 1.2, 0, 4.9, 0.6, 0xffffff, 7); // the long strip overhead, along the rifle
+  panel(8, 1.6, 0, 1.6, 5.8, 0xfff1dc, 4.5); // warm key, in front
+  panel(1.4, 4, -5.8, 1.2, 1.5, 0xffffff, 3.5); // the sides
+  panel(1.4, 4, 5.8, 1.2, 1.5, 0xffffff, 3.5);
+  panel(7, 1.2, 0, 2.2, -5.8, 0xd8e6ff, 3); // cool rim, behind
+  return room;
 }
 
 /** Reads the model colours from the theme's CSS variables. */

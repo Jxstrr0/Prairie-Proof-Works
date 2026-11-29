@@ -29,8 +29,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import common  # noqa: E402
 from common import (box, cut, export, lathe, material, outline, part, quad_path, reset, rod,  # noqa: E402
-                    sphere, strap, triangles, tube)
+                    slice_off, sphere, strap, triangles, tube)
 from mathutils import Vector  # noqa: E402
 
 A = 110          # where every action starts
@@ -53,23 +54,45 @@ BARREL = {
 
 
 def mats():
-    # Names matter: the game swaps in the theme's colours by material name.
+    # Names matter: the game swaps in the theme's colours and finishes by
+    # material name (src/three/rifle-model.ts).
     material('wood', '#a8743f', 0.6)
     material('walnut', '#6e4529', 0.5)
     material('synthetic', '#4b4d4a', 0.85)
     material('metal', '#2a2b2d', 0.35, 0.6)
     material('dark', '#151516', 0.5, 0.4)
+    material('bright', '#c9cbcc', 0.15, 1)      # polished bolts
+    material('stainless', '#b9bcbd', 0.3, 1)    # the stainless barrel, whatever the finish
     material('rubber', '#1c1c1b', 0.95)
-    material('glass', '#1d3347', 0.08, 0.2)
+    material('glass', '#1d3347', 0.08, 0.2)     # lenses, with a coloured coating in the game
     material('strap', '#8a5a2b', 0.9)
     material('rest', '#8d8a80', 0.85)
     material('paster', '#ffc629', 0.8)
+    material('marks', '#ecebe4', 0.5)           # white lines engraved on turrets
+    material('spacer', '#ecebe4', 0.4)          # the thin white line behind a butt pad or grip cap
 
 
 # ---------------------------------------------------------------- stocks
 
-def butt_pad(x0, top, bottom, depth):
-    return outline('pad', [[(x0 - 3.5, top, True), (x0 + 1, top, True), (x0 + 1, bottom, True), (x0 - 3.5, bottom, True)]], depth + 0.6, 1.4, 'rubber')
+def butt_pad(x0, top, bottom, depth, vents=True):
+    """A rubber butt pad with a white spacer line, its sides cut with vents."""
+    pad = outline('pad', [[(x0 - 3.5, top, True), (x0 - 0.2, top, True), (x0 - 0.2, bottom, True), (x0 - 3.5, bottom, True)]], depth + 0.6, 1.4, 'rubber')
+    if vents:
+        h = top - bottom
+        # Shallow slots pressed into each side (not right through).
+        side = (depth + 0.6) / 2 + 1.4
+        cut(pad, [box((x0 - 1.6, s * side, bottom + h * f), (2.6, 2.6, h * 0.11), 'rubber', 0.5) for f in (0.2, 0.37, 0.54, 0.71) for s in (-1, 1)])
+    spacer = outline('spacer', [[(x0 + 0.9, top - 0.3, True), (x0 + 1.3, top - 0.3, True), (x0 + 1.3, bottom + 0.3, True), (x0 + 0.9, bottom + 0.3, True)]],
+                     depth + 0.2, 0.4, 'spacer')
+    return [pad, spacer]
+
+
+def grip_cap(body, x0, x1, z, mat='walnut'):
+    """Splits a dark cap off the bottom of the pistol grip (below z, between x0
+    and x1), with a white spacer line above it."""
+    cap = slice_off(body, lambda: box(((x0 + x1) / 2, 0, z - 10), (x1 - x0, 30, 20), 'dark'), 'rubber')
+    line = slice_off(body, lambda: box(((x0 + x1) / 2, 0, z + 0.3), (x1 - x0, 30, 0.6), 'spacer'), 'spacer')
+    return [cap, line]
 
 
 def stud(x, up):
@@ -99,7 +122,7 @@ def sporter(name, mat, hole=False):
     if hole:
         loops.append([(88 + 11 * math.cos(t * math.pi / 8), -10 + 7.5 * math.sin(t * math.pi / 8)) for t in range(16)])
     body = outline(name, loops, depth, R, mat, smooth=True)
-    pieces = [body, butt_pad(10, comb + 2.6, -29, depth), stud(40, -26), stud(205, -9.5)]
+    pieces = [body, stud(40, -26), stud(205, -9.5)] + butt_pad(10, comb + 2.6, -29, depth) + grip_cap(body, 92, 112, -24.6)
     if hole:
         # A raised cheek rest on top of the comb.
         pieces.append(outline('cheek', [[(30, comb + 3.6), (76, comb + 2.6), (80, comb), (30, comb)]], 9, 2.2, mat, smooth=True))
@@ -113,7 +136,7 @@ def walnut():
     body = outline('stock-walnut', [pts], depth, R, 'walnut', smooth=True)
     # A dark fore-end tip.
     tip = outline('tip', [[(203, -1.4, True), (208, -1.8), (211, -4.5), (208, -8.1), (203, -8.1, True)]], depth - 0.4, 2.2, 'rubber', smooth=True)
-    return part('stock-walnut', [body, tip, butt_pad(10, 8.6, -25, depth), stud(42, -22.5), stud(194, -9)])
+    return part('stock-walnut', [body, tip, stud(42, -22.5), stud(194, -9)] + butt_pad(10, 8.6, -25, depth, vents=False))
 
 
 def benchrest():
@@ -122,7 +145,7 @@ def benchrest():
     body = outline('stock-benchrest', [butt], 12, R, 'wood', smooth=True)
     # The wide, flat fore-end that rides the front bag.
     fore = outline('fore', [[(108, -2, True), (243, -2, True), (244, -15.5, True), (120, -15.5, True), (110, -8)]], 20, R, 'wood', smooth=True)
-    return part('stock-benchrest', [body, fore, butt_pad(10, 9.6, -28, 12), stud(232, -18)])
+    return part('stock-benchrest', [body, fore, stud(232, -18)] + butt_pad(10, 9.6, -28, 12) + grip_cap(body, 92, 110, -25.8))
 
 
 def biathlon():
@@ -134,7 +157,7 @@ def biathlon():
     posts = [rod((x, 0, 12), (x, 0, 15), 1, 'metal', 8) for x in (36, 66)]
     # A deep curved butt plate that hooks under the shoulder.
     plate = outline('plate', [[(5, 14.5, True), (10, 14.5, True), (10, -24, True), (8, -26.5), (2.5, -30), (4.5, -23)]], 12.6, 1.4, 'rubber', smooth=True)
-    return part('stock-biathlon', [body, cheek, plate, stud(200, -9)] + posts)
+    return part('stock-biathlon', [body, cheek, plate, stud(200, -9)] + posts + grip_cap(body, 94, 112, -29.6))
 
 
 def chassis():
@@ -148,60 +171,120 @@ def chassis():
     risers = [rod((x, 0, 9), (x, 0, 11), 0.9, 'metal', 8) for x in (34, 68)]
     grip = outline('grip', [[(106, -7, True), (118, -7, True), (113, -30), (103, -31.5), (99, -27)]], 10, 3, 'synthetic', smooth=True)
     well = box((147, 0, -12), (16, 9, 9), 'metal', 1)
-    pad = butt_pad(9, 11.5, -24.5, 8)
-    return part('stock-chassis', [fore, skeleton, riser, grip, well, pad] + risers)
+    # Screw heads holding the grip and the riser.
+    screws = [lathe([(0, 0), (0, 1.3), (0.6, 1.3), (0.9, 0.9), (0.9, 0)], 'dark', 12, at=(x, s * 4.3, z), axis=(0, s, 0))
+              for x, z in ((40, 4), (70, 1)) for s in (-1, 1)]
+    screws += [lathe([(0, 0), (0, 1.1), (0.5, 1.1), (0.8, 0.7), (0.8, 0)], 'dark', 12, at=(108, s * 5.6, -16), axis=(0, s, 0)) for s in (-1, 1)]
+    return part('stock-chassis', [fore, skeleton, riser, grip, well] + risers + screws + butt_pad(9, 11.5, -24.5, 8), weighted=True)
 
 
 # ---------------------------------------------------------------- actions
 
 def guard(a):
     """Trigger blade and guard bow, with the bottom metal along the stock."""
-    blade = tube(quad_path((a + 10, 0, -7), [((a + 11.5, 0, -13), (a + 8, 0, -17.5))]), 0.9, 'metal')
+    blade = tube(quad_path((a + 10, 0, -7), [((a + 11.5, 0, -13), (a + 8, 0, -17.5))]), 0.9, 'bright')
+    # Grooves across the face of the blade, for a sure finger.
+    cut(blade, [box((a + 10.6 - k * 0.55, 0, -11 - k * 1.6), (0.5, 3, 0.35), 'bright', tilt=-25) for k in range(4)])
     bow = tube(quad_path((a + 1, 0, -9), [((a + 12, 0, -26), (a + 26, 0, -9))]), 1.1, 'metal')
     plate = box((a + 13, 0, -9.6), (36, 3.4, 1.4), 'metal', 0.5)
     return [blade, bow, plate]
 
 
 def rail(a, e, top):
-    """A slotted scope rail on top of the action."""
+    """A slotted scope rail on top of the action, screwed down at each end."""
     r = box(((a + e) / 2, 0, top - 1.1), (e - a - 4, 6, 2.6), 'metal', 0.5)
-    cut(r, [box((x, 0, top + 0.2), (1.6, 8, 1.4), 'metal') for x in range(int(a + 6), int(e - 4), 5)])
-    return r
+    cut(r, [box((x, 0, top + 0.2), (1.6, 8, 1.4), 'metal', 0.2) for x in range(int(a + 6), int(e - 4), 5)])
+    # Undercut sides, like a real rail's dovetail.
+    cut(r, [box(((a + e) / 2, s * 3.3, top - 1.6), (e - a, 1.2, 0.8), 'metal') for s in (-1, 1)])
+    return [r] + [screw((x, 0, top), (0, 0, 1), 1.0) for x in (a + 3.2, e - 4.6)]
+
+
+def screw(at, axis, r=1.0, mat='dark'):
+    """A round screw head with a slot across it, facing along axis (one of the
+    main directions)."""
+    head = lathe([(0, 0), (0, r), (0.35 * r, r), (0.6 * r, 0.75 * r), (0.6 * r, 0)], mat, 14, at=at, axis=axis)
+    ax = [abs(c) for c in Vector(axis).normalized()]
+    # The slot runs along x unless the head faces along x; then it runs along z.
+    along = 2 if ax[0] > 0.5 else 0
+    size = [0.35 * r, 0.35 * r, 0.35 * r]
+    size[along] = 2.6 * r
+    size[ax.index(max(ax))] = 0.6 * r
+    centre = Vector(at) + Vector(axis).normalized() * 0.65 * r
+    cut(head, [box(centre, size, mat)])
+    return head
+
+
+def pin(x, z, r=1.0, width=13.4):
+    """A pin through a box receiver, its ends showing on both sides."""
+    return rod((x, -width / 2 - 0.25, z), (x, width / 2 + 0.25, z), r, 'dark', 12)
+
+
+def bolt_knob(at, direction, r=3.4):
+    """A teardrop bolt knob with grip grooves, at the end of the handle."""
+    prof = [(0, 0), (0, 1.1), (1.4, 1.9), (3.2, r * 0.9), (4.6, r), (6.2, r * 0.92), (7.2, r * 0.6), (7.7, 0)]
+    return lathe(prof, 'metal', 24, at=at, axis=direction, ridges=(16, 0.22, 2.4, 6.4))
+
+
+def round_receiver(a, e, r=7):
+    """A round receiver: a front ring and rear bridge with a groove between."""
+    L = e - a
+    g = a + L * 0.4
+    return lathe([(a, 0), (a, r - 0.8), (a + 0.4, r - 0.3), (a + 1.2, r), (g - 0.5, r), (g - 0.2, r - 0.35), (g + 0.2, r - 0.35), (g + 0.5, r),
+                  (e - 1.5, r), (e - 0.5, r - 0.4), (e, r - 0.9), (e, 0)], 'metal', 32)
+
+
+def fluted_bolt(a, e, r=5):
+    """The bolt body, polished, with three grooves milled along it."""
+    bolt = lathe([(a - 2, 0), (a - 2, r - 0.4), (a - 1.6, r), (e - 4, r), (e - 4, 0)], 'bright', 24)
+    flutes = []
+    for k in range(3):
+        t = k * 2 * math.pi / 3 + 0.5
+        flutes.append(rod((a + 6, r * 1.02 * math.cos(t), r * 1.02 * math.sin(t)), (e - 10, r * 1.02 * math.cos(t), r * 1.02 * math.sin(t)), 0.9, 'bright', 10))
+    cut(bolt, flutes)
+    return bolt
 
 
 def bolt_action(name, L):
     a, e = A, A + L
-    rec = lathe([(a, 0), (a, 6.3), (a + 1.2, 7), (e - 1.5, 7), (e, 6.4), (e, 0)], 'metal', 28)
+    rec = round_receiver(a, e)
     # Ejection port on the right, with the bolt showing through it.
     cut(rec, [box((a + L * 0.55, RIGHT * 6, 3.8), (L * 0.34, 6, 5), 'metal', 1)])
-    bolt = lathe([(a - 2, 0), (a - 2, 5), (e - 4, 5), (e - 4, 0)], 'dark', 20)
-    shroud = lathe([(a - 15, 0), (a - 15, 3.2), (a - 11, 4.6), (a - 2, 5.4), (a, 5.4), (a, 0)], 'metal', 20)
-    lug = lathe([(e - 6, 0), (e - 6, 7.4), (e, 7.4), (e, 0)], 'metal', 28)
-    handle = rod((a + 7, RIGHT * 4, 1.5), (a + 1, RIGHT * 11.5, -9), 1.3, 'metal', 10, 1.0)
-    knob = sphere((a + 0.5, RIGHT * 12, -10.5), 3.2, 'metal', (1, 1, 1.25))
-    return part('layout-' + name, [rec, bolt, shroud, lug, handle, knob, rail(a, e, 9.2)] + guard(a))
+    bolt = fluted_bolt(a, e)
+    shroud = lathe([(a - 15, 0), (a - 15, 2.6), (a - 14.4, 3.2), (a - 11, 4.6), (a - 2.6, 5.4), (a - 2, 5.6), (a, 5.6), (a, 0)], 'metal', 24)
+    # The cocking pin, peeping out of the back of the shroud.
+    cocking = rod((a - 15.6, 0, 0), (a - 14.8, 0, 0), 1.1, 'dark', 12)
+    lug = lathe([(e - 6, 0), (e - 6, 7.4), (e, 7.4), (e, 0)], 'metal', 32)
+    handle = rod((a + 7, RIGHT * 4, 1.5), (a + 1, RIGHT * 11.5, -9), 1.3, 'metal', 12, 1.0)
+    d = Vector((a + 1, RIGHT * 11.5, -9)) - Vector((a + 7, RIGHT * 4, 1.5))
+    knob = bolt_knob(Vector((a + 1, RIGHT * 11.5, -9)) - d.normalized() * 0.6, d)
+    # Safety lever behind the handle, and the bolt release on the left.
+    safety = box((a - 3, RIGHT * 6.6, -2), (4.2, 1.4, 2.2), 'metal', 0.5)
+    release = box((a + 4, -RIGHT * 6.9, 2.5), (5, 1.0, 2.4), 'metal', 0.4)
+    return part('layout-' + name, [rec, bolt, shroud, cocking, lug, handle, knob, safety, release] + rail(a, e, 9.2) + guard(a), weighted=True)
 
 
 def straight_pull():
     L = ACTION_LENGTH['straight-pull']
     a, e = A, A + L
-    rec = lathe([(a, 0), (a, 6.3), (a + 1.2, 7), (e - 1.5, 7), (e, 6.4), (e, 0)], 'metal', 28)
+    rec = round_receiver(a, e)
     cut(rec, [box((a + L * 0.55, RIGHT * 6, 3.8), (L * 0.36, 6, 5), 'metal', 1)])
-    bolt = lathe([(a - 2, 0), (a - 2, 5), (e - 4, 5), (e - 4, 0)], 'dark', 20)
+    bolt = fluted_bolt(a, e)
     carrier = box((a + 16, RIGHT * 7.4, 1.5), (26, 1.6, 4.5), 'metal', 0.6)
-    lever = rod((a + 6, RIGHT * 8, 1.5), (a - 4, RIGHT * 11, 1.5), 1.2, 'metal', 10)
+    lever = rod((a + 6, RIGHT * 8, 1.5), (a - 4, RIGHT * 11, 1.5), 1.2, 'metal', 12)
     knob = sphere((a - 5.5, RIGHT * 11.5, 1.5), 3, 'metal')
-    shroud = lathe([(a - 8, 0), (a - 8, 4), (a, 5.4), (a, 0)], 'metal', 20)
-    return part('layout-straight-pull', [rec, bolt, carrier, lever, knob, shroud, rail(a, e, 9.2)] + guard(a))
+    shroud = lathe([(a - 8, 0), (a - 8, 3.4), (a - 7.4, 4), (a, 5.4), (a, 0)], 'metal', 24)
+    return part('layout-straight-pull', [rec, bolt, carrier, lever, knob, shroud] + rail(a, e, 9.2) + guard(a), weighted=True)
 
 
 def hammer(x, top):
-    """A hammer spur at the back of the action."""
-    return outline('hammer', [[(x + 3, top - 4, True), (x + 4, top + 1), (x - 1, top + 5), (x - 4.5, top + 5.5), (x - 3, top + 3.5), (x - 1, top - 4, True)]], 3, 0.8, 'metal')
+    """A hammer spur at the back of the action, with grooves on the spur."""
+    h = outline('hammer', [[(x + 3, top - 4, True), (x + 4, top + 1), (x - 1, top + 5), (x - 4.5, top + 5.5), (x - 3, top + 3.5), (x - 1, top - 4, True)]], 3, 0.8, 'metal')
+    cut(h, [box((x - 2.6 + k * 0.9, 0, top + 5.6 - k * 0.15), (0.35, 5, 1.2), 'metal') for k in range(4)])
+    return h
 
 
 def box_receiver(a, e, low, mat='metal', width=13.4):
-    return box(((a + e) / 2, 0, (7 + low) / 2), (e - a, width, 7 - low), mat, 1.8, 3)
+    return box(((a + e) / 2, 0, (7 + low) / 2), (e - a, width, 7 - low), mat, 1.8, 4)
 
 
 def lever_action():
@@ -210,34 +293,39 @@ def lever_action():
     rec = box_receiver(a, e, -9)
     gate = box((a + L * 0.62, RIGHT * 6.75, -3.5), (14, 0.5, 4.5), 'dark', 0.2)
     lever = tube(quad_path((a + 4, 0, -9), [((a + 1, 0, -24), (a + 14, 0, -25)), ((a + 30, 0, -26), (a + 36, 0, -9))]), 1.6, 'metal')
-    blade = tube(quad_path((a + 12, 0, -8), [((a + 13, 0, -13), (a + 10, 0, -17))]), 0.9, 'metal')
+    blade = tube(quad_path((a + 12, 0, -8), [((a + 13, 0, -13), (a + 10, 0, -17))]), 0.9, 'bright')
     # The tube magazine under the barrel, held by a band.
-    mag = lathe([(e, 0), (e, 2.6), (e + 92, 2.6), (e + 93, 2.2), (e + 93, 0)], 'metal', 18, at=(0, 0, -7.2))
+    mag = lathe([(e, 0), (e, 2.6), (e + 92, 2.6), (e + 92.6, 2.4), (e + 93, 2.0), (e + 93, 0)], 'metal', 18, at=(0, 0, -7.2))
     band = box((e + 86, 0, -4.5), (4, 7.5, 9.5), 'metal', 1.2)
-    return part('layout-lever', [rec, gate, lever, blade, mag, band, hammer(a, 7)])
+    pins = [pin(a + 8, -5), pin(a + 30, -6, 0.8), pin(a + 46, 1, 0.8)]
+    return part('layout-lever', [rec, gate, lever, blade, mag, band, hammer(a, 7)] + pins, weighted=True)
 
 
 def falling_block():
     L = ACTION_LENGTH['falling-block']
     a, e = A, A + L
-    rec = box(((a + e) / 2, 0, -3), (L, 13.6, 20), 'metal', 2, 3)
-    pin = rod((a + L * 0.7, -7, -5), (a + L * 0.7, 7, -5), 1.8, 'metal', 14)
+    rec = box(((a + e) / 2, 0, -3), (L, 13.6, 20), 'metal', 2, 4)
+    pin_ = rod((a + L * 0.7, -7, -5), (a + L * 0.7, 7, -5), 1.8, 'dark', 14)
     block = box((a + 6, 0, 2), (6, 13.9, 9), 'dark', 0.8)
     lever = tube(quad_path((a + 32, 0, -13), [((a + 30, 0, -22), (a + 16, 0, -25)), ((a + 2, 0, -27), (a - 2, 0, -21))]), 1.7, 'metal')
-    blade = tube(quad_path((a + 14, 0, -12), [((a + 15, 0, -16), (a + 12, 0, -19))]), 0.9, 'metal')
-    return part('layout-falling-block', [rec, pin, block, lever, blade, hammer(a + 4, 7)])
+    blade = tube(quad_path((a + 14, 0, -12), [((a + 15, 0, -16), (a + 12, 0, -19))]), 0.9, 'bright')
+    pins = [pin(a + 12, -8, 0.9, 13.6), pin(a + 40, -10, 0.9, 13.6)]
+    return part('layout-falling-block', [rec, pin_, block, lever, blade, hammer(a + 4, 7)] + pins, weighted=True)
 
 
 def break_open():
     L = ACTION_LENGTH['break-open']
     a, e = A, A + L
     rec = box_receiver(a, e, -8, width=13.8)
-    hinge = rod((e - 4, -7.5, -5), (e - 4, 7.5, -5), 3.6, 'metal', 20)
-    pin = rod((e - 4, -7.9, -5), (e - 4, 7.9, -5), 1.2, 'dark', 10)
+    hinge = rod((e - 4, -7.5, -5), (e - 4, 7.5, -5), 3.6, 'metal', 24)
+    pin_ = rod((e - 4, -7.9, -5), (e - 4, 7.9, -5), 1.2, 'dark', 12)
     lever = outline('top-lever', [[(a + 2, 9, True), (a + 14, 9.5), (a + 16, 8, True), (a + 2, 7, True)]], 4, 0.9, 'metal')
     # The barrel's lump under the hinge.
     lump = box((e + 6, 0, -4), (12, 7, 6), 'metal', 1.5)
-    return part('layout-break-open', [rec, hinge, pin, lever, lump, hammer(a + 2, 7)] + guard(a))
+    # A thin inlaid border around each side panel.
+    border = [box(((a + e) / 2 - 2, s * 6.95, -0.5), (L - 14, 0.2, 10), 'stainless', 0.1) for s in (-1, 1)]
+    inner = [box(((a + e) / 2 - 2, s * 7.0, -0.5), (L - 15.2, 0.2, 8.8), 'metal', 0.1) for s in (-1, 1)]
+    return part('layout-break-open', [rec, hinge, pin_, lever, lump, hammer(a + 2, 7)] + border + inner + guard(a), weighted=True)
 
 
 def pump():
@@ -245,39 +333,46 @@ def pump():
     a, e = A, A + L
     rec = box_receiver(a, e, -9)
     cut(rec, [box((a + L * 0.5, RIGHT * 6.7, 2), (L * 0.32, 4, 5), 'metal', 1)])
-    port = box((a + L * 0.5, RIGHT * 5.5, 2), (L * 0.32, 1, 5), 'dark')
+    port = box((a + L * 0.5, RIGHT * 5.5, 2), (L * 0.32, 1, 5), 'bright')
     # The ribbed slide under the barrel.
-    slide = [box((e + 52, 0, -7.5), (44, 13, 10.5), 'synthetic', 3, 3)]
+    slide = [box((e + 52, 0, -7.5), (44, 13, 10.5), 'synthetic', 3, 4)]
     slide += [box((x, 0, -7.5), (1.8, 13.8, 11.2), 'synthetic', 0.8) for x in range(int(e + 34), int(e + 72), 5)]
     bars = [rod((e + 32, s * 4.5, -6), (e - 4, s * 4.5, -6), 0.8, 'metal', 8) for s in (-1, 1)]
-    mag = lathe([(e, 0), (e, 2.6), (e + 98, 2.6), (e + 99, 2.2), (e + 99, 0)], 'metal', 18, at=(0, 0, -7.2))
-    return part('layout-pump', [rec, port, mag] + slide + bars + guard(a))
+    mag = lathe([(e, 0), (e, 2.6), (e + 98, 2.6), (e + 98.6, 2.4), (e + 99, 2.0), (e + 99, 0)], 'metal', 18, at=(0, 0, -7.2))
+    pins = [pin(a + 6, -6, 0.8), pin(a + 50, -6, 0.8)]
+    return part('layout-pump', [rec, port, mag] + slide + bars + pins + guard(a), weighted=True)
 
 
 def semi_auto():
     L = ACTION_LENGTH['semi-auto']
     a, e = A, A + L
-    upper = box(((a + e) / 2, 0, 3.5), (L, 11, 7.5), 'metal', 1.5, 3)
+    upper = box(((a + e) / 2, 0, 3.5), (L, 11, 7.5), 'metal', 1.5, 4)
     cut(upper, [box((a + L * 0.5, RIGHT * 5.5, 3.5), (L * 0.3, 3, 4), 'metal', 0.8)])
-    lower = box(((a + e) / 2 - 2, 0, -4.5), (L - 4, 13, 9), 'metal', 1.5, 3)
+    carrier = box((a + L * 0.5, RIGHT * 4.6, 3.5), (L * 0.3, 1, 4), 'bright')
+    lower = box(((a + e) / 2 - 2, 0, -4.5), (L - 4, 13, 9), 'metal', 1.5, 4)
     mag = outline('mag', [[(a + 30, -9, True), (a + 46, -9, True), (a + 48, -28), (a + 33, -29.5, True)]], 7.5, 1, 'dark')
+    # Grip ribs on the magazine's sides.
+    cut(mag, [box((a + 38 + k * 0.4, 0, -14 - k * 3), (9, 10, 0.6), 'dark', 0.2, tilt=-6) for k in range(4)])
     base = box((a + 40.5, 0, -30), (17, 8.5, 2), 'metal', 0.6)
-    handle = rod((e - 10, RIGHT * 5.5, 4), (e - 10, RIGHT * 10, 4), 1, 'metal', 8)
+    release = box((a + 28, RIGHT * 6.8, -4), (3, 1, 3), 'metal', 0.4)
+    handle = rod((e - 10, RIGHT * 5.5, 4), (e - 10, RIGHT * 10, 4), 1, 'metal', 10)
     knob = sphere((e - 10, RIGHT * 10.5, 4), 2, 'metal', (1.4, 1, 1))
-    return part('layout-semi-auto', [upper, lower, mag, base, handle, knob, rail(a, e, 9.2)] + guard(a))
+    pins = [pin(a + 8, -5, 0.8, 13), pin(a + 50, -5, 0.8, 13)]
+    return part('layout-semi-auto', [upper, carrier, lower, mag, base, release, handle, knob] + pins + rail(a, e, 9.2) + guard(a), weighted=True)
 
 
 def benchrest_special():
     L = ACTION_LENGTH['benchrest-special']
     a, e = A, A + L
-    rec = lathe([(a, 0), (a, 8), (a + 1.5, 9), (e - 1.5, 9), (e, 8.2), (e, 0)], 'metal', 32)
-    flat = box(((a + e) / 2, 0, -5), (L, 14, 8), 'metal', 1.2)
+    rec = round_receiver(a, e, 9)
+    flat = box(((a + e) / 2, 0, -5), (L, 14, 8), 'metal', 1.2, 3)
     cut(rec, [box((a + L * 0.45, RIGHT * 8, 3), (L * 0.32, 6, 7), 'metal', 1.2)])
-    bolt = lathe([(a - 2, 0), (a - 2, 6), (e - 4, 6), (e - 4, 0)], 'dark', 20)
-    shroud = lathe([(a - 10, 0), (a - 10, 4), (a, 6), (a, 0)], 'metal', 20)
-    handle = rod((a + 6, RIGHT * 5, 2), (a + 2, RIGHT * 13, -2), 1.3, 'metal', 10)
-    knob = sphere((a + 1.5, RIGHT * 14, -2.5), 3, 'metal')
-    return part('layout-benchrest-special', [rec, flat, bolt, shroud, handle, knob, rail(a, e, 11)] + guard(a))
+    bolt = fluted_bolt(a, e, 6)
+    shroud = lathe([(a - 10, 0), (a - 10, 3.4), (a - 9.4, 4), (a, 6), (a, 0)], 'metal', 24)
+    handle = rod((a + 6, RIGHT * 5, 2), (a + 2, RIGHT * 13, -2), 1.3, 'metal', 12)
+    d = Vector((a + 2, RIGHT * 13, -2)) - Vector((a + 6, RIGHT * 5, 2))
+    knob = bolt_knob(Vector((a + 2, RIGHT * 13, -2)) - d.normalized() * 0.6, d, 3.1)
+    return part('layout-benchrest-special', [rec, flat, bolt, shroud, handle, knob] + rail(a, e, 11) + guard(a), weighted=True)
 
 
 # ---------------------------------------------------------------- barrels
@@ -294,7 +389,7 @@ def barrel(name):
         prof = [(0, 0), (0, shank), (12, shank), (16, r0)] + [(x, r_at(x)) for x in (40, 80, 120)] + [(length - 0.8, r1), (length, r1 - 0.5)]
     # A recessed crown at the muzzle.
     prof += [(length, r1 * 0.38), (length - 1.5, r1 * 0.38), (length - 1.5, 0)]
-    pieces = [lathe(prof, 'metal', 24)]
+    pieces = [lathe(prof, 'stainless' if name == 'barrel-stainless' else 'metal', 24)]
     if name == 'barrel-fluted':
         x0, x1 = 34, length - 30
         flutes = []
@@ -383,39 +478,67 @@ def scope(name, length, tube_r, obj_r, kind):
     """A scope turned on the lathe, with turrets, at the height the rings hold it (20 up)."""
     up = 20
     eye = 7 if kind != 'low' else 6
-    prof = [(0, 0), (0, eye - 0.6), (0.6, eye), (12, eye), (16, tube_r + 1.1), (20, tube_r + 1.1), (21, tube_r), (length - 26, tube_r),
-            (length - 14, obj_r), (length - 0.6, obj_r), (length, obj_r - 0.6), (length, 0)]
-    body = lathe(prof, 'metal', 32, at=(0, 0, up))
-    # A knurled power ring just ahead of the eyepiece.
-    ribs = [lathe([(x, tube_r + 1.1), (x + 0.6, tube_r + 1.1), (x + 0.6, tube_r + 1.5), (x, tube_r + 1.5)], 'dark', 32, closed=True, at=(0, 0, up))
-            for x in (15.5, 17, 18.5)]
-    lens_rear = lathe([(-0.1, 0), (-0.1, eye - 1.4), (0.2, eye - 1.4), (0.2, 0)], 'glass', 24, at=(0, 0, up))
-    lens_front = lathe([(length - 1.2, 0), (length - 1.2, obj_r - 1.2), (length + 0.1, obj_r - 1.2), (length + 0.1, 0)], 'glass', 32, at=(0, 0, up))
+    # The lenses sit back inside each end, behind a lip.
+    prof = [(1.6, 0), (1.6, eye - 1.3), (0, eye - 1.3), (0, eye - 0.6), (0.6, eye), (12, eye), (13, eye - 0.4), (16, tube_r + 1.1), (20, tube_r + 1.1),
+            (21, tube_r), (length - 26, tube_r), (length - 14, obj_r), (length - 2, obj_r), (length - 1.4, obj_r + 0.25), (length - 0.5, obj_r + 0.25),
+            (length, obj_r - 0.3), (length, obj_r - 1.1), (length - 2.6, obj_r - 1.1), (length - 2.6, 0)]
+    body = lathe(prof, 'metal', 40, at=(0, 0, up))
+    # A rubber eye guard, and a ridged power ring just ahead of the eyepiece.
+    guard_ = lathe([(-1.5, eye - 1.2), (-1.5, eye - 0.1), (-1.0, eye + 0.4), (2.5, eye + 0.4), (2.5, eye - 1.2)], 'rubber', 40, at=(0, 0, up), closed=True)
+    power = lathe([(14.6, tube_r + 1.05), (14.6, tube_r + 1.5), (19.4, tube_r + 1.5), (19.4, tube_r + 1.05)], 'dark', 0, at=(0, 0, up), closed=True,
+                  ridges=(48, 0.16, 14.5, 19.5))
+    dot = box((17, 0, up + tube_r + 1.55), (0.5, 0.6, 0.2), 'marks')
+    lens_rear = lathe([(1.5, 0), (1.5, eye - 1.3), (1.75, eye - 1.3), (1.75, 0)], 'glass', 32, at=(0, 0, up))
+    lens_front = lathe([(length - 2.75, 0), (length - 2.75, obj_r - 1.1), (length - 2.5, obj_r - 1.1), (length - 2.5, 0)], 'glass', 40, at=(0, 0, up))
     mid = length * (0.42 if kind != 'target' else 0.36)
-    saddle = box((mid, 0, up), (14, tube_r * 2 + 2, tube_r * 2 + 2), 'metal', 2)
+    saddle = box((mid, 0, up), (14, tube_r * 2 + 2, tube_r * 2 + 2), 'metal', 2, 4)
     t_r, t_h = {'low': (2.6, 3.5), 'target': (3.6, 7), 'long': (4.2, 7.5)}[kind]
-    top = lathe([(0, 0), (0, t_r), (t_h, t_r), (t_h + 0.6, t_r - 0.6), (t_h + 0.6, 0)], 'metal', 20, at=(mid, 0, up + tube_r + 0.6), axis=(0, 0, 1))
-    side = lathe([(0, 0), (0, t_r * 0.9), (t_h * 0.8, t_r * 0.9), (t_h * 0.8 + 0.5, t_r * 0.9 - 0.5), (t_h * 0.8 + 0.5, 0)], 'metal', 20,
-                 at=(mid, RIGHT * (tube_r + 0.6), up), axis=(0, RIGHT, 0))
-    marks = [box((mid + t_r * math.cos(k * math.pi / 5), t_r * math.sin(k * math.pi / 5), up + tube_r + t_h * 0.6), (0.3, 0.3, t_h * 0.5), 'paster')
-             for k in range(10)] if kind != 'low' else []
-    pieces = [body, lens_rear, lens_front, saddle, top, side] + ribs + marks
+
+    def turret(at, axis, r, h, ridged=True):
+        # A base, then a cap with grip ridges and a rounded top.
+        prof = [(0, 0), (0, r + 0.5), (h * 0.3, r + 0.5), (h * 0.3, r), (h - 0.5, r), (h, r - 0.6), (h, 0)]
+        return lathe(prof, 'metal', 32, at=at, axis=axis, ridges=(28, 0.28, h * 0.42, h - 0.6) if ridged else None)
+
+    top = turret((mid, 0, up + tube_r + 0.6), (0, 0, 1), t_r, t_h, kind != 'low')
+    side = turret((mid, RIGHT * (tube_r + 0.6), up), (0, RIGHT, 0), t_r * 0.9, t_h * 0.8, kind != 'low')
+    pieces = [body, guard_, power, dot, lens_rear, lens_front, saddle, top, side]
+    if kind != 'low':
+        # White click marks engraved round the base of the elevation turret.
+        base = t_h * 0.3
+        for k in range(20):
+            t = k * math.pi / 10
+            long_ = k % 5 == 0
+            hgt = base * (0.8 if long_ else 0.5)
+            pieces.append(box((mid + (t_r + 0.5) * math.cos(t), (t_r + 0.5) * math.sin(t), up + tube_r + 0.6 + base - hgt / 2 - 0.05),
+                              (0.24, 0.24, hgt), 'marks'))
+        # The zero line on the saddle the marks line up with.
+        pieces.append(box((mid - t_r - 0.7, 0, up + tube_r + 1.0), (1.6, 0.3, 0.2), 'marks'))
     if kind == 'long':
-        pieces.append(lathe([(0, 0), (0, 4.8), (2.5, 4.8), (2.5, 0)], 'metal', 24, at=(mid, -RIGHT * (tube_r + 0.6), up), axis=(0, -RIGHT, 0)))
+        # The side focus knob on the left.
+        pieces.append(lathe([(0, 0), (0, 4.8), (2.8, 4.8), (3.2, 4.3), (3.2, 0)], 'metal', 32, at=(mid, -RIGHT * (tube_r + 0.6), up), axis=(0, -RIGHT, 0),
+                            ridges=(30, 0.3, 0.2, 2.8)))
+        pieces.append(lathe([(0, 0), (0, 2.2), (0.6, 2.2), (0.6, 0)], 'metal', 24, at=(mid, -RIGHT * (tube_r + 3.6), up), axis=(0, -RIGHT, 0)))
     if kind == 'target':
         # A sunshade on the front.
-        pieces.append(lathe([(length - 0.5, obj_r - 0.2), (length + 18, obj_r - 0.2), (length + 18, obj_r - 0.9), (length - 0.5, obj_r - 0.9)], 'metal', 32,
+        pieces.append(lathe([(length - 0.5, obj_r - 0.2), (length + 18, obj_r - 0.2), (length + 18, obj_r - 0.9), (length - 0.5, obj_r - 0.9)], 'metal', 40,
                             closed=True, at=(0, 0, up)))
-    return part(name, pieces)
+    return part(name, pieces, weighted=True)
 
 
 def scope_ring(name, tube_r):
+    """A two-piece ring: the cap screwed down on the base at both sides, the
+    base clamped to the rail by a cross bolt."""
     up = 20
-    ring = lathe([(-2.2, tube_r), (2.2, tube_r), (2.2, tube_r + 1.6), (-2.2, tube_r + 1.6)], 'metal', 28, closed=True, at=(0, 0, up))
+    outer = tube_r + 1.6
+    ring = lathe([(-2.2, tube_r), (2.2, tube_r), (2.2, outer - 0.3), (1.9, outer), (-1.9, outer), (-2.2, outer - 0.3)], 'metal', 40, closed=True, at=(0, 0, up))
+    ears = [box((0, s * (outer + 0.6), up), (4.4, 2.6, 2.4), 'metal', 0.6) for s in (-1, 1)]
+    seams = [box((0, s * (outer + 0.6), up), (4.6, 2.8, 0.18), 'dark') for s in (-1, 1)]
+    screws = [screw((x, s * (outer + 0.6), up + 1.2), (0, 0, 1), 0.75) for x in (-1.1, 1.1) for s in (-1, 1)]
     leg = box((0, 0, (6 + up - tube_r) / 2), (4.4, 5, up - tube_r - 6 + 0.8), 'metal', 0.6)
     clamp = box((0, 0, 6.8), (5, 8.5, 2.4), 'metal', 0.6)
-    screw = rod((0, -4.8, 6.8), (0, -6.2, 6.8), 1.1, 'dark', 8)
-    return part(name, [ring, leg, clamp, screw])
+    nut = lathe([(0, 0), (0, 1.5), (1.3, 1.5), (1.6, 1.2), (1.6, 0)], 'dark', 6, at=(0, RIGHT * 4.25, 6.8), axis=(0, RIGHT, 0), exact=True)
+    bolt_end = lathe([(0, 0), (0, 1.0), (0.8, 1.0), (1.0, 0.7), (1.0, 0)], 'dark', 16, at=(0, -RIGHT * 4.25, 6.8), axis=(0, -RIGHT, 0))
+    return part(name, [ring, leg, clamp, nut, bolt_end] + ears + seams + screws, weighted=True)
 
 
 # ---------------------------------------------------------------- supports
@@ -472,6 +595,10 @@ def harness():
 
 def build():
     reset()
+    # Seen up close, so round parts and outlines are cut finer than the range's.
+    common.SEG = 2
+    common.OUTLINE_ROUNDS = 4
+    common.OUTLINE_BEVEL = 4
     mats()
     sporter('stock-hardwood', 'wood')
     sporter('stock-synthetic', 'synthetic')

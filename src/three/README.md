@@ -15,10 +15,16 @@ view is shown, so Lite mode (Shop tab, Settings) never loads it.
 | `winter-scene.ts` | The Snowfence Nordic Centre, where the winter biathlon is shot: the Blender venue (mats, five-circle target boards at 50 m, snow fences, ski trail and penalty loop, timing hut, stand, floodlights, spruce woods) under a code-made winter sky. A daytime race in the light theme, an evening race under the floodlights in the dark one. `addWinterBackdrop` gives the venue alone, for views that draw their own things on it (same axes as the range; the target boards are the piece named `targets`); `mountWinterScene` is the Calendar's venue picture, with your rifle on the middle mat. |
 | `match-scene.ts` | Match day on the Calendar: the range from beside the line while you make your call, gliding to just behind your shooter while the stage is shot, with a spotting-scope close-up of the targets in the top corner. Draws only while something moves, then stops. With "reduce motion" on it never moves: it stays behind the shooter and each shot's result just appears. |
 | `match-props.ts` | What moves on match day, all made in code: your shooter (highlighter cap, eyes and ears) at the bench, prone on a mat or standing; Marg the range officer, who raises an arm for her calls; the crowd behind the rope, who hop and cheer; wind flags that blow as hard as the stage's wind; and the stage's targets (plain circle, square or diamond plates that fall or swing, or a paper card that shows the holes). No clock or page here, so the tests run it. |
-| `stage.ts` | What every 3D view shares: the canvas, sizing, soft room reflections for metal and glass, colours from the theme, and freeing old views so a phone doesn't run out. |
+| `surfaces.ts` | The pictures on the rifle's surfaces: the two wood photos (loaded with the parts kit), and the checkering and stippling, drawn in code. Each wooden stock's checkered panels are outlined in `PANELS`. |
+| `inspect.ts` | "Look closer" (the button on the Build screen's turntable): the rifle full screen in a photo studio, with a soft shadow under it. Drag to turn it, pinch to zoom in where you point, two fingers to slide it. Always in the light theme's colours, since it's a photo. Draws only while it moves. |
+| `stage.ts` | What every 3D view shares: the canvas, sizing, soft room reflections for metal and glass (or, for the turntable and "Look closer", a photo studio of long soft lights), colours from the theme, and freeing old views so a phone doesn't run out. |
 
 Colours for the rifle come from the CSS variables in
 `src/styles/theme.css` (`--wood`, `--metal` and so on), so a theme switch
-repaints it; the Blender material names say which colour goes where. The
-wood grain is a small picture drawn in code. The range's own colours are
-set in `tools/blender/range.py`.
+repaints it; the Blender material names say which colour and finish goes
+where (`materials()` in `rifle-model.ts`). The wood is the theme colour
+times a wood photo under clear lacquer; blued and oiled steel get a thin
+clear coat, satin is bare bright metal, ceramic is a flat coating, bolts
+are polished, and lenses have a coloured coating shimmer. The small
+grain picture drawn in code stands in until the photos load. The range's
+own colours are set in `tools/blender/range.py`.
