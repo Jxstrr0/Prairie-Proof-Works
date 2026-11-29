@@ -113,6 +113,7 @@ export const LESSONS: readonly Lesson[] = [
       'Customers come to the counter with a brief: a bore, sometimes a layout or a weight, a grade to reach on the range, and always the house proof. They’re on the Shop screen, and new ones come in after each match.',
       'Take one at a time. Its rifle goes on the order bench, so your match rifle stays put: switch benches at the top of the Build and Range screens. A test only counts for the exact rifle you tested, and grouping counts on the paper lane.',
       'Hand it over on the Shop screen once every line says Done. The rifle leaves with its parts (the plain starter parts stay), so your profit is the pay less what those parts cost. Hand it over before its match is shot, or the customer goes elsewhere.',
+      'Beat a brief’s grade and the customer pays a bonus. Every order handed over builds the shop’s reputation (stars on the Shop screen); a late or dropped one costs some. More stars bring bigger briefs, a third customer at the counter, and the two clubs: the Windrow Long Range Team and the Rail Spur Cowboy Club.',
     ],
   },
   {
@@ -149,6 +150,7 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
   { term: 'Proof load', meaning: 'A deliberately strong shot fired remotely from behind the wall, to test the rifle holds. Shown as ×1.00 to ×1.60.' },
   { term: 'Purse', meaning: 'Prize money. Gold takes the full purse; silver and bronze take a share.' },
   { term: 'Range officer', meaning: 'Runs the line and makes the safety calls. At the proof bench, that’s Marg Halvorsen.' },
+  { term: 'Reputation', meaning: 'Your shop’s name with customers, up to five stars (Shop screen, Custom orders). Handing over orders builds it, beating the brief builds it faster, and a late or dropped order costs some. More stars bring bigger orders and the clubs.' },
   { term: 'Second shooter', meaning: `A second shooter joins from season ${SECOND_SHOOTER.fromSeason}, or sooner after ${SECOND_SHOOTER.medals} medals in a season, for a one-off signing fee. With two, you pick who goes on the line for each match on the Calendar.` },
   { term: 'Skill stars', meaning: 'A shooter’s level at one kind of match, up to five stars. They come from shooting that kind of match for you, and each one steadies the hold and the wind reading.' },
   { term: 'Shop time', meaning: 'Working hours before the next match. Range tests use it up.' },

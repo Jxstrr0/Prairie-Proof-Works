@@ -35,12 +35,14 @@ export interface OrderBook {
   done: string[];
   /** Orders handed over, all career. */
   delivered: number;
+  /** Reputation points: up for orders handed over (more for beating the brief), down for lapsed or dropped ones. Stars come from these. */
+  rep: number;
   /** The customer whose order just ran out, to tell the player once (null once told). */
   lapsed: string | null;
 }
 
 export function newOrderBook(): OrderBook {
-  return { taken: null, done: [], delivered: 0, lapsed: null };
+  return { taken: null, done: [], delivered: 0, rep: 0, lapsed: null };
 }
 
 const GRADES: readonly Grade[] = ['A', 'B', 'C', 'D', 'F'];
@@ -64,11 +66,29 @@ function boreOpen(bore: BoreId, tier: number): boolean {
   return (BORES.find((b) => b.id === bore)?.unlockTier ?? 9) <= tier;
 }
 
-/** Briefs a customer could bring in now: open at your workshop level and not done this season. */
+/** The shop's reputation stars, 0 to 5, from its reputation points. */
+export function orderStars(rep: number): number {
+  return ORDERS.starPoints.filter((p) => rep >= p).length;
+}
+
+/** Points still to go for the next star, or null at five. */
+export function pointsToNextStar(rep: number): number | null {
+  const next = ORDERS.starPoints[orderStars(rep)];
+  return next === undefined ? null : next - rep;
+}
+
+/** Briefs a customer could bring in now: open at your workshop level and reputation, and not done this season. */
 export function eligibleBriefs(career: Career): OrderBrief[] {
   const book = career.orders;
+  const stars = orderStars(book.rep);
   return ORDER_BRIEFS.filter(
-    (b) => b.tier <= career.tier && boreOpen(b.bore, career.tier) && briefLayouts(b, career.tier).length > 0 && !book.done.includes(b.id) && book.taken?.briefId !== b.id,
+    (b) =>
+      b.tier <= career.tier &&
+      (b.stars ?? 0) <= stars &&
+      boreOpen(b.bore, career.tier) &&
+      briefLayouts(b, career.tier).length > 0 &&
+      !book.done.includes(b.id) &&
+      book.taken?.briefId !== b.id,
   );
 }
 
@@ -82,7 +102,17 @@ export function orderBoard(career: Career): OrderBrief[] {
   const pool = eligibleBriefs(career);
   const stream = createStream(`orders|${career.season}|${career.next}`, 'board');
   const picked: OrderBrief[] = [];
-  while (pool.length > 0 && picked.length < ORDERS.offers) {
+  const offers = orderStars(career.orders.rep) >= 3 ? ORDERS.offersWithName : ORDERS.offers;
+  // The clubs (customers you only get with a name) always get a place on the board when they're open.
+  const clubs = pool.filter((b) => (b.stars ?? 0) > 0);
+  if (clubs.length > 0) {
+    const club = clubs[stream.int(0, clubs.length - 1)];
+    if (club) {
+      picked.push(club);
+      pool.splice(pool.indexOf(club), 1);
+    }
+  }
+  while (pool.length > 0 && picked.length < offers) {
     const [brief] = pool.splice(stream.int(0, pool.length - 1), 1);
     if (brief) picked.push(brief);
   }
@@ -190,25 +220,55 @@ export function partsLeaving(build: Build): string[] {
   return [build.layout, ...SLOTS.map((s) => build.parts[s.id])].filter((id) => !keep.has(id));
 }
 
-/** Hands the order over and takes the pay. Null if there's no order or the rifle doesn't meet the brief. */
+/**
+ * How far the order rifle beats the brief: one step for each grade better
+ * than asked, on the grouping and heat string lines, up to ORDERS.bonusSteps.
+ */
+export function beatSteps(brief: OrderBrief, taken: TakenOrder): number {
+  const key = proofKey(assembleRifle(taken.build));
+  const tested = taken.tested.key === key ? taken.tested : { group: null, heat: null };
+  let steps = 0;
+  const beat = (got: Grade | null, need: GradeNeed | undefined): number =>
+    got !== null && need !== undefined ? Math.max(0, GRADES.indexOf(need) - GRADES.indexOf(got)) : 0;
+  steps += beat(tested.group, brief.group);
+  steps += beat(tested.heat, brief.heat);
+  return Math.min(ORDERS.bonusSteps, steps);
+}
+
+/** What the customer pays on top for beating the brief, to the nearest $10. */
+export function bonusFor(brief: OrderBrief, taken: TakenOrder): number {
+  return Math.round((brief.pay * ORDERS.bonusShare * beatSteps(brief, taken)) / 10) * 10;
+}
+
+const loseRep = (rep: number, points: number): number => Math.max(0, rep - points);
+
+/** Hands the order over and takes the pay (and any bonus). Null if there's no order or the rifle doesn't meet the brief. */
 export function deliverOrder(career: Career, stamped: boolean): Career | null {
   const taken = career.orders.taken;
   const brief = taken ? getBrief(taken.briefId) : undefined;
   if (!taken || !brief || !orderNeeds(brief, taken, stamped).every((n) => n.met)) return null;
   const leaving = new Set(partsLeaving(taken.build));
+  const book = career.orders;
   return {
     ...career,
-    money: career.money + brief.pay,
+    money: career.money + brief.pay + bonusFor(brief, taken),
     owned: career.owned.filter((id) => !leaving.has(id)),
-    orders: { ...career.orders, taken: null, done: [...career.orders.done, brief.id], delivered: career.orders.delivered + 1 },
+    orders: {
+      ...book,
+      taken: null,
+      done: [...book.done, brief.id],
+      delivered: book.delivered + 1,
+      rep: book.rep + ORDERS.deliverPoints + beatSteps(brief, taken),
+    },
   };
 }
 
-/** Gives up on the order. Parts you bought for it stay yours. */
+/** Gives up on the order. Parts you bought for it stay yours; the shop's name takes a small knock. */
 export function dropOrder(career: Career): Career {
   const taken = career.orders.taken;
   if (!taken) return career;
-  return { ...career, orders: { ...career.orders, taken: null, done: [...career.orders.done, taken.briefId] } };
+  const book = career.orders;
+  return { ...career, orders: { ...book, taken: null, done: [...book.done, taken.briefId], rep: loseRep(book.rep, ORDERS.dropPoints) } };
 }
 
 /**
@@ -221,7 +281,13 @@ export function lapseOrders(career: Career): Career {
   const brief = getBrief(taken.briefId);
   return {
     ...career,
-    orders: { ...career.orders, taken: null, done: [...career.orders.done, taken.briefId], lapsed: brief ? getCustomer(brief.customer).name : null },
+    orders: {
+      ...career.orders,
+      taken: null,
+      done: [...career.orders.done, taken.briefId],
+      rep: loseRep(career.orders.rep, ORDERS.lapsePoints),
+      lapsed: brief ? getCustomer(brief.customer).name : null,
+    },
   };
 }
 

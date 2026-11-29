@@ -30,6 +30,9 @@ export const CUSTOMERS: readonly Customer[] = [
   { id: 'bev', name: 'Bev Strand', blurb: 'Long-range shooter. Picky about wind and weight.' },
   { id: 'tomas', name: 'Tomas Varga', blurb: 'Biathlete from the Snowfence trails. Light and cold-proof.' },
   { id: 'dot', name: 'Dot Haugen', blurb: 'Likes odd layouts and fine finishes. Pays well for pretty.' },
+  // The two clubs only come to a shop with a name (reputation stars).
+  { id: 'windrow-team', name: 'Windrow Long Range Team', blurb: 'A club team from Windrow Range. Big orders, high standards.' },
+  { id: 'rail-spur-club', name: 'Rail Spur Cowboy Club', blurb: 'The lever-match regulars from Rail Spur Rifle Club. Fast, tough and fun.' },
 ];
 
 /** A grade a test has to reach, or better. */
@@ -57,6 +60,8 @@ export interface OrderBrief {
   pay: number;
   /** Offered once your workshop is at this level, so the parts it needs are open. */
   tier: Tier;
+  /** Offered once the shop has this many reputation stars (0 to 5). Leave out for 0. */
+  stars?: number;
 }
 
 export const ORDER_BRIEFS: readonly OrderBrief[] = [
@@ -152,6 +157,7 @@ export const ORDER_BRIEFS: readonly OrderBrief[] = [
     group: 'B',
     pay: 3850,
     tier: 1,
+    stars: 1,
   },
   {
     id: 'bev-long',
@@ -163,6 +169,7 @@ export const ORDER_BRIEFS: readonly OrderBrief[] = [
     maxWeightKg: 9.4,
     pay: 3450,
     tier: 1,
+    stars: 1,
   },
   {
     id: 'lorna-small',
@@ -173,6 +180,7 @@ export const ORDER_BRIEFS: readonly OrderBrief[] = [
     group: 'A',
     pay: 4800,
     tier: 2,
+    stars: 2,
   },
   {
     id: 'tomas-race',
@@ -185,12 +193,73 @@ export const ORDER_BRIEFS: readonly OrderBrief[] = [
     group: 'C',
     pay: 3950,
     tier: 3,
+    stars: 2,
+  },
+  {
+    id: 'rail-spur-lever',
+    customer: 'rail-spur-club',
+    ask: 'A lever rifle for the club’s fast stages. Quick in the hands, and it can’t quit when the barrel’s hot.',
+    bore: 'mid',
+    layouts: ['lever'],
+    heat: 'C',
+    minStats: { handling: 60 },
+    pay: 1600,
+    tier: 1,
+    stars: 1,
+  },
+  {
+    id: 'rail-spur-match',
+    customer: 'rail-spur-club',
+    ask: 'Our match rifle for the Saddle Up. Groups well, runs hot all afternoon, and still light enough to swing.',
+    bore: 'small',
+    layouts: ['lever', 'pump'],
+    group: 'C',
+    heat: 'B',
+    maxWeightKg: 4.8,
+    pay: 2800,
+    tier: 2,
+    stars: 3,
+  },
+  {
+    id: 'windrow-team',
+    customer: 'windrow-team',
+    ask: 'A team rifle for the long matches. Tight groups, a long string without walking, and light enough to carry out to the mound.',
+    bore: 'long',
+    layouts: ['bolt-medium', 'bolt-long'],
+    group: 'B',
+    heat: 'C',
+    maxWeightKg: 9.5,
+    pay: 3850,
+    tier: 2,
+    stars: 2,
+  },
+  {
+    id: 'windrow-record',
+    customer: 'windrow-team',
+    ask: 'We want the range record. Bring us a long range rifle that groups an A, weather and all.',
+    bore: 'long',
+    group: 'A',
+    minStats: { weather: 50 },
+    pay: 5600,
+    tier: 4,
+    stars: 4,
   },
 ];
 
 export const ORDERS = {
-  /** Orders on the board at once. */
+  /** Orders on the board at once, and with three reputation stars or more. */
   offers: 2,
+  offersWithName: 3,
+  /** Reputation points for 1 to 5 stars. */
+  starPoints: [2, 5, 9, 14, 20],
+  /** Points for a delivered order, plus one for each grade better than the brief asked (up to bonusSteps). */
+  deliverPoints: 1,
+  /** Pay on top for each grade better than the brief asked, as a share of the pay, up to bonusSteps grades. */
+  bonusShare: 0.1,
+  bonusSteps: 2,
+  /** Points lost when an order lapses or you drop it. Never below 0. */
+  lapsePoints: 2,
+  dropPoints: 1,
   /** An order taken before a match is due before the match after it, so two gaps of shop time. */
   dueMatches: 2,
 } as const;

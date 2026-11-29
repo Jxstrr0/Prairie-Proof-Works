@@ -20,6 +20,8 @@ import {
   setOrderBuild,
   takeOrder,
   briefLayouts,
+  orderStars,
+  pointsToNextStar,
 } from '../src/sim/orders';
 import { maxSafeLoad } from '../src/sim/proof';
 import { TUNING } from '../src/data/tuning';
@@ -137,8 +139,17 @@ describe('order data', () => {
     }
   });
 
-  it('every customer brings at least one brief from the garage', () => {
-    for (const c of CUSTOMERS) expect(ORDER_BRIEFS.some((b) => b.customer === c.id && b.tier === 0), c.id).toBe(true);
+  it('every customer has a brief; the six walk-ins all bring one to the garage, the clubs want a name first', () => {
+    for (const c of CUSTOMERS) {
+      const theirs = ORDER_BRIEFS.filter((b) => b.customer === c.id);
+      expect(theirs.length, c.id).toBeGreaterThan(0);
+      const club = theirs.every((b) => (b.stars ?? 0) > 0);
+      if (!club) expect(theirs.some((b) => b.tier === 0 && !b.stars), c.id).toBe(true);
+    }
+    expect(CUSTOMERS.filter((c) => ORDER_BRIEFS.filter((b) => b.customer === c.id).every((b) => (b.stars ?? 0) > 0)).map((c) => c.id)).toEqual([
+      'windrow-team',
+      'rail-spur-club',
+    ]);
   });
 
   it('customers are on the approved names list', () => {
@@ -223,7 +234,9 @@ describe('taking and handing over an order', () => {
     career = recordOrderTest(career, 'group', 'C', build);
     expect(deliverOrder(career, false)).toBeNull();
     const done = deliverOrder(career, true);
-    expect(done?.money).toBe(career.money + brief.pay);
+    // Grade C on a brief that asked for D: one grade better, 10% on top and an extra reputation point.
+    expect(done?.money).toBe(career.money + brief.pay + Math.round((brief.pay * 0.1) / 10) * 10);
+    expect(done?.orders.rep).toBe(2);
     expect(done?.owned).not.toContain('bolt-short');
     expect(done?.owned).not.toContain('barrel-standard');
     expect(done?.owned).toContain('break-open');
@@ -255,6 +268,30 @@ describe('taking and handing over an order', () => {
     expect(SEASON.length).toBeGreaterThan(2);
   });
 
+  it('reputation: stars from points, clubs and bigger briefs once the shop has a name, knocks for lapsing or dropping', () => {
+    expect(orderStars(0)).toBe(0);
+    expect(orderStars(2)).toBe(1);
+    expect(orderStars(9)).toBe(3);
+    expect(orderStars(99)).toBe(5);
+    expect(pointsToNextStar(3)).toBe(2);
+    expect(pointsToNextStar(20)).toBeNull();
+
+    const garage = { ...start(), tier: 5 as Tier };
+    const noName = eligibleBriefs(garage);
+    expect(noName.some((b) => b.stars)).toBe(false);
+    const named = { ...garage, orders: { ...garage.orders, rep: 20 } };
+    expect(eligibleBriefs(named).length).toBe(ORDER_BRIEFS.length);
+    const board = orderBoard(named);
+    expect(board).toHaveLength(3);
+    expect(board.some((b) => (b.stars ?? 0) > 0)).toBe(true);
+
+    const taken = takeOrder({ ...named, orders: { ...named.orders, rep: 3 } }, orderBoard({ ...named, orders: { ...named.orders, rep: 3 } })[0]?.id ?? '');
+    if (!taken) throw new Error('not taken');
+    expect(dropOrder(taken).orders.rep).toBe(2);
+    expect(C.skipMatch(C.skipMatch(taken)).orders.rep).toBe(1);
+    expect(dropOrder({ ...taken, orders: { ...taken.orders, rep: 0 } }).orders.rep).toBe(0);
+  });
+
   it('gradeMeets reads A as best', () => {
     expect(gradeMeets('A', 'C')).toBe(true);
     expect(gradeMeets('C', 'C')).toBe(true);
@@ -275,7 +312,7 @@ describe('orders in saves', () => {
 
     const old: Record<string, unknown> = { ...C.newCareer() };
     delete old.orders;
-    expect(cleanCareer(old)?.orders).toEqual({ taken: null, done: [], delivered: 0, lapsed: null });
+    expect(cleanCareer(old)?.orders).toEqual({ taken: null, done: [], delivered: 0, rep: 0, lapsed: null });
     expect(cleanCareer({ ...C.newCareer(), orders: { taken: { briefId: 'nope' }, done: ['nope', 'marty-first'] } })?.orders.done).toEqual(['marty-first']);
   });
 });

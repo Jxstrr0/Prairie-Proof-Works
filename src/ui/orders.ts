@@ -5,7 +5,21 @@
 
 import { buzz, play } from '../audio/sound';
 import { getBrief, getCustomer, type OrderBrief } from '../data/orders';
-import { deliverOrder, dropOrder, dueLabel, firstName, orderBoard, orderNeeds, partsLeaving, takeOrder, type Need } from '../sim/orders';
+import {
+  bonusFor,
+  deliverOrder,
+  dropOrder,
+  dueLabel,
+  firstName,
+  orderBoard,
+  orderNeeds,
+  orderStars,
+  partsLeaving,
+  pointsToNextStar,
+  takeOrder,
+  type Need,
+} from '../sim/orders';
+import { starsHtml } from './shooters';
 import { proofKey } from '../sim/proof';
 import { assembleRifle, dollars } from '../sim/rifle';
 import { getLayout, getPart, LAYOUTS } from '../data';
@@ -45,6 +59,18 @@ function briefLine(brief: OrderBrief): string {
 
 const BORE_NAMES: Record<string, string> = { small: 'Small bore', mid: 'Mid bore', long: 'Long range' };
 
+/** The shop's reputation: stars, and what the next one brings. */
+function reputationHtml(): string {
+  const rep = getCareer().orders.rep;
+  const stars = orderStars(rep);
+  const toGo = pointsToNextStar(rep);
+  const next =
+    toGo === null
+      ? 'The best name out past the grid roads.'
+      : `${toGo} more ${toGo === 1 ? 'point' : 'points'} to the next star.${stars === 0 ? ' The clubs come once the shop has a name.' : ''}`;
+  return `<p class="small reputation"><strong>Reputation</strong> ${starsHtml(stars)} <span class="pencil">${next} Beat a brief’s grade for a bonus and an extra point; a late or dropped order costs points.</span></p>`;
+}
+
 // ---------- The Shop's order board ----------
 
 /** The orders card: the order you're working on, or the briefs on the board. */
@@ -60,13 +86,17 @@ export function ordersHtml(): string {
     const ready = needs.every((n) => n.met);
     const leaving = partsLeaving(taken.build);
     const cost = leaving.reduce((a, id) => a + (LAYOUTS.some((l) => l.id === id) ? getLayout(id).cost : getPart(id).cost), 0);
+    const bonus = bonusFor(brief, taken);
     return `<section class="card" id="s-orders">
       <h2 class="card__heading" tabindex="-1">Custom order</h2>
       ${lapsed}
+      ${reputationHtml()}
       <figure class="quote"><blockquote>“${escapeHtml(brief.ask)}”</blockquote><figcaption>${escapeHtml(customer.name)}</figcaption></figure>
       <p class="small">${BORE_NAMES[brief.bore] ?? ''}. Pays <strong class="mono">${dollars(brief.pay)}</strong>. Due before ${escapeHtml(dueLabel(taken))}.</p>
       ${needsHtml(needs)}
-      <p class="small pencil">The rifle leaves with its parts (the plain starter parts stay). The parts on it now cost ${dollars(cost)}, so you’d clear ${dollars(brief.pay - cost)}.</p>
+      <p class="small pencil">The rifle leaves with its parts (the plain starter parts stay). The parts on it now cost ${dollars(cost)}, so you’d clear ${dollars(brief.pay + bonus - cost)}${
+        bonus ? `, with a ${dollars(bonus)} bonus for beating the brief` : ''
+      }.</p>
       <p class="button-row">
         ${getBench() === 'order' ? '<a class="button button--quiet" href="#build">Back to the order bench</a>' : '<button type="button" class="button button--quiet" id="o-work">Work on it</button>'}
         <button type="button" class="button" id="o-deliver" ${ready ? '' : 'disabled'}>Hand it over</button>
@@ -80,6 +110,7 @@ export function ordersHtml(): string {
       <h2 class="card__heading" tabindex="-1">Custom orders</h2>
       ${lapsed}
       <p class="pencil small">Customers at the counter. Take one at a time, build it on the order bench, prove it, hand it over. You have ${book.delivered} ${book.delivered === 1 ? 'order' : 'orders'} delivered.</p>
+      ${reputationHtml()}
       ${
         board.length
           ? `<ol class="upgrades">${board
@@ -131,9 +162,10 @@ export function wireOrders(root: HTMLElement, onMoney?: () => void): void {
     const own = loadDraft();
     const ownIds = new Set([own.layout, ...Object.values(own.parts)]);
     const shared = leaving.filter((id) => ownIds.has(id)).map((id) => (LAYOUTS.some((l) => l.id === id) ? getLayout(id).name : getPart(id).name).toLowerCase());
+    const bonus = bonusFor(brief, taken);
     void askConfirm({
       title: `Hand it to ${getCustomer(brief.customer).name}?`,
-      text: `They pay ${dollars(brief.pay)} and the rifle leaves with its parts.${
+      text: `They pay ${dollars(brief.pay)}${bonus ? `, plus ${dollars(bonus)} for beating the brief,` : ''} and the rifle leaves with its parts.${
         shared.length ? ` Your match rifle uses the ${shared.join(', ')} too, so you’ll need to buy ${shared.length === 1 ? 'it' : 'them'} again.` : ''
       }`,
       yes: 'Hand it over',
@@ -156,7 +188,7 @@ export function wireOrders(root: HTMLElement, onMoney?: () => void): void {
     if (!brief) return;
     void askConfirm({
       title: 'Drop the order?',
-      text: `${getCustomer(brief.customer).name} goes elsewhere. Parts you bought for it stay in your stock.`,
+      text: `${getCustomer(brief.customer).name} goes elsewhere, and word gets round: a point off your reputation. Parts you bought for it stay in your stock.`,
       yes: 'Drop it',
       no: 'Keep it',
       danger: true,

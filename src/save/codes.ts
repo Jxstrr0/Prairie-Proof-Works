@@ -192,6 +192,7 @@ function cleanOrders(value: unknown): OrderBook {
     taken,
     done: Array.isArray(value.done) ? [...new Set(value.done.map(String).filter((id) => known.has(id)))] : [],
     delivered: Math.max(0, Math.round(num(value.delivered, 0))),
+    rep: Math.max(0, Math.round(num(value.rep, 0))),
     lapsed: typeof value.lapsed === 'string' ? value.lapsed : null,
   };
 }
