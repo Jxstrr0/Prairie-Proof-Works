@@ -21,6 +21,7 @@ import { formFor, type Growth } from './form';
 import { shooterSkill } from './match';
 import { lapseOrders, newOrderBook, type OrderBook } from './orders';
 import type { Design, DesignRecord } from './design';
+import { licensedParts, payRoyalties, type Licence } from './licences';
 
 export interface SeasonResult {
   matchId: string;
@@ -34,6 +35,8 @@ export interface SeasonResult {
   sponsorPay: number;
   /** Skipped: what the repair jobs at the counter paid instead (SHOP.repairPay). Missing in older saves. */
   jobPay?: number;
+  /** Royalties from rival shops that fielded your licensed designs at this match. Missing when none. */
+  royalties?: number;
   skipped: boolean;
   /** Everyone's finish at this match, winner first (the points race). */
   placings: Placing[];
@@ -84,6 +87,8 @@ export interface Career {
   designs: Design[];
   /** Each design's track record on the range and at matches, by design id. */
   designRecords: Record<string, DesignRecord>;
+  /** Your designs licensed to rival shops this season (sim/licences.ts). */
+  licences: Licence[];
 }
 
 /** The cheap starter parts (the first option in each slot) and the break-open layout: yours on day one. */
@@ -110,6 +115,7 @@ export function newCareer(): Career {
     orders: newOrderBook(),
     designs: [],
     designRecords: {},
+    licences: [],
   };
 }
 
@@ -331,16 +337,18 @@ export function finishMatch(career: Career, score: YourScore, shooterId?: string
   if (!m) return career;
   const purse = purseFor(m, score.medal);
   const sponsorPay = sponsorPayFor(career, score.medal);
-  const placings = raceMatch(m, career.season, career.next, { builderId: PLAYER_ID, ...score }, m.invite ? championshipField(career) : undefined);
+  const field = m.invite ? championshipField(career) : undefined;
+  const placings = raceMatch(m, career.season, career.next, { builderId: PLAYER_ID, ...score }, field, licensedParts(career));
   const won = m.invite ? trophiesFor(placings, cleanSkiStage) : [];
   const shooter = shooterId ?? career.shooterId ?? '';
+  const paid = payRoyalties(career, m, field);
   return advance(
     {
-      ...career,
-      money: career.money + purse + sponsorPay,
+      ...paid.career,
+      money: paid.career.money + purse + sponsorPay,
       trophies: [...career.trophies, ...won.map((id) => ({ id, season: career.season, shooterId: shooter }))],
     },
-    { matchId: m.id, medal: score.medal, display: score.display, fee: m.fee, purse, sponsorPay, skipped: false, placings },
+    { matchId: m.id, medal: score.medal, display: score.display, fee: m.fee, purse, sponsorPay, skipped: false, placings, ...(paid.total ? { royalties: paid.total } : {}) },
   );
 }
 
@@ -354,12 +362,13 @@ export function skipMatch(career: Career): Career {
   const m = nextMatch(career);
   if (!m) return career;
   const field = m.invite ? championshipField(career) : undefined;
-  const placings = raceMatch(m, career.season, career.next, null, field);
+  const placings = raceMatch(m, career.season, career.next, null, field, licensedParts(career));
   const display = m.invite && !invited(career) ? 'Not invited' : 'Skipped';
   const jobPay = SHOP.repairPay;
+  const paid = payRoyalties(career, m, field);
   return advance(
-    { ...career, money: career.money + jobPay },
-    { matchId: m.id, medal: null, display, fee: 0, purse: 0, sponsorPay: 0, jobPay, skipped: true, placings },
+    { ...paid.career, money: paid.career.money + jobPay },
+    { matchId: m.id, medal: null, display, fee: 0, purse: 0, sponsorPay: 0, jobPay, skipped: true, placings, ...(paid.total ? { royalties: paid.total } : {}) },
   );
 }
 
@@ -430,6 +439,8 @@ export function startNextSeason(career: Career): Career {
     shopHours: SHOP.daysBeforeOpener * SHOP.hoursPerDay,
     // Last season's customers can come back with the same briefs.
     orders: { ...career.orders, done: [] },
+    // Licences run to the end of the season; shops can sign again.
+    licences: [],
   };
 }
 
