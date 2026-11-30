@@ -1,6 +1,8 @@
 // Save codes, build codes and backup files: round trips, and broken or
 // edited input never gets into the game.
 import { describe, expect, it } from 'vitest';
+import { BORES } from '../src/data/bores';
+import { LAYOUTS } from '../src/data/layouts';
 import { SEASON } from '../src/data/season';
 import {
   BUILD_PREFIX,
@@ -90,6 +92,17 @@ describe('save codes', () => {
     // Older saves have no second shooter, and no trophies.
     expect(career?.secondShooterId).toBeNull();
     expect(career?.trophies).toEqual([]);
+  });
+
+  it('take < and > out of names, so a shared code can never carry page markup', () => {
+    const career = cleanCareer({
+      designs: [{ id: 'own-abc-1', slot: 'barrel', material: 'steel', sliders: {}, season: 1, name: '<img src onerror=x>' }],
+      rifles: [{ id: 1, layout: LAYOUTS[0]?.id, bore: BORES[0]?.id, name: 'Old <b>Faithful</b>', entries: [{ kind: 'named', season: 1, name: '<svg>' }] }],
+    });
+    const names = [career?.designs[0]?.name, career?.rifles[0]?.name, JSON.stringify(career?.rifles[0]?.entries)].join(' ');
+    expect(career?.designs[0]?.name).toBe('img src onerror=x');
+    expect(career?.rifles[0]?.name).toBe('Old bFaithful/b');
+    expect(names).not.toMatch(/[<>]/);
   });
 
   it('keep known trophies and drop made-up ones', () => {

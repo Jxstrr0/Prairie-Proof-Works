@@ -75,7 +75,8 @@ function nextId(career: Pick<Career, 'rifles'>): number {
 
 /** Tidies a name the player typed: one line, not too long. Empty gives the fallback. */
 export function cleanRifleName(name: string, fallback: string): string {
-  return name.replace(/\s+/g, ' ').trim().slice(0, LOGBOOK.nameLength) || fallback;
+  // No < or >: a name can come from a save code, and those come from anyone.
+  return name.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, LOGBOOK.nameLength) || fallback;
 }
 
 function newLog(career: Career, build: Build): RifleLog {
