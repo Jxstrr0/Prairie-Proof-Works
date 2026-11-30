@@ -99,6 +99,13 @@ engineering game:
   visits and load speed like every Longlight game (Kelbo, 30 Nov 2026). It
   shares Scrapline's Web Analytics site; visits are told apart by address.
   No secrets in the repo.
+- The built page carries a safety policy (Content-Security-Policy, 1.24.0.3,
+  Kelbo 30 Nov 2026): `src/pwa/page-policy.ts`, written into
+  `dist/index.html` by a plugin in `vite.config.ts`. The browser refuses
+  anything not on it, so a new outside address (the asset host, a font
+  host) or a new kind of thing the page loads must be added there in the
+  same PR, then played through in `npm run build` + `npm run preview`
+  (`npm run dev` has no policy).
 
 ## Versions and saves
 
