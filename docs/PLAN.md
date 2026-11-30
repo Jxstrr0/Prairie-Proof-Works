@@ -136,7 +136,8 @@ cited properly.
   streams only, tuning numbers in `src/data/` tables. Failures come from
   the model (heat, stiffness, proof margin), never a plain dice roll.
 - **Studio rules:** four-number versions in `VERSION`, phone portrait
-  first, no backend, accounts, analytics, ads or keys.
+  first, no backend, accounts, ads or keys; no analytics but the
+  studio's cookieless visit counter (Kelbo, 30 November 2026).
 - **Saves:** keys `ppw.*`, IndexedDB `ppw`, caches `ppw-`,
   save code `PPW1:`, rifle build codes `PPWB1:`, backup file
   `prairie-proof-works-backup-YYYY-MM-DD.txt`, `persist()` and a 14-day

@@ -94,7 +94,11 @@ engineering game:
   the `@fontsource-variable` packages.
 - Phone portrait first, down to 360 px wide; visible focus,
   `prefers-reduced-motion`, 44 px touch targets.
-- No backend, accounts, analytics, ads or keys. No secrets in the repo.
+- No backend, accounts, ads or keys. No analytics except the cookieless
+  Cloudflare Web Analytics beacon at the end of `index.html`, which counts
+  visits and load speed like every Longlight game (Kelbo, 30 Nov 2026). It
+  shares Scrapline's Web Analytics site; visits are told apart by address.
+  No secrets in the repo.
 
 ## Versions and saves
 
