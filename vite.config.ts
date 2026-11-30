@@ -6,11 +6,14 @@
 //   baked into the build as __APP_VERSION__ (shown on the Shop screen).
 // - The `offline` plugin below writes dist/sw.js, the service worker that
 //   lets the game play with no signal (see src/pwa/).
+// - The `pagePolicyPlugin` below writes the page's safety policy into the
+//   built index.html (see src/pwa/page-policy.ts).
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { withPolicy } from './src/pwa/page-policy';
 
 const version = readFileSync(new URL('./VERSION', import.meta.url), 'utf8').trim();
 
@@ -42,9 +45,18 @@ function offline(): Plugin {
   };
 }
 
+/** Adds the page's safety policy to the built index.html. Builds only. */
+function pagePolicyPlugin(): Plugin {
+  return {
+    name: 'ppw-page-policy',
+    apply: 'build',
+    transformIndexHtml: { order: 'post', handler: (html) => withPolicy(html) },
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [offline()],
+  plugins: [offline(), pagePolicyPlugin()],
   define: {
     __APP_VERSION__: JSON.stringify(version),
   },
