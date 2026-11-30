@@ -21,6 +21,7 @@ import {
 } from '../data';
 import { assembleRifle, buildProblems, dollars, refitBuild, starterBuild, type Build } from '../sim/rifle';
 import { makePicker, type Picker } from './picker';
+import { escapeHtml } from './sheet';
 import { mountRifleView, type RifleView } from './rifle-view';
 import { buildCodeHtml, wireBuildCode } from './saves';
 import { getBench, getCareer, getWorkshop, loadBench, saveBench, setCareer } from './state';
@@ -48,13 +49,15 @@ export function statChanges(part: PartOption): string {
 /**
  * One <option> for a picker. The text is the plain version; the data-
  * words give the picker's row its name, price, stat line and lock note.
+ * Your own designs' names are in here, so the text is escaped too: inside a
+ * <select>, today's browsers still build tags like <img> from the markup.
  */
 function optionHtml(o: { id: string; name: string; price: string; detail?: string; lockedBy?: string | undefined }): string {
   const attr = (t: string): string => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   const note = o.lockedBy ? `Needs ${o.lockedBy}` : '';
   return `<option value="${o.id}" data-name="${attr(o.name)}" data-price="${attr(o.price)}"${
     o.detail ? ` data-detail="${attr(o.detail)}"` : ''
-  }${note ? ` data-note="${attr(note)}" disabled` : ''}>${o.name} · ${o.price}${note ? ` (${note.toLowerCase()})` : ''}</option>`;
+  }${note ? ` data-note="${attr(note)}" disabled` : ''}>${escapeHtml(o.name)} · ${escapeHtml(o.price)}${note ? ` (${escapeHtml(note.toLowerCase())})` : ''}</option>`;
 }
 
 function kg(n: number): string {

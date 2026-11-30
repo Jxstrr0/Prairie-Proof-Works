@@ -101,9 +101,13 @@ export function prototypeCost(design: Pick<Design, 'slot' | 'material' | 'slider
   return designNumbers(design).cost + DESIGN.toolingFee;
 }
 
-/** Tidies a name the player typed: one line, not too long. Empty gives a default. */
+/**
+ * Tidies a name the player typed (or one read from a save code): one line,
+ * not too long, and no < or > (a save code can come from anyone, and a name
+ * with them could be read as page markup). Empty gives a default.
+ */
 export function cleanDesignName(name: string, fallback: string): string {
-  const tidy = name.replace(/\s+/g, ' ').trim().slice(0, DESIGN.nameLength);
+  const tidy = name.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, DESIGN.nameLength);
   return tidy || fallback;
 }
 

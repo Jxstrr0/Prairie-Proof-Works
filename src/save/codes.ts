@@ -23,7 +23,7 @@ import { LOGBOOK, cleanRifleName, type LogEntry, type RifleLog } from '../sim/lo
 import { ORDER_BRIEFS } from '../data/orders';
 import { newOrderBook, type OrderBook } from '../sim/orders';
 import { proofKey } from '../sim/proof';
-import { blankRecord, registerDesigns, type Design, type DesignRecord } from '../sim/design';
+import { blankRecord, cleanDesignName, registerDesigns, type Design, type DesignRecord } from '../sim/design';
 import { DESIGN, DESIGN_SLOTS } from '../data/design';
 import { RIVALS } from '../data/rivals';
 import type { Licence } from '../sim/licences';
@@ -216,7 +216,7 @@ function cleanDesigns(value: unknown): Design[] {
     const sliders: Record<string, number> = {};
     const raw = isObject(d.sliders) ? d.sliders : {};
     for (const s of table.sliders) sliders[s.id] = Math.min(s.max, Math.max(s.min, Math.round(num(raw[s.id], 0))));
-    const name = typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, DESIGN.nameLength) : `Proof Works ${table.noun}`;
+    const name = cleanDesignName(typeof d.name === 'string' ? d.name : '', `Proof Works ${table.noun}`);
     designs.push({ id: d.id, slot: table.slot, name, material: String(d.material), sliders, season: Math.max(1, Math.round(num(d.season, 1))) });
   }
   return designs.slice(0, DESIGN.maxDesigns);
