@@ -120,7 +120,7 @@ function seasonList(career: Career): string {
     const result = career.results.find((r) => r.matchId === m.id);
     const status = result
       ? result.skipped
-        ? `${result.display || 'Skipped'}${result.jobPay ? `, repair jobs ${dollars(result.jobPay)}` : ''}${result.royalties ? `, royalties ${dollars(result.royalties)}` : ''}`
+        ? `${escapeHtml(result.display) || 'Skipped'}${result.jobPay ? `, repair jobs ${dollars(result.jobPay)}` : ''}${result.royalties ? `, royalties ${dollars(result.royalties)}` : ''}`
         : `${placeOf(result.placings)}${result.medal ? `, ${MEDAL_WORD[result.medal].toLowerCase()}` : ''}${result.purse ? `, ${dollars(result.purse)}` : ''}${
             result.royalties ? `, royalties ${dollars(result.royalties)}` : ''
           }`

@@ -9,13 +9,17 @@ import { SEASON } from '../data/season';
 import { seasonOver, seasonStandings, type Career } from '../sim/career';
 import { ordinal, pointsLabel, shopName, type Placing } from '../sim/rivals';
 import { MEDAL_WORD } from './match';
+import { escapeHtml } from './sheet';
 import { getCareer } from './state';
 import { cabinetHtml } from './trophies';
 import { rifleWallHtml, wireRifleWall } from './logbook';
 
-/** "Prairie Proof Works (you)" for your row, the shop's name otherwise. */
+/**
+ * "Prairie Proof Works (you)" for your row, the shop's name otherwise.
+ * Escaped: results come out of a save, and a save can come from anyone.
+ */
 function nameFor(builderId: string): string {
-  return builderId === PLAYER_ID ? `${shopName(builderId)} (you)` : shopName(builderId);
+  return escapeHtml(builderId === PLAYER_ID ? `${shopName(builderId)} (you)` : shopName(builderId));
 }
 
 /** A match's finishing order as a small table. */
@@ -28,8 +32,8 @@ export function placingsTable(placings: readonly Placing[], caption: string): st
         (p) => `<tr${p.builderId === PLAYER_ID ? ' class="results__you"' : ''}>
           <td>${ordinal(p.place)}</td>
           <td>${nameFor(p.builderId)}${p.medal ? ` <span class="small">(${MEDAL_WORD[p.medal].toLowerCase()})</span>` : ''}</td>
-          <td class="mono">${p.display}</td>
-          <td class="mono">${p.points}</td>
+          <td class="mono">${escapeHtml(p.display)}</td>
+          <td class="mono">${Number(p.points)}</td>
         </tr>`,
       )
       .join('')}</tbody>
@@ -88,7 +92,7 @@ export function mountStandings(root: HTMLElement): void {
         ? `<section class="card"><h2 class="card__heading">Builders of the Year</h2><ul class="rivals">${career.pastSeasons
             .map(
               (p) =>
-                `<li>Season ${p.season}: <strong>${p.winnerId === PLAYER_ID ? 'You!' : shopName(p.winnerId)}</strong><br><span class="pencil small">Your shop came ${ordinal(p.yourPlace)} with ${pointsLabel(p.yourPoints)}.</span></li>`,
+                `<li>Season ${p.season}: <strong>${p.winnerId === PLAYER_ID ? 'You!' : escapeHtml(shopName(p.winnerId))}</strong><br><span class="pencil small">Your shop came ${ordinal(p.yourPlace)} with ${pointsLabel(p.yourPoints)}.</span></li>`,
             )
             .join('')}</ul></section>`
         : ''

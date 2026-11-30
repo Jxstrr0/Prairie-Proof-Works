@@ -9,14 +9,13 @@
 // before it's used, so a broken or edited code can't break the game.
 
 import { BORES, LAYOUTS, PARTS, SLOTS, WORKSHOP, type Tier } from '../data';
-import { MATCH_TYPES, SHOOTERS } from '../data/matches';
+import { MATCH_TYPES, SHOOTERS, getMatchType } from '../data/matches';
 import { SEASON, TROPHIES } from '../data/season';
-import { TUNING } from '../data/tuning';
 import { SPONSORS } from '../data/sponsors';
 import { LEVELS, LEVEL_TYPES, TRAITS, type CounterId, type TraitId } from '../data/growth';
 import { NO_FORM, type Form, type Growth, type ShooterRecord } from '../sim/form';
 import { newCareer, type Career, type PastSeason, type SeasonResult, type TrophyWon } from '../sim/career';
-import type { MatchState, Medal } from '../sim/match';
+import { availableCalls, playStage, startMatch, type MatchState, type Medal } from '../sim/match';
 import { wornRifle } from '../sim/wear';
 import { assembleRifle, starterBuild, type Build } from '../sim/rifle';
 import { LOGBOOK, cleanRifleName, type LogEntry, type RifleLog } from '../sim/logbook';
@@ -25,7 +24,7 @@ import { newOrderBook, type OrderBook } from '../sim/orders';
 import { proofKey } from '../sim/proof';
 import { blankRecord, cleanDesignName, registerDesigns, type Design, type DesignRecord } from '../sim/design';
 import { DESIGN, DESIGN_SLOTS } from '../data/design';
-import { RIVALS } from '../data/rivals';
+import { PLAYER_ID, RIVALS } from '../data/rivals';
 import type { Licence } from '../sim/licences';
 
 export const SAVE_PREFIX = 'PPW1:';
@@ -65,6 +64,8 @@ function fromBase64(code: string): string | null {
 }
 
 function parse(code: string, prefix: string): unknown {
+  // Far longer than any real code: not ours, so don't even unpack it.
+  if (code.length > SAVE_LIMITS.codeLength) return null;
   const trimmed = code.trim();
   if (!trimmed.startsWith(prefix)) return null;
   const json = fromBase64(trimmed.slice(prefix.length));
@@ -82,6 +83,41 @@ type Loose = Record<string, unknown>;
 const isObject = (v: unknown): v is Loose => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 const medalOf = (v: unknown): Medal => (v === 'gold' || v === 'silver' || v === 'bronze' ? v : null);
+
+/**
+ * How much a save may hold. A real game stays far inside these; they stop
+ * a made-up code from stuffing the page until it stalls.
+ */
+export const SAVE_LIMITS = {
+  /** The longest save code the game will read (characters). A real one is a few thousand. */
+  codeLength: 2_000_000,
+  /** The biggest backup file (characters): three codes and the note. */
+  backupLength: 6_100_000,
+  pastSeasons: 500,
+  trophies: 2000,
+  stamps: 500,
+  rifles: 300,
+  text: 40,
+  seed: 80,
+} as const;
+
+/**
+ * Text from a save that is shown on a screen (a score such as "142 of 150,
+ * 6 X"): kept short, and without the characters that could turn it into
+ * page markup. A save can come from anyone.
+ */
+export function cleanText(value: unknown, max: number = SAVE_LIMITS.text): string {
+  if (typeof value !== 'string') return '';
+  // eslint-disable-next-line no-control-regex
+  return value.replace(/[<>&"'`\u0000-\u001f\u007f]/g, '').slice(0, max);
+}
+
+/** A shop in the points race: yours or one of the rivals. Anything else is made up. */
+const isBuilder = (v: unknown): v is string => v === PLAYER_ID || RIVALS.some((r) => r.id === v);
+/** One of the shooters you can hire, or '' (none written down). */
+const shooterOf = (v: unknown): string => (SHOOTERS.some((s) => s.id === v) ? String(v) : '');
+/** A proof key as the game writes it ("layout|bore|part,part"): ids only. */
+const isProofKey = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9|,_-]{1,400}$/.test(v);
 
 /** A build whose layout, bore and parts all still exist. */
 export function cleanBuild(value: unknown): Build | null {
@@ -101,20 +137,25 @@ export function cleanBuild(value: unknown): Build | null {
 function cleanResult(value: unknown): SeasonResult | null {
   if (!isObject(value) || !SEASON.some((m) => m.id === value.matchId)) return null;
   const medal = medalOf(value.medal);
+  // One line for each shop that took part: your shop and the rivals, nobody made up.
+  const seen = new Set<string>();
   const placings = Array.isArray(value.placings)
-    ? value.placings.filter(isObject).map((p) => ({
-        builderId: String(p.builderId),
-        place: num(p.place, 5),
-        points: num(p.points, 0),
-        display: String(p.display ?? ''),
-        medal: medalOf(p.medal),
-        total: num(p.total, 0),
-      }))
+    ? value.placings
+        .filter(isObject)
+        .filter((p) => isBuilder(p.builderId) && !seen.has(p.builderId) && Boolean(seen.add(p.builderId)))
+        .map((p) => ({
+          builderId: String(p.builderId),
+          place: num(p.place, 5),
+          points: num(p.points, 0),
+          display: cleanText(p.display),
+          medal: medalOf(p.medal),
+          total: num(p.total, 0),
+        }))
     : [];
   return {
     matchId: String(value.matchId),
     medal,
-    display: String(value.display ?? ''),
+    display: cleanText(value.display),
     fee: num(value.fee, 0),
     purse: num(value.purse, 0),
     sponsorPay: num(value.sponsorPay, 0),
@@ -128,8 +169,9 @@ function cleanResult(value: unknown): SeasonResult | null {
 }
 
 function cleanPast(value: unknown): PastSeason | null {
-  if (!isObject(value)) return null;
-  return { season: num(value.season, 1), winnerId: String(value.winnerId ?? ''), yourPlace: num(value.yourPlace, 5), yourPoints: num(value.yourPoints, 0) };
+  // (The winner is your shop or a rival; a season won by nobody we know is dropped.)
+  if (!isObject(value) || !isBuilder(value.winnerId)) return null;
+  return { season: num(value.season, 1), winnerId: value.winnerId, yourPlace: num(value.yourPlace, 5), yourPoints: num(value.yourPoints, 0) };
 }
 
 const COUNTERS: readonly CounterId[] = ['windy', 'lulls', 'jams', 'timed', 'plates', 'cold', 'medals', 'seasons'];
@@ -146,7 +188,7 @@ function cleanRecord(value: unknown): ShooterRecord {
   const c = isObject(v.counts) ? v.counts : {};
   for (const type of LEVEL_TYPES) if (count(m[type]) > 0) matches[type] = count(m[type]);
   for (const id of COUNTERS) if (count(c[id]) > 0) counts[id] = count(c[id]);
-  const seasons = Array.isArray(v.seasons) ? [...new Set(v.seasons.map((s) => count(s)).filter((s) => s > 0))] : [];
+  const seasons = Array.isArray(v.seasons) ? [...new Set(v.seasons.slice(-SAVE_LIMITS.pastSeasons).map((s) => count(s)).filter((s) => s > 0))] : [];
   return { matches, counts, traits: traitList(v.traits), seasons };
 }
 
@@ -168,7 +210,7 @@ function cleanTrophy(value: unknown): TrophyWon | null {
   if (!isObject(value)) return null;
   const trophy = TROPHIES.find((t) => t.id === value.id);
   if (!trophy) return null;
-  return { id: trophy.id, season: Math.max(1, Math.round(num(value.season, 1))), shooterId: typeof value.shooterId === 'string' ? value.shooterId : '' };
+  return { id: trophy.id, season: Math.max(1, Math.round(num(value.season, 1))), shooterId: shooterOf(value.shooterId) };
 }
 
 const GRADE_IDS = ['A', 'B', 'C', 'D', 'F'] as const;
@@ -189,7 +231,7 @@ function cleanOrders(value: unknown): OrderBook {
         build,
         dueBefore: Math.min(SEASON.length - 1, Math.max(0, Math.round(num(value.taken.dueBefore, 0)))),
         tested: {
-          key: typeof tested.key === 'string' ? tested.key : proofKey(assembleRifle(build)),
+          key: isProofKey(tested.key) ? tested.key : proofKey(assembleRifle(build)),
           group: grade(tested.group),
           heat: grade(tested.heat),
         },
@@ -201,7 +243,7 @@ function cleanOrders(value: unknown): OrderBook {
     done: Array.isArray(value.done) ? [...new Set(value.done.map(String).filter((id) => known.has(id)))] : [],
     delivered: Math.max(0, Math.round(num(value.delivered, 0))),
     rep: Math.max(0, Math.round(num(value.rep, 0))),
-    lapsed: typeof value.lapsed === 'string' ? value.lapsed : null,
+    lapsed: cleanText(value.lapsed) || null,
   };
 }
 
@@ -271,7 +313,7 @@ function cleanEntry(e: unknown): LogEntry | null {
   switch (e.kind) {
     case 'match':
       if (!SEASON.some((m) => m.id === e.matchId)) return null;
-      return { kind: 'match', season, matchId: String(e.matchId), medal: medalOf(e.medal), display: String(e.display ?? '').slice(0, 40), shooterId: String(e.shooterId ?? '') };
+      return { kind: 'match', season, matchId: String(e.matchId), medal: medalOf(e.medal), display: cleanText(e.display), shooterId: shooterOf(e.shooterId) };
     case 'trophy':
       return TROPHIES.some((t) => t.id === e.trophy) ? { kind: 'trophy', season, trophy: e.trophy as TrophyWon['id'] } : null;
     case 'proof':
@@ -319,6 +361,7 @@ function cleanRifles(value: unknown): RifleLog[] {
       entries: (Array.isArray(r.entries) ? r.entries : []).map(cleanEntry).filter((x): x is LogEntry => x !== null).slice(-LOGBOOK.maxEntries),
       retired,
     });
+    if (out.length >= SAVE_LIMITS.rifles) break;
   }
   return out;
 }
@@ -344,11 +387,27 @@ export function cleanCareer(value: unknown): Career | null {
     secondShooterId:
       SHOOTERS.some((s) => s.id === value.secondShooterId) && value.secondShooterId !== value.shooterId ? String(value.secondShooterId) : null,
     sponsorId: SPONSORS.some((s) => s.id === value.sponsorId) ? String(value.sponsorId) : null,
-    results: Array.isArray(value.results) ? value.results.map(cleanResult).filter((r): r is SeasonResult => r !== null) : [],
-    pastSeasons: Array.isArray(value.pastSeasons) ? value.pastSeasons.map(cleanPast).filter((p): p is PastSeason => p !== null) : [],
+    // (A season has one result a match; the lists below keep their newest lines, up to a cap no real game reaches.)
+    results: Array.isArray(value.results)
+      ? value.results
+          .slice(0, SEASON.length)
+          .map(cleanResult)
+          .filter((r): r is SeasonResult => r !== null)
+      : [],
+    pastSeasons: Array.isArray(value.pastSeasons)
+      ? value.pastSeasons
+          .slice(-SAVE_LIMITS.pastSeasons)
+          .map(cleanPast)
+          .filter((p): p is PastSeason => p !== null)
+      : [],
     growth: cleanGrowth(value.growth),
     // (Saves from before 1.8 have no trophies.)
-    trophies: Array.isArray(value.trophies) ? value.trophies.map(cleanTrophy).filter((t): t is TrophyWon => t !== null) : [],
+    trophies: Array.isArray(value.trophies)
+      ? value.trophies
+          .slice(-SAVE_LIMITS.trophies)
+          .map(cleanTrophy)
+          .filter((t): t is TrophyWon => t !== null)
+      : [],
     orders: cleanOrders(value.orders),
     designs,
     designRecords: cleanDesignRecords(value.designRecords, designs),
@@ -358,7 +417,14 @@ export function cleanCareer(value: unknown): Career | null {
   };
 }
 
-/** A match in progress: kept only if it still makes sense; its rifle is rebuilt from the build. */
+/**
+ * A match in progress: kept only if it still makes sense. Nothing a save
+ * says about the stages already shot is believed. A match is worked out
+ * from its seed and the calls made (sim/match.ts), so the stages are shot
+ * again here from those, with the rifle rebuilt from its build. A save
+ * from anyone can't put its own text or numbers on the match screens, and
+ * your own match comes back exactly as it was.
+ */
 function cleanLive(value: unknown, career: Career): SaveData['live'] {
   if (!isObject(value) || !isObject(value.state)) return null;
   const state = value.state;
@@ -366,24 +432,22 @@ function cleanLive(value: unknown, career: Career): SaveData['live'] {
   if (!next || value.matchId !== next.id || state.typeId !== next.type) return null;
   if (!MATCH_TYPES.some((t) => t.id === state.typeId) || !SHOOTERS.some((s) => s.id === state.shooterId)) return null;
   const build = isObject(state.rifle) ? cleanBuild(state.rifle.build) : null;
-  if (!build || !Array.isArray(state.stages)) return null;
-  return {
-    matchId: next.id,
-    state: {
-      typeId: next.type,
-      shooterId: String(state.shooterId),
-      seed: String(state.seed ?? ''),
-      // (With its barrel's wear, as it was when the match started.)
-      rifle: wornRifle(assembleRifle(build), career),
-      heat: num(state.heat, 0),
-      restsLeft: num(state.restsLeft, 0),
-      // Saves from before 1.14 have no lull count: give them the full two.
-      lullsLeft: num(state.lullsLeft, TUNING.match.lullsPerMatch),
-      // Stages already shot are shown as they were; the sim only reads them back.
-      stages: state.stages as MatchState['stages'],
-      form: cleanForm(state.form),
-    },
-  };
+  if (!build || !Array.isArray(state.stages) || typeof state.seed !== 'string') return null;
+  const seed = state.seed;
+  // (The seed is only ever fed to the dice, but keep it a short plain one all the same.)
+  if (seed.length > SAVE_LIMITS.seed || cleanText(seed, SAVE_LIMITS.seed) !== seed) return null;
+  if (state.stages.length > getMatchType(next.type).stages.length) return null;
+  // (With its barrel's wear, as it was when the match started.)
+  let replay = startMatch(next.type, wornRifle(assembleRifle(build), career), String(state.shooterId), seed, cleanForm(state.form));
+  for (const stage of state.stages) {
+    const call = isObject(stage) ? stage.call : null;
+    const open = availableCalls(replay);
+    const used = open.find((c) => c === call);
+    // A call that wasn't open at that point: this isn't a match the game played.
+    if (!used) return null;
+    replay = playStage(replay, used);
+  }
+  return { matchId: next.id, state: replay };
 }
 
 /** A whole save, checked. Null if it can't be used at all. */
@@ -394,8 +458,9 @@ export function cleanSave(value: unknown): SaveData | null {
   if (!career || !build) return null;
   const stamps = Array.isArray(value.stamps)
     ? value.stamps
-        .filter((s): s is [unknown, unknown] => Array.isArray(s) && s.length === 2)
-        .map(([key, load]) => [String(key), num(load, 0)] as [string, number])
+        .slice(-SAVE_LIMITS.stamps)
+        .filter((s): s is [string, unknown] => Array.isArray(s) && s.length === 2 && isProofKey(s[0]))
+        .map(([key, load]) => [key, num(load, 0)] as [string, number])
         .filter(([, load]) => load > 0)
     : [];
   return { v: 1, career, build, stamps, live: cleanLive(value.live, career), savedAt: num(value.savedAt, 0) };
@@ -445,6 +510,8 @@ export function backupText(slots: readonly (SaveData | null)[]): string {
 /** Reads a backup file back into slots (index 0 to 2). Lines that aren't good save codes are skipped. */
 export function parseBackup(text: string, slotCount: number): (SaveData | null)[] {
   const slots: (SaveData | null)[] = Array.from({ length: slotCount }, () => null);
+  // (A file far bigger than three save codes isn't one of our backups.)
+  if (text.length > SAVE_LIMITS.backupLength) return slots;
   for (const line of text.split(/\r?\n/)) {
     const match = /^\s*Slot\s+(\d+)\s*:\s*(PPW1:\S+)/.exec(line);
     if (!match) continue;
