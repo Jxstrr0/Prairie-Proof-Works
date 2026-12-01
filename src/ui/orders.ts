@@ -22,7 +22,7 @@ import {
 import { starsHtml } from './shooters';
 import { proofKey } from '../sim/proof';
 import { assembleRifle, dollars } from '../sim/rifle';
-import { wearShare } from '../sim/wear';
+import { wearBook, wearShare } from '../sim/wear';
 import { getLayout, getPart, LAYOUTS } from '../data';
 import { askConfirm, escapeHtml } from './sheet';
 import { RELOAD_EVENT, getBench, getCareer, loadDraft, setBench, setCareer, stampFor } from './state';
@@ -83,7 +83,7 @@ export function ordersHtml(): string {
   const brief = taken ? getBrief(taken.briefId) : undefined;
   if (taken && brief) {
     const customer = getCustomer(brief.customer);
-    const needs = orderNeeds(brief, taken, orderStamped(), wearShare(getCareer(), taken.build.parts.barrel));
+    const needs = orderNeeds(brief, taken, orderStamped(), wearShare(wearBook(getCareer(), 'order'), taken.build.parts.barrel));
     const ready = needs.every((n) => n.met);
     const leaving = partsLeaving(taken.build);
     const cost = leaving.reduce((a, id) => a + (LAYOUTS.some((l) => l.id === id) ? getLayout(id).cost : getPart(id).cost), 0);
@@ -214,7 +214,7 @@ export function benchHtml(): string {
   if (!taken || !brief) return '';
   const onOrder = getBench() === 'order';
   const name = firstName(brief.customer);
-  const needs = onOrder ? orderNeeds(brief, taken, orderStamped(), wearShare(getCareer(), taken.build.parts.barrel)) : [];
+  const needs = onOrder ? orderNeeds(brief, taken, orderStamped(), wearShare(wearBook(getCareer(), 'order'), taken.build.parts.barrel)) : [];
   const ready = needs.length > 0 && needs.every((n) => n.met);
   return `<section class="card bench-card${onOrder ? ' bench-card--order' : ''}" id="bench-card">
       <fieldset class="field segmented" id="bench-switch">

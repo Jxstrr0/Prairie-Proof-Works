@@ -236,6 +236,9 @@ function cleanOrders(value: unknown): OrderBook {
           heat: grade(tested.heat),
         },
       };
+      // The order rifle's own barrel wear (1.24.1); older saves have none.
+      const wear = cleanWear(value.taken.wear);
+      if (Object.keys(wear).length > 0) taken.wear = wear;
     }
   }
   return {

@@ -6,6 +6,11 @@
 // for good, handed over with an order, a design taken out of the book)
 // loses its entry, so a new copy starts fresh.
 //
+// The order bench's rifle keeps its own wear (TakenOrder.wear), so each
+// rifle wears its own barrel (playtest, 30 Nov 2026: shooting an order
+// rifle wore the match rifle's barrel, and a match wore the order's).
+// wearBook picks the right one for a bench.
+//
 // Pure: no DOM, no clock, no dice. Everything returns a new Career.
 
 import { PARTS, UNLOCKS, type BoreId } from '../data';
@@ -80,6 +85,29 @@ export function wearRifle(career: Career, rifle: Pick<Rifle, 'build'>, kind: Wea
   return addWear(career, rifle.build.parts.barrel, wearPoints(kind, shots, rifle.build.bore));
 }
 
+/** Which rifle: your own match rifle, or the one on the order bench. */
+export type WearOn = 'own' | 'order';
+
+/**
+ * The wear to read for one rifle: your own barrels' (Career.barrelWear), or
+ * the order rifle's own (from new when the order was taken). With no order
+ * taken, the order bench is your own.
+ */
+export function wearBook(career: Career, on: WearOn): Pick<Career, 'designs' | 'barrelWear'> {
+  const taken = career.orders.taken;
+  if (on === 'own' || !taken) return career;
+  return { designs: career.designs, barrelWear: taken.wear ?? {} };
+}
+
+/** Wears the barrel on the rifle on one bench for some shots of one kind. */
+export function wearRifleOn(career: Career, on: WearOn, rifle: Pick<Rifle, 'build'>, kind: WearKind, shots: number): Career {
+  const taken = career.orders.taken;
+  if (on === 'own' || !taken) return wearRifle(career, rifle, kind, shots);
+  // The same sum as addWear, kept on the order instead.
+  const book = addWear({ ...career, barrelWear: taken.wear ?? {} }, rifle.build.parts.barrel, wearPoints(kind, shots, rifle.build.bore)).barrelWear;
+  return { ...career, orders: { ...career.orders, taken: { ...taken, wear: book } } };
+}
+
 /** Shots fired in a match of this type (every stage's shots). */
 export function matchShots(type: MatchTypeId): number {
   return getMatchType(type).stages.reduce((a, s) => a + s.shots, 0);
@@ -113,19 +141,23 @@ export function rebarrelHours(career: Pick<Career, 'tier'>): number {
 }
 
 /** Why this barrel can't be re-barrelled now, or null if it can. */
-export function rebarrelProblem(career: Career, partId: string): string | null {
+export function rebarrelProblem(career: Career, partId: string, on: WearOn = 'own'): string | null {
   if (!career.owned.includes(partId)) return 'Buy the barrel first: a new one is fresh anyway.';
-  if (!career.barrelWear[partId]) return 'It’s brand new.';
+  if (!wearBook(career, on).barrelWear[partId]) return 'It’s brand new.';
   if (career.shopHours < rebarrelHours(career)) return `A re-barrel takes ${rebarrelHours(career)} h of shop time.`;
   if (career.money < rebarrelCost(career, partId)) return `Not enough money: it costs ${dollars(rebarrelCost(career, partId))}.`;
   return null;
 }
 
 /** Fits a fresh copy of the barrel: its wear goes back to nothing. Null if it can't be done now. */
-export function rebarrel(career: Career, partId: string): Career | null {
-  if (rebarrelProblem(career, partId)) return null;
-  return forgetWear(
-    { ...career, money: career.money - rebarrelCost(career, partId), shopHours: career.shopHours - rebarrelHours(career) },
-    [partId],
-  );
+export function rebarrel(career: Career, partId: string, on: WearOn = 'own'): Career | null {
+  if (rebarrelProblem(career, partId, on)) return null;
+  const paid = { ...career, money: career.money - rebarrelCost(career, partId), shopHours: career.shopHours - rebarrelHours(career) };
+  const taken = paid.orders.taken;
+  if (on === 'order' && taken) {
+    const wear = { ...(taken.wear ?? {}) };
+    delete wear[partId];
+    return { ...paid, orders: { ...paid.orders, taken: { ...taken, wear } } };
+  }
+  return forgetWear(paid, [partId]);
 }

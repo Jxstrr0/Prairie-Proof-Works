@@ -22,7 +22,7 @@ import { dollars } from '../sim/rifle';
 import { getPart } from '../data';
 import { loadLabel, proofKey } from '../sim/proof';
 import { logEvent, logRounds } from '../sim/logbook';
-import { WEAR_WORD, accuracyLoss, lifeLeftPercent, wearRifle, wearShare, wearState, wornRifle } from '../sim/wear';
+import { WEAR_WORD, accuracyLoss, lifeLeftPercent, wearBook, wearRifleOn, wearShare, wearState, wornRifle } from '../sim/wear';
 
 type TestId = 'grouping' | 'heat' | 'proof';
 
@@ -96,15 +96,23 @@ export function mountRange(root: HTMLElement): void {
   let view: RifleView | null = null;
   const showRifle = (): void => {
     const career = getCareer();
-    const rifle = wornRifle(assembleRifle(build), career);
+    const book = wearBook(career, getBench());
+    const rifle = wornRifle(assembleRifle(build), book);
     if (view) view.show(build);
     else view = mountRifleView($('#r-rifle'), build, 'range');
     $('#r-shop').textContent = `Shop time before the next match: ${shopTimeLabel(career.shopHours)} · bank ${dollars(career.money)}`;
+    const stats = `${rifle.layout.name}, ${rifle.bore.name}. Accuracy ${rifle.stats.accuracy}, stiffness ${rifle.stats.stiffness}, cooling ${rifle.stats.cooling}, toughness ${rifle.stats.toughness}.`;
+    // A barrel that burst on the proof bench is scrap (playtest, 30 Nov 2026: this line still said
+    // "fresh, 100% life left" and showed the old stamp), so say so until a new one is bought.
+    if (!career.owned.includes(build.parts.barrel)) {
+      $('#r-rifle-note').textContent = `${stats} Barrel: none. It burst or left the shop: buy a new one on the Build screen.`;
+      return;
+    }
     const proved = stampFor(proofKey(rifle));
-    const share = wearShare(career, build.parts.barrel);
+    const share = wearShare(book, build.parts.barrel);
     const loss = accuracyLoss(share);
     const barrel = `Barrel: ${WEAR_WORD[wearState(share)].toLowerCase()}, ${lifeLeftPercent(share)}% life left${loss ? ` (−${loss} accuracy)` : ''}.`;
-    $('#r-rifle-note').textContent = `${rifle.layout.name}, ${rifle.bore.name}. Accuracy ${rifle.stats.accuracy}, stiffness ${rifle.stats.stiffness}, cooling ${rifle.stats.cooling}, toughness ${rifle.stats.toughness}. ${barrel} ${proved === null ? 'No house proof yet.' : `House proof at ${loadLabel(proved)}.`}`;
+    $('#r-rifle-note').textContent = `${stats} ${barrel} ${proved === null ? 'No house proof yet.' : `House proof at ${loadLabel(proved)}.`}`;
   };
 
   const showLog = (): void => {
@@ -122,7 +130,7 @@ export function mountRange(root: HTMLElement): void {
     tier,
     money,
     getBuild: () => build,
-    getRifle: () => wornRifle(assembleRifle(build), getCareer()),
+    getRifle: () => wornRifle(assembleRifle(build), wearBook(getCareer(), getBench())),
     fitPart: (slot: SlotId, partId: string) => {
       build = { ...build, parts: { ...build.parts, [slot]: partId } };
       // A hint's part is bought on the spot (the hint only names parts you can afford).
@@ -145,7 +153,8 @@ export function mountRange(root: HTMLElement): void {
       const paid = spendOnTest(career, hours, fee);
       if (!paid) return 'Can’t pay for that test.';
       // Every shot wears the barrel a little (sim/wear.ts), and your own rifle's logbook counts the rounds.
-      const worn = wearRifle(paid, assembleRifle(build), shots.kind, shots.count);
+      // The order rifle wears its own barrel, not your match rifle's.
+      const worn = wearRifleOn(paid, getBench(), assembleRifle(build), shots.kind, shots.count);
       setCareer(getBench() === 'own' ? logRounds(worn, build, shots.count) : worn);
       showRifle();
       return null;

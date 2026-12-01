@@ -20,8 +20,10 @@ import {
   rebarrelCost,
   rebarrelHours,
   rebarrelProblem,
+  wearBook,
   wearFromMatch,
   wearPoints,
+  wearRifleOn,
   wearShare,
   wearState,
   wornRifle,
@@ -145,14 +147,45 @@ describe('barrels that leave the shop', () => {
     const taken = career.orders.taken;
     if (!taken) throw new Error('no order');
     const life = barrelLife(career, 'barrel-standard');
-    const worn = addWear(career, 'barrel-standard', life * 0.6);
-    const need = orderNeeds(brief, taken, true, wearShare(worn, 'barrel-standard')).find((n) => n.text === 'A fresh barrel');
+    // Shots on the order bench wear the order rifle's own barrel.
+    const shots = (share: number) => Math.round((life * share) / wearPoints('group', 1, 'small'));
+    const worn = wearRifleOn(career, 'order', { build }, 'group', shots(0.6));
+    const need = orderNeeds(brief, taken, true, wearShare(wearBook(worn, 'order'), 'barrel-standard')).find((n) => n.text === 'A fresh barrel');
     expect(need?.met).toBe(false);
     expect(deliverOrder(worn, true)).toBeNull();
-    const slightly = addWear(career, 'barrel-standard', life * 0.2);
-    const done = deliverOrder(slightly, true);
+    const slightly = wearRifleOn(career, 'order', { build }, 'group', shots(0.2));
+    const done = deliverOrder(addWear(slightly, 'barrel-standard', 30), true);
     expect(done).not.toBeNull();
     expect(done?.barrelWear['barrel-standard']).toBeUndefined();
+  });
+
+  it('each rifle wears its own barrel: the order rifle and your match rifle never share wear', () => {
+    const brief = ORDER_BRIEFS.find((b) => b.id === 'marty-first') as OrderBrief;
+    const build: Build = { ...starterBuild('bolt-short', 'small'), parts: { ...starterBuild('bolt-short', 'small').parts, barrel: 'barrel-standard' } };
+    const base = C.newCareer();
+    let career: C.Career = {
+      ...addWear({ ...base, owned: [...base.owned, 'bolt-short', 'barrel-standard'] }, 'barrel-standard', 40),
+      orders: { ...base.orders, taken: { briefId: brief.id, build, dueBefore: 1, tested: { key: '', group: null, heat: null } } },
+    };
+    // 13 shots on the order rifle: your own barrel doesn't move, the order's does.
+    career = wearRifleOn(career, 'order', { build }, 'heat', 13);
+    expect(career.barrelWear['barrel-standard']).toBe(40);
+    const orderWear = wearBook(career, 'order').barrelWear['barrel-standard'] ?? 0;
+    expect(orderWear).toBeGreaterThan(0);
+    // A match wears your own rifle, not the order's.
+    const after = wearFromMatch(career, { build }, 'benchrest');
+    expect(after.barrelWear['barrel-standard']).toBeGreaterThan(40);
+    expect(wearBook(after, 'order').barrelWear['barrel-standard']).toBe(orderWear);
+    // With no order taken, the order bench reads your own wear.
+    const noOrder = { ...after, orders: base.orders };
+    expect(wearBook(noOrder, 'order')).toBe(noOrder);
+    // A re-barrel on the order bench freshens the order's barrel only.
+    const rich = { ...career, money: 5000, shopHours: 40 };
+    const fresh = rebarrel(rich, 'barrel-standard', 'order');
+    expect(fresh && wearBook(fresh, 'order').barrelWear['barrel-standard']).toBeUndefined();
+    expect(fresh?.barrelWear['barrel-standard']).toBe(40);
+    // Saves keep the order rifle's wear.
+    expect(cleanCareer(JSON.parse(JSON.stringify(career)))?.orders.taken?.wear).toEqual(career.orders.taken?.wear);
   });
 
   it('a design taken out of the book takes its wear too, and design barrels have a life of their own', () => {
