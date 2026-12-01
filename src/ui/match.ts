@@ -184,6 +184,10 @@ export function showStage(holder: HTMLElement, state: MatchState, hooks: MatchHo
         if (isFinished(next)) hooks.onFinished(next);
         else showStage(holder, next, hooks);
         holder.querySelector<HTMLElement>('.card__heading')?.scrollIntoView({ block: 'nearest' });
+        // Then make sure the Shoot button is clear of the tab bar (PPW playtest
+        // #64, 1 Dec 2026: from stage 3 it sat under the tabs). The page's
+        // scroll-padding-bottom keeps it above the bar.
+        holder.querySelector<HTMLElement>('#m-shoot')?.scrollIntoView({ block: 'nearest' });
       });
     };
 

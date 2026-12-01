@@ -9,6 +9,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* Anything scrolled into view stops above the fixed tab bar, not under it. */
+  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
 }
 
 body {

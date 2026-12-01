@@ -312,9 +312,11 @@ export function matchResult(state: MatchState, tier: Tier, money: number): Match
   const [g, s, b] = type.medals;
   const better = (score: number, line: number): boolean => (type.scoring === 'time' ? score <= line : score >= line);
   const medal: Medal = better(total, g) ? 'gold' : better(total, s) ? 'silver' : better(total, b) ? 'bronze' : null;
+  // "the lever match", not "the lever match match" (PPW playtest #67).
+  const what = type.name.toLowerCase().replace(/ match$/, '');
   const headline = medal
-    ? `${shooter.name} takes ${medal} at the ${type.name.toLowerCase()} match: ${display}.`
-    : `${shooter.name} finishes the ${type.name.toLowerCase()} match: ${display}. No medal this time.`;
+    ? `${shooter.name} takes ${medal} at the ${what} match: ${display}.`
+    : `${shooter.name} finishes the ${what} match: ${display}. No medal this time.`;
 
   const notes: string[] = [];
   const jams = stages.filter((x) => x.jammed);

@@ -10,6 +10,7 @@ import {
   deliverOrder,
   dropOrder,
   dueLabel,
+  eligibleBriefs,
   firstName,
   orderBoard,
   orderNeeds,
@@ -107,6 +108,12 @@ export function ordersHtml(): string {
     </section>`;
   }
   const board = orderBoard(career);
+  // Each customer comes once a season, so the board can run dry (PPW
+  // playtest #57, 1 Dec 2026: a medal brought nobody and nothing said why).
+  const allIn = eligibleBriefs(career).length <= board.length;
+  const comeIn = allIn
+    ? 'That’s every customer with a job for you this season: the next ones come in when a new season starts.'
+    : 'New customers come in after each match. Word gets round: a medal brings one more, the best-paying going, and a skipped match one fewer.';
   return `<section class="card" id="s-orders">
       <h2 class="card__heading" tabindex="-1">Custom orders</h2>
       ${lapsed}
@@ -126,8 +133,8 @@ export function ordersHtml(): string {
             </li>`;
               })
               .join('')}</ol>
-             <p class="small pencil">New customers come in after each match. Word gets round: a medal brings one more, the best-paying going, and a skipped match one fewer.</p>`
-          : '<p class="pencil">Nobody at the counter right now. New customers come in after each match.</p>'
+             <p class="small pencil">${comeIn}</p>`
+          : `<p class="pencil">Nobody at the counter right now. ${allIn ? comeIn : 'New customers come in after each match.'}</p>`
       }
     </section>`;
 }

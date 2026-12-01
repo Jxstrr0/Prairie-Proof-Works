@@ -24,7 +24,8 @@ import { dateLabel } from './calendar';
 import { mountBackupReminder, mountSaves } from './saves';
 import { isLite, setLite } from './settings';
 import { wireSlider } from './slider';
-import { getCareer, setCareer } from './state';
+import { RELOAD_EVENT, getCareer, setCareer } from './state';
+import { askConfirm } from './sheet';
 import { ordersHtml, wireOrders } from './orders';
 import { designsHtml, wireDesigns } from './designs';
 
@@ -90,7 +91,7 @@ function sponsorHtml(): string {
   const medals = medalsThisSeason(career);
   return `<section class="card" id="s-sponsor">
       <h2 class="card__heading" tabindex="-1">Sponsor</h2>
-      <p class="pencil small">One sponsor at a time, signed to the end of the season. You have ${medals} ${medals === 1 ? 'medal' : 'medals'} this season.</p>
+      <p class="pencil small">One sponsor at a time, signed to the end of the season: once you sign, you can't move up to a bigger one until next season. You have ${medals} ${medals === 1 ? 'medal' : 'medals'} this season.</p>
       <ol class="upgrades">${open.map((s) => row(s, true)).join('')}</ol>
       ${
         later.length
@@ -102,18 +103,44 @@ function sponsorHtml(): string {
     </section>`;
 }
 
-/** The Sign buttons: sign, then redraw the books and the sponsor card. */
+/**
+ * Why to wait before signing: the nearest bigger sponsor you could reach
+ * this season with more medals. "" when there's none.
+ */
+function waitLine(signing: Sponsor): string {
+  const career = getCareer();
+  const bigger = SPONSORS.filter((s) => !sponsorOpen(career, s) && s.perMatch > signing.perMatch).sort((a, b) => a.medals - b.medals)[0];
+  if (!bigger) return '';
+  const short = bigger.medals - medalsThisSeason(career);
+  return ` ${bigger.name} pays ${paysLine(bigger)} and signs at ${bigger.medals} medals this season${short > 0 ? ` (${short} more)` : ''}.`;
+}
+
+/**
+ * The Sign buttons: ask first, because a sponsor is yours to the end of the
+ * season (PPW playtest #59, 1 Dec 2026: signing a small sponsor at once
+ * locked a player out of the big ones), then redraw the books and the card.
+ */
 function wireSponsor(root: HTMLElement): void {
   for (const button of root.querySelectorAll<HTMLButtonElement>('[data-sponsor]')) {
     button.addEventListener('click', () => {
-      const next = signSponsor(getCareer(), button.dataset.sponsor ?? '');
-      if (!next) return;
-      setCareer(next);
-      const books = root.querySelector('#s-books');
-      if (books) books.outerHTML = booksHtml();
-      const card = root.querySelector('#s-sponsor');
-      if (card) card.outerHTML = sponsorHtml();
-      root.querySelector<HTMLElement>('#s-sponsor .card__heading')?.focus();
+      const sponsor = getSponsor(button.dataset.sponsor ?? null);
+      if (!sponsor) return;
+      void askConfirm({
+        title: `Sign with ${sponsor.name}?`,
+        text: `They pay ${paysLine(sponsor)}, to the end of season ${getCareer().season}. You can't switch to another sponsor until next season.${waitLine(sponsor)}`,
+        yes: 'Sign',
+        no: 'Wait',
+      }).then((yes) => {
+        if (!yes) return;
+        const next = signSponsor(getCareer(), sponsor.id);
+        if (!next) return;
+        setCareer(next);
+        const books = root.querySelector('#s-books');
+        if (books) books.outerHTML = booksHtml();
+        const card = root.querySelector('#s-sponsor');
+        if (card) card.outerHTML = sponsorHtml();
+        root.querySelector<HTMLElement>('#s-sponsor .card__heading')?.focus();
+      });
     });
   }
 }
@@ -235,22 +262,18 @@ export function mountShop(root: HTMLElement): void {
   });
 }
 
-/** The upgrade button: build it, then redraw the books and the workshop card. */
+/**
+ * The upgrade button: build it, then draw the whole Shop again, as a
+ * hand-over does. An upgrade changes the bank, the order board, the parts
+ * line and more (PPW playtest #56, 1 Dec 2026: the order board stayed old
+ * after the heat chamber, and its Take buttons did nothing).
+ */
 function wireUpgrade(root: HTMLElement): void {
   root.querySelector('#s-upgrade')?.addEventListener('click', () => {
     const next = buildUpgrade(getCareer());
     if (!next) return;
     setCareer(next);
-    const books = root.querySelector('#s-books');
-    if (books) books.outerHTML = booksHtml();
-    const card = root.querySelector('#s-workshop');
-    if (card) card.outerHTML = workshopHtml();
-    // The machine shop opens your own parts line.
-    if (!root.querySelector('#s-designs')) {
-      root.querySelector('#s-workshop')?.insertAdjacentHTML('afterend', designsHtml());
-      wireDesigns(root);
-    }
-    wireUpgrade(root);
-    root.querySelector<HTMLElement>('#s-workshop .card__heading')?.focus();
+    document.dispatchEvent(new Event(RELOAD_EVENT));
+    document.querySelector<HTMLElement>('#s-workshop .card__heading')?.focus();
   });
 }

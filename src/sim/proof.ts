@@ -101,9 +101,12 @@ export function proofReport(result: ProofResult, rifle: Rifle, tier: Tier, money
     headline = `Held at ${loadLabel(result.load)}. It gets the house proof stamp.`;
     notes.push(`The strain gauge read ${strainPct}% of the burst line.`);
     notes.push(
+      // Three bands, so 87% doesn't read "plenty" next to 90% "close" (PPW playtest #67).
       strainPct >= 90
         ? 'That was close to the line. A tougher action or barrel buys more margin.'
-        : 'Plenty of margin left. A heavier proof would show how much.',
+        : strainPct >= 75
+          ? 'Some margin left, but not a lot. A heavier proof could reach the line.'
+          : 'Plenty of margin left. A heavier proof would show how much.',
     );
   } else {
     headline = `Held at ${loadLabel(result.load)}, under the house standard of ${standard}.`;
