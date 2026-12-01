@@ -126,7 +126,7 @@ export function ordersHtml(): string {
             </li>`;
               })
               .join('')}</ol>
-             <p class="small pencil">New customers come in after each match.</p>`
+             <p class="small pencil">New customers come in after each match. Word gets round: a medal brings one more, the best-paying going, and a skipped match one fewer.</p>`
           : '<p class="pencil">Nobody at the counter right now. New customers come in after each match.</p>'
       }
     </section>`;

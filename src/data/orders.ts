@@ -250,6 +250,13 @@ export const ORDERS = {
   /** Orders on the board at once, and with three reputation stars or more. */
   offers: 2,
   offersWithName: 3,
+  /**
+   * Matches feed the counter (Kelbo, 1 Dec 2026, after playtest round 3):
+   * after a skipped match one fewer customer comes in (never fewer than
+   * one), and after a medal one more, the best-paying brief going.
+   */
+  skipOffers: -1,
+  medalOffers: 1,
   /** Reputation points for 1 to 5 stars. */
   starPoints: [2, 5, 9, 14, 20],
   /** Points for a delivered order, plus one for each grade better than the brief asked (up to bonusSteps). */
