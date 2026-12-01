@@ -186,6 +186,22 @@ describe('taking and handing over an order', () => {
     expect(eligibleBriefs({ ...career, tier: 5 }).length).toBeGreaterThan(eligibleBriefs(career).length);
   });
 
+  it('matches feed the counter: one fewer customer after a skip, one more (the best-paying) after a medal', () => {
+    const career = { ...start(), tier: 2 as Tier };
+    const usual = orderBoard(career).length;
+    const skipped = C.skipMatch(career);
+    expect(orderBoard(skipped)).toHaveLength(usual - 1);
+    const last = skipped.results[skipped.results.length - 1];
+    if (!last) throw new Error('no result');
+    const medalled: C.Career = { ...skipped, results: [{ ...last, skipped: false, medal: 'bronze' }] };
+    const board = orderBoard(medalled);
+    expect(board).toHaveLength(usual + 1);
+    // The extra customer is the best-paying brief that wasn't already picked.
+    const extra = board[board.length - 1];
+    const rest = eligibleBriefs(medalled).filter((b) => !board.slice(0, -1).includes(b));
+    expect(extra?.pay).toBe(Math.max(...rest.map((b) => b.pay)));
+  });
+
   it('takes one order at a time, on a starter rifle in the brief’s bore', () => {
     const career = start();
     const brief = orderBoard(career)[0];

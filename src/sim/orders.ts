@@ -103,14 +103,20 @@ export function eligibleBriefs(career: Career): OrderBrief[] {
 /**
  * The order board before the next match: a couple of briefs, picked from
  * a seed made of the season and the match, so it stays the same until
- * the match is shot. Empty once the season is over.
+ * the match is shot. Empty once the season is over. How many come in
+ * follows the last match: one fewer after a skip, one more (the
+ * best-paying brief left) after a medal.
  */
 export function orderBoard(career: Career): OrderBrief[] {
   if (career.next >= SEASON.length) return [];
   const pool = eligibleBriefs(career);
   const stream = createStream(`orders|${career.season}|${career.next}`, 'board');
   const picked: OrderBrief[] = [];
-  const offers = orderStars(career.orders.rep) >= 3 ? ORDERS.offersWithName : ORDERS.offers;
+  const last = career.results[career.results.length - 1];
+  const base = orderStars(career.orders.rep) >= 3 ? ORDERS.offersWithName : ORDERS.offers;
+  // Word gets round after a match: fewer customers after a skip, one more (the best-paying) after a medal.
+  const offers = last?.skipped ? Math.max(1, base + ORDERS.skipOffers) : base;
+  const medalGuest = last?.medal && !last.skipped ? ORDERS.medalOffers : 0;
   // The clubs (customers you only get with a name) always get a place on the board when they're open.
   const clubs = pool.filter((b) => (b.stars ?? 0) > 0);
   if (clubs.length > 0) {
@@ -123,6 +129,11 @@ export function orderBoard(career: Career): OrderBrief[] {
   while (pool.length > 0 && picked.length < offers) {
     const [brief] = pool.splice(stream.int(0, pool.length - 1), 1);
     if (brief) picked.push(brief);
+  }
+  for (let i = 0; i < medalGuest && pool.length > 0; i++) {
+    const best = pool.reduce((a, b) => (b.pay > a.pay ? b : a));
+    picked.push(best);
+    pool.splice(pool.indexOf(best), 1);
   }
   return picked;
 }

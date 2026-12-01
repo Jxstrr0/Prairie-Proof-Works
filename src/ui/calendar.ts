@@ -298,7 +298,7 @@ function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
         <button type="button" class="button" id="c-enter" ${problems.length ? 'disabled' : ''}>Enter (${dollars(m.fee)})</button>
         <button type="button" class="button button--quiet" id="c-skip">Skip it (repair jobs, +${dollars(SHOP.repairPay)})</button>
       </p>
-      <p class="pencil small">Skipping scores no points, but the shop takes repair jobs at the counter instead, so the bank never runs dry for good.</p>
+      <p class="pencil small">Skipping scores no points, and one fewer customer comes in for an order afterwards, but the shop takes repair jobs at the counter instead, so the bank never runs dry for good. A medal brings one more customer, the best-paying going.</p>
     </section>
     ${secondShooterHtml(career)}
     ${yourShootersHtml(career)}
