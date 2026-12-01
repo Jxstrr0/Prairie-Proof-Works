@@ -214,6 +214,19 @@ describe('taking and handing over an order', () => {
     expect(takeOrder(career, 'not-a-brief')).toBeNull();
   });
 
+  it('starts a new order on the cheapest action you own that fits (playtest #58)', () => {
+    const base = start();
+    const career = { ...base, owned: [...base.owned, 'falling-block'] };
+    const board = orderBoard(career);
+    expect(board.length).toBeGreaterThan(0);
+    for (const brief of board) {
+      const ownedFits = briefLayouts(brief, career.tier).filter((id) => career.owned.includes(id));
+      if (ownedFits.length === 0) continue;
+      const cheapest = ownedFits.reduce((a, b) => (getLayout(b).cost < getLayout(a).cost ? b : a));
+      expect(takeOrder(career, brief.id)?.orders.taken?.build.layout).toBe(cheapest);
+    }
+  });
+
   it('counts test grades only for the exact rifle on the order bench', () => {
     let career = takeOrder(start(), 'marty-first') ?? (() => {
       // marty-first may not be on this board: take it straight from the data.

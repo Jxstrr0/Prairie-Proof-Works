@@ -142,9 +142,13 @@ export function orderBoard(career: Career): OrderBrief[] {
 export function takeOrder(career: Career, briefId: string): Career | null {
   if (career.orders.taken) return null;
   const brief = orderBoard(career).find((b) => b.id === briefId);
-  // Start on a layout you own if one will do, otherwise the cheapest.
-  const cost = (id: string): number => (career.owned.includes(id) ? 0 : (LAYOUTS.find((l) => l.id === id)?.cost ?? 0));
-  const layout = brief ? [...briefLayouts(brief, career.tier)].sort((a, b) => cost(a) - cost(b))[0] : undefined;
+  // Start on a layout you own if one will do, otherwise the cheapest to buy.
+  // Among the ones you own, the cheapest: the action leaves with the rifle,
+  // so a dear one eats the pay (PPW playtest #58, 1 Dec 2026: a $450 order
+  // started on a $650 falling block).
+  const price = (id: string): number => LAYOUTS.find((l) => l.id === id)?.cost ?? 0;
+  const cost = (id: string): number => (career.owned.includes(id) ? 0 : price(id));
+  const layout = brief ? [...briefLayouts(brief, career.tier)].sort((a, b) => cost(a) - cost(b) || price(a) - price(b))[0] : undefined;
   if (!brief || !layout) return null;
   const build = starterBuild(layout, brief.bore);
   const taken: TakenOrder = {
