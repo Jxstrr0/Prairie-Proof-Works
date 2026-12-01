@@ -207,10 +207,7 @@ export function mountShop(root: HTMLElement): void {
     const books = root.querySelector('#s-books');
     if (books) books.outerHTML = booksHtml();
   });
-  wireOrders(root, () => {
-    const books = root.querySelector('#s-books');
-    if (books) books.outerHTML = booksHtml();
-  });
+  wireOrders(root);
   // The note about a lapsed order shows once.
   const book = getCareer().orders;
   if (book.lapsed) setCareer({ ...getCareer(), orders: { ...book, lapsed: null } });

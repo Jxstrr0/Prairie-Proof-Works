@@ -83,7 +83,7 @@ export function ordersHtml(): string {
   const brief = taken ? getBrief(taken.briefId) : undefined;
   if (taken && brief) {
     const customer = getCustomer(brief.customer);
-    const needs = orderNeeds(brief, taken, orderStamped(), wearShare(wearBook(getCareer(), 'order'), taken.build.parts.barrel));
+    const needs = orderNeeds(brief, taken, orderStamped(), wearShare(wearBook(getCareer(), 'order'), taken.build.parts.barrel), getCareer().owned.includes(taken.build.parts.barrel));
     const ready = needs.every((n) => n.met);
     const leaving = partsLeaving(taken.build);
     const cost = leaving.reduce((a, id) => a + (LAYOUTS.some((l) => l.id === id) ? getLayout(id).cost : getPart(id).cost), 0);
@@ -140,8 +140,8 @@ function redraw(root: HTMLElement): void {
   root.querySelector<HTMLElement>('#s-orders .card__heading')?.focus();
 }
 
-/** The orders card's buttons. `onMoney` redraws anything else that shows the bank. */
-export function wireOrders(root: HTMLElement, onMoney?: () => void): void {
+/** The orders card's buttons. */
+export function wireOrders(root: HTMLElement): void {
   for (const button of root.querySelectorAll<HTMLButtonElement>('[data-take]')) {
     button.addEventListener('click', () => {
       const next = takeOrder(getCareer(), button.dataset.take ?? '');
@@ -179,8 +179,12 @@ export function wireOrders(root: HTMLElement, onMoney?: () => void): void {
       setBench('own');
       play('whistle');
       buzz(30);
-      onMoney?.();
-      redraw(root);
+      // A hand-over changes the bank, the board, your parts and what the
+      // workshop can afford, so the whole Shop draws again, as if you'd left
+      // and come back (PPW playtest #41, 1 Dec 2026: the workshop and saves
+      // cards kept old figures).
+      document.dispatchEvent(new Event(RELOAD_EVENT));
+      root.querySelector<HTMLElement>('#s-orders .card__heading')?.focus();
     });
   });
   root.querySelector('#o-drop')?.addEventListener('click', () => {
@@ -214,7 +218,7 @@ export function benchHtml(): string {
   if (!taken || !brief) return '';
   const onOrder = getBench() === 'order';
   const name = firstName(brief.customer);
-  const needs = onOrder ? orderNeeds(brief, taken, orderStamped(), wearShare(wearBook(getCareer(), 'order'), taken.build.parts.barrel)) : [];
+  const needs = onOrder ? orderNeeds(brief, taken, orderStamped(), wearShare(wearBook(getCareer(), 'order'), taken.build.parts.barrel), getCareer().owned.includes(taken.build.parts.barrel)) : [];
   const ready = needs.length > 0 && needs.every((n) => n.met);
   return `<section class="card bench-card${onOrder ? ' bench-card--order' : ''}" id="bench-card">
       <fieldset class="field segmented" id="bench-switch">

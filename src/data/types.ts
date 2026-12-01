@@ -40,6 +40,8 @@ export interface BoreClass {
   heatPerShot: number;
   /** How hard each shot works the barrel and action, 0 to 1. The proof bench tests against this. */
   stress: number;
+  /** A word on the proof bench for this bore, if it strains a barrel harder than the others (PPW playtest #42, 1 Dec 2026). */
+  proofNote?: string;
   /** How far the wind pushes a shot, relative to a mid bore (1.0). */
   windDrift: number;
   /** How much the rifle kicks, 0 to 1. Hurts handling in fast matches. */

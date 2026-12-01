@@ -61,7 +61,7 @@ import { PLAYER_ID } from '../data/rivals';
 import { recordDesignMatch } from '../sim/design';
 import { matchShots, wearFromMatch, wornRifle } from '../sim/wear';
 import { logMatch, medalLine, rifleFor } from '../sim/logbook';
-import { escapeHtml } from './sheet';
+import { askConfirm, escapeHtml } from './sheet';
 import { getCareer, getLive, getWorkshop, loadDraft, setCareer, setLive, stampFor } from './state';
 import { hasVenueView, mountVenueView } from './venue-view';
 import { trophyListHtml } from './trophies';
@@ -331,9 +331,23 @@ function showNext(holder: HTMLElement, career: Career, m: SeasonMatch): void {
     holder.querySelector<HTMLElement>('.card__heading')?.focus();
   });
   holder.querySelector('#c-skip')?.addEventListener('click', () => {
-    setCareer(skipMatch(getCareer()));
-    render(holder);
-    holder.querySelector<HTMLElement>('.card__heading')?.focus();
+    const skip = (): void => {
+      setCareer(skipMatch(getCareer()));
+      render(holder);
+      holder.querySelector<HTMLElement>('.card__heading')?.focus();
+    };
+    if (watching || !m.askToSkip) {
+      skip();
+      return;
+    }
+    void askConfirm({
+      title: `Skip ${m.name}?`,
+      text: `Gold pays ${dollars(purseFor(m, 'gold'))} here, and a skipped match scores no points. The shop takes ${dollars(SHOP.repairPay)} of repair jobs instead.`,
+      yes: 'Skip it',
+      no: 'Keep it',
+    }).then((yes) => {
+      if (yes) skip();
+    });
   });
 }
 
