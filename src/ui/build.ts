@@ -27,7 +27,7 @@ import { buildCodeHtml, wireBuildCode } from './saves';
 import { getBench, getCareer, getWorkshop, loadBench, saveBench, setCareer } from './state';
 import { benchHtml, wireBench } from './orders';
 import { buyBuild, toBuy } from '../sim/career';
-import { WEAR_WORD, accuracyLoss, lifeLeftPercent, rebarrel, rebarrelCost, rebarrelHours, rebarrelProblem, wearShare, wearState, wornRifle } from '../sim/wear';
+import { WEAR_WORD, accuracyLoss, lifeLeftPercent, rebarrel, rebarrelCost, rebarrelHours, rebarrelProblem, wearBook, wearShare, wearState, wornRifle } from '../sim/wear';
 import { WEAR } from '../data/wear';
 import { logEvent, rifleFor } from '../sim/logbook';
 import { logbookCardHtml, wireLogbookCard } from './logbook';
@@ -157,8 +157,9 @@ export function mountBuild(root: HTMLElement): void {
   /** " · 40% life left" for a barrel you own that has seen some shooting. */
   const lifeNote = (partId: string): string => {
     const career = getCareer();
-    if (!career.owned.includes(partId) || !career.barrelWear[partId]) return '';
-    return ` · ${lifeLeftPercent(wearShare(career, partId))}% life left`;
+    const book = wearBook(career, getBench());
+    if (!career.owned.includes(partId) || !book.barrelWear[partId]) return '';
+    return ` · ${lifeLeftPercent(wearShare(book, partId))}% life left`;
   };
 
   /** The barrel life card: how worn the fitted barrel is, and the re-barrel button. */
@@ -172,12 +173,15 @@ export function mountBuild(root: HTMLElement): void {
       return;
     }
     const owned = career.owned.includes(id);
-    const share = owned ? wearShare(career, id) : 0;
+    // Each rifle wears its own barrel: the order bench's rifle has its own wear.
+    const on = getBench();
+    const book = wearBook(career, on);
+    const share = owned ? wearShare(book, id) : 0;
     const state = wearState(share);
     const level = state === 'fresh' ? 'ok' : state === 'worn' ? 'close' : 'over';
     const loss = accuracyLoss(share);
     const left = lifeLeftPercent(share);
-    const problem = owned ? rebarrelProblem(career, id) : null;
+    const problem = owned ? rebarrelProblem(career, id, on) : null;
     const cost = rebarrelCost(career, id);
     const hours = rebarrelHours(career);
     card.innerHTML = `
@@ -191,13 +195,13 @@ export function mountBuild(root: HTMLElement): void {
           : 'A new barrel comes fresh, with all its life ahead of it.'
       }</p>
       ${
-        owned && career.barrelWear[id]
+        owned && book.barrelWear[id]
           ? `<p><button type="button" class="button" id="b-rebarrel" ${problem ? 'disabled aria-describedby="b-rebarrel-why"' : ''}>Re-barrel for ${dollars(cost)} (${hours} h)</button></p>
              ${problem ? `<p class="field__note small" id="b-rebarrel-why">${problem}</p>` : ''}`
           : ''
       }`;
     card.querySelector('#b-rebarrel')?.addEventListener('click', () => {
-      const done = rebarrel(getCareer(), id);
+      const done = rebarrel(getCareer(), id, on);
       if (!done) return;
       // A re-barrel of your own rifle goes in its logbook.
       setCareer(getBench() === 'own' ? logEvent(done, build, { kind: 'rebarrel' }) : done);
@@ -250,7 +254,7 @@ export function mountBuild(root: HTMLElement): void {
   const refresh = (): void => {
     const fullRifle = assembleRifle(build);
     // The stats show the rifle as it really shoots: a worn barrel costs accuracy.
-    const rifle = wornRifle(fullRifle, getCareer());
+    const rifle = wornRifle(fullRifle, wearBook(getCareer(), getBench()));
     const wornBy = fullRifle.stats.accuracy - rifle.stats.accuracy;
     const layout = rifle.layout;
 

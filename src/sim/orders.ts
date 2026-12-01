@@ -17,7 +17,7 @@ import { proofKey } from './proof';
 import { createStream } from './random';
 import type { Grade } from './report';
 import { assembleRifle, starterBuild, type Build } from './rifle';
-import { WEAR_WORD, forgetWear, lifeLeftPercent, wearShare, wearState } from './wear';
+import { WEAR_WORD, forgetWear, lifeLeftPercent, wearBook, wearShare, wearState } from './wear';
 
 /** The order you're working on. */
 export interface TakenOrder {
@@ -28,6 +28,13 @@ export interface TakenOrder {
   dueBefore: number;
   /** Best grades so far on the rifle with this proof key (an exact build). */
   tested: { key: string; group: Grade | null; heat: Grade | null };
+  /**
+   * Wear points on the order rifle's barrels, by part id (sim/wear.ts
+   * wearBook). The order rifle wears its own barrel, from new: shooting it
+   * doesn't wear your match rifle, and a match doesn't wear it. Missing means
+   * none yet (and saves made before 1.24.1).
+   */
+  wear?: Record<string, number>;
 }
 
 export interface OrderBook {
@@ -251,7 +258,7 @@ const loseRep = (rep: number, points: number): number => Math.max(0, rep - point
 export function deliverOrder(career: Career, stamped: boolean): Career | null {
   const taken = career.orders.taken;
   const brief = taken ? getBrief(taken.briefId) : undefined;
-  if (!taken || !brief || !orderNeeds(brief, taken, stamped, wearShare(career, taken.build.parts.barrel)).every((n) => n.met)) return null;
+  if (!taken || !brief || !orderNeeds(brief, taken, stamped, wearShare(wearBook(career, 'order'), taken.build.parts.barrel)).every((n) => n.met)) return null;
   const leaving = new Set(partsLeaving(taken.build));
   const book = career.orders;
   return {
