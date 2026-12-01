@@ -22,6 +22,8 @@ export interface SeasonMatch {
   purse: number;
   /** By invitation: only this many of the top builders in the points race shoot it, and it scores no points. */
   invite?: number;
+  /** A big day: Skip asks first, so a stray tap can't throw it away (PPW playtest #50, 1 Dec 2026). */
+  askToSkip?: boolean;
 }
 
 /** The winter venue: the biathlon and the championship are shot here. It has its own 3D venue (src/three/winter-scene.ts). */
@@ -37,7 +39,7 @@ export const SEASON: readonly SeasonMatch[] = [
   { id: 'heat-wave-steel', name: 'Heat Wave Steel', type: 'silhouette', range: 'Old Brickyard Range', month: 7, day: 31, fee: 90, purse: 690 },
   { id: 'swather-sprint', name: 'Swather Sprint', type: 'speed-steel', range: 'Rail Spur Rifle Club', month: 8, day: 21, fee: 90, purse: 690 },
   { id: 'crosswind-classic', name: 'Crosswind Classic', type: 'long-range', range: 'Windrow Range', month: 9, day: 18, fee: 150, purse: 1150 },
-  { id: 'first-frost-finals', name: 'First Frost Finals', type: 'mixed', range: 'Sightline Gun Club', month: 10, day: 16, fee: 200, purse: 1720 },
+  { id: 'first-frost-finals', name: 'First Frost Finals', type: 'mixed', range: 'Sightline Gun Club', month: 10, day: 16, fee: 200, purse: 1720, askToSkip: true },
   { id: 'snowfence-biathlon', name: 'Snowfence Biathlon', type: 'biathlon', range: WINTER_VENUE, month: 1, day: 22, fee: 120, purse: 1040 },
   { id: 'hoarfrost-championship', name: 'Hoarfrost Championship', type: 'championship', range: WINTER_VENUE, month: 2, day: 26, fee: 150, purse: 2300, invite: 3 },
 ];

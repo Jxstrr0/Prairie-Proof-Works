@@ -182,7 +182,7 @@ const listOr = (names: string[]): string => (names.length <= 1 ? (names[0] ?? ''
  * of its barrel's life is used (sim/wear.ts wearShare): customers want a
  * fresh barrel.
  */
-export function orderNeeds(brief: OrderBrief, taken: TakenOrder, stamped: boolean, barrelShare = 0): Need[] {
+export function orderNeeds(brief: OrderBrief, taken: TakenOrder, stamped: boolean, barrelShare = 0, barrelOwned = true): Need[] {
   const rifle = assembleRifle(taken.build);
   const key = proofKey(rifle);
   const tested = taken.tested.key === key ? taken.tested : { group: null, heat: null };
@@ -221,7 +221,12 @@ export function orderNeeds(brief: OrderBrief, taken: TakenOrder, stamped: boolea
     });
   }
   const barrel = wearState(barrelShare);
-  needs.push({ text: 'A fresh barrel', met: barrel === 'fresh', now: `${WEAR_WORD[barrel]}, ${lifeLeftPercent(barrelShare)}% life left` });
+  // A barrel that burst on the proof bench is scrap, not fresh (PPW playtest #42, 1 Dec 2026).
+  needs.push(
+    barrelOwned
+      ? { text: 'A fresh barrel', met: barrel === 'fresh', now: `${WEAR_WORD[barrel]}, ${lifeLeftPercent(barrelShare)}% life left` }
+      : { text: 'A fresh barrel', met: false, now: 'None: it burst or left the shop, so buy a new one' },
+  );
   needs.push({ text: 'The house proof', met: stamped, now: stamped ? 'Stamped' : 'Not proved yet' });
   return needs;
 }
@@ -258,7 +263,7 @@ const loseRep = (rep: number, points: number): number => Math.max(0, rep - point
 export function deliverOrder(career: Career, stamped: boolean): Career | null {
   const taken = career.orders.taken;
   const brief = taken ? getBrief(taken.briefId) : undefined;
-  if (!taken || !brief || !orderNeeds(brief, taken, stamped, wearShare(wearBook(career, 'order'), taken.build.parts.barrel)).every((n) => n.met)) return null;
+  if (!taken || !brief || !orderNeeds(brief, taken, stamped, wearShare(wearBook(career, 'order'), taken.build.parts.barrel), career.owned.includes(taken.build.parts.barrel)).every((n) => n.met)) return null;
   const leaving = new Set(partsLeaving(taken.build));
   const book = career.orders;
   return {

@@ -36,6 +36,7 @@ export const BORES: readonly BoreClass[] = [
     weightLimitKg: 10,
     heatPerShot: 1.7,
     stress: 1,
+    proofNote: 'Long range strains a barrel hardest of the three bores, so the same build bursts sooner here. On a new build, fire one shot at ×1.00 first and read the gauge.',
     windDrift: 0.65,
     kick: 0.9,
     shotCost: 2.5,

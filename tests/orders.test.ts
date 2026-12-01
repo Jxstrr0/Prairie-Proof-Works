@@ -221,6 +221,15 @@ describe('taking and handing over an order', () => {
     expect(groupNeed?.met).toBe(false);
   });
 
+  it('a barrel that burst (no longer owned) fails the fresh-barrel line, whatever its wear', () => {
+    const brief = ORDER_BRIEFS.find((b) => b.id === 'marty-first') as OrderBrief;
+    const taken = { briefId: brief.id, build: starterBuild('break-open', 'small'), dueBefore: 1, tested: { key: '', group: null, heat: null } };
+    const line = (owned: boolean) => orderNeeds(brief, taken, true, 0, owned).find((n) => n.text === 'A fresh barrel');
+    expect(line(true)?.met).toBe(true);
+    expect(line(false)?.met).toBe(false);
+    expect(line(false)?.now).toMatch(/burst/);
+  });
+
   it('hands over only when every need is met: pays, and the parts leave (starter parts stay)', () => {
     const brief = ORDER_BRIEFS.find((b) => b.id === 'marty-first') as OrderBrief;
     const build: Build = { ...starterBuild('bolt-short', 'small'), parts: { ...starterBuild('bolt-short', 'small').parts, barrel: 'barrel-standard' } };

@@ -33,6 +33,7 @@ export function mountProof(root: HTMLElement, ctx: RangeContext): void {
           ? `On your own proof bench: ${testHours('proof', ctx.tier)} h and ${dollars(proofFee(ctx.tier))} a shot.`
           : `At the Sightline Gun Club’s bench for now: ${testHours('proof', ctx.tier)} h and ${dollars(proofFee(ctx.tier))} a shot. Build your own proof bench (Shop) to test at home.`
       }</p>
+      <p class="field__note small" id="p-bore-note" hidden></p>
       <div class="field">
         <label class="field__label" for="p-load">Proof load <output class="mono" id="p-load-out" for="p-load">${loadLabel(load)}</output></label>
         <input class="slider" type="range" id="p-load" min="${p.minLoad}" max="${p.maxLoad}" step="${p.step}" value="${load}">
@@ -60,12 +61,17 @@ export function mountProof(root: HTMLElement, ctx: RangeContext): void {
   const call = $('#p-call');
   const gauge = $('#p-gauge');
   const stamp = $('#p-stamp');
+  const boreNote = $('#p-bore-note');
   const fireButton = $<HTMLButtonElement>('#p-fire');
   const reportCard = $('#p-report');
 
-  /** Shows this build's stamp, if it has one. Any part change needs a new proof. */
+  /** Shows this build's stamp, if it has one. Any part change needs a new proof. Also the bore's warning, if it has one. */
   const showStamp = (): void => {
-    const proved = stampFor(proofKey(assembleRifle(ctx.getBuild())));
+    const rifle = assembleRifle(ctx.getBuild());
+    const note = rifle.bore.proofNote;
+    boreNote.hidden = !note;
+    boreNote.textContent = note ?? '';
+    const proved = stampFor(proofKey(rifle));
     stamp.innerHTML =
       proved === null
         ? '<p class="pencil small">No house proof on this build yet.</p>'
