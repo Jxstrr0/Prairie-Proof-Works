@@ -54,6 +54,9 @@ jobs:
   deploy:
     name: Deploy
     needs: build
+    # Only main ever publishes. "Run workflow" on another branch or an old
+    # tag still builds and tests, but stops here.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
